@@ -945,7 +945,18 @@ export const useXxxStore = defineStore('xxx', {
 
 ## 设计文档审查清单
 
-完成设计文档后，应检查：
+### 产品需求文档（PRD）审查
+
+- [ ] 需求背景和目标清晰
+- [ ] 用户画像和使用场景完整
+- [ ] 功能范围和边界明确
+- [ ] 业务流程和用户故事完整
+- [ ] 非功能性需求（性能、安全）明确
+- [ ] 竞品分析充分
+- [ ] 成功指标可量化
+- [ ] 上线计划和风险管理合理
+
+### 技术设计文档审查
 
 - [ ] 数据库表结构完整（字段、索引、关联）
 - [ ] API 接口定义完整（路径、参数、响应）
@@ -955,8 +966,30 @@ export const useXxxStore = defineStore('xxx', {
 - [ ] 包含必要的异常处理说明
 - [ ] 包含部署和配置说明
 
+### 竞品分析文档审查
+
+- [ ] 竞品选择合理且具有代表性
+- [ ] 功能对比客观全面
+- [ ] 截图和素材真实有效
+- [ ] 差异化策略清晰可执行
+- [ ] 数据来源可靠
+
 ## 相关资源
+
+### 项目文档
 
 - **主项目文档**：`/Users/jeremychen/ClaudeWorkSpace/PRS/CLAUDE.md`
 - **指标模块设计参考**：`/Users/jeremychen/ClaudeWorkSpace/PRS/metric-backend-design.md`
 - **前端公共库**：`/Users/jeremychen/ClaudeWorkSpace/PRS/gdgp-front-shell/gdgp-front-common-utils/README.md`
+
+### 产品管理工具
+
+- **prd-generator 技能**：使用 `/prd-generator` 技能协助编写产品需求文档
+- **dev-pipeline-coordinator 技能**：使用 `/dev-pipeline-coordinator` 技能协调开发流程
+- **fullstack-architect 技能**：使用 `/fullstack-architect` 技能进行技术架构设计
+
+### 行业参考
+
+- 企业监管行业政策法规
+- 数据分析平台行业报告
+- 金融科技产品案例研究
