@@ -1,0 +1,248 @@
+// ============================================
+// Component - Toolbar
+// 统一工具栏样式
+// ============================================
+
+@import '../design-system/variables';
+@import '../design-system/mixins';
+
+// 基础工具栏
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+  padding: $space-4 $space-5;
+  background: $color-white;
+  border-radius: $border-radius-large;
+  margin-bottom: $space-5;
+  box-shadow: $box-shadow-extra-light;
+
+  .toolbar-left,
+  .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: $space-3;
+    flex-wrap: wrap;
+  }
+
+  .toolbar-title {
+    font-size: $font-size-large;
+    font-weight: $font-weight-semibold;
+    color: $text-color-primary;
+    margin: 0;
+  }
+
+  // 工具栏搜索框
+  .toolbar-search {
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+
+    .el-input {
+      width: 200px;
+    }
+  }
+
+  // 工具栏筛选器
+  .toolbar-filter {
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+
+    .el-select,
+    .el-date-picker {
+      width: 160px;
+    }
+  }
+
+  // 工具栏操作按钮
+  .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+  }
+
+  // 响应式
+  @include respond-to($breakpoint-md) {
+    flex-direction: column;
+    align-items: stretch;
+
+    .toolbar-left,
+    .toolbar-right {
+      width: 100%;
+      justify-content: space-between;
+    }
+  }
+}
+
+// 紧凑型工具栏
+.toolbar-compact {
+  @extend .toolbar;
+  padding: $space-3 $space-4;
+  margin-bottom: $space-4;
+}
+
+// 大型工具栏
+.toolbar-large {
+  @extend .toolbar;
+  padding: $space-5 $space-6;
+}
+
+// 搜索栏样式（专用）
+.search-bar {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-3;
+  padding: $space-4 $space-5;
+  background: $color-white;
+  border-radius: $border-radius-large;
+  margin-bottom: $space-5;
+
+  .search-item {
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+
+    .search-label {
+      font-size: $font-size-base;
+      color: $text-color-regular;
+      white-space: nowrap;
+    }
+
+    .el-input,
+    .el-select,
+    .el-date-picker {
+      flex: 1;
+      min-width: 160px;
+      max-width: 240px;
+    }
+  }
+
+  .search-actions {
+    display: flex;
+    gap: $space-2;
+    margin-left: auto;
+
+    .el-button {
+      flex-shrink: 0;
+    }
+  }
+
+  // 响应式
+  @include respond-to($breakpoint-lg) {
+    .search-item {
+      flex: 1 1 45%;
+      min-width: 200px;
+    }
+  }
+
+  @include respond-to($breakpoint-md) {
+    .search-item {
+      flex: 1 1 100%;
+    }
+
+    .search-actions {
+      width: 100%;
+      justify-content: flex-end;
+    }
+  }
+}
+
+// 筛选栏
+.filter-bar {
+  @extend .search-bar;
+
+  .filter-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-1;
+    padding: $space-1 $space-3;
+    background: $color-primary-light-9;
+    color: $color-primary;
+    border-radius: $border-radius-base;
+    font-size: $font-size-small;
+
+    .el-icon {
+      cursor: pointer;
+      font-size: $font-size-small;
+
+      &:hover {
+        color: $color-primary-dark-1;
+      }
+    }
+  }
+}
+
+// 工具栏分隔符
+.toolbar-divider {
+  width: 1px;
+  height: 24px;
+  background: $border-color-base;
+  margin: 0 $space-2;
+}
+
+// 工具栏组
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+
+  &:not(:last-child) {
+    padding-right: $space-3;
+    margin-right: $space-3;
+    border-right: 1px solid $border-color-light;
+  }
+}
+
+// 响应式工具栏（自动折叠）
+.toolbar-responsive {
+  @extend .toolbar;
+  position: relative;
+
+  .toolbar-collapsed {
+    display: none;
+  }
+
+  .toolbar-toggle {
+    display: none;
+
+    @include respond-to($breakpoint-md) {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      background: $background-color-base;
+      border-radius: $border-radius-base;
+      cursor: pointer;
+      transition: $transition-base;
+
+      &:hover {
+        background: $background-color-light;
+      }
+
+      &.active {
+        background: $color-primary;
+        color: $color-white;
+
+        .el-icon {
+          transform: rotate(180deg);
+        }
+      }
+    }
+  }
+
+  @include respond-to($breakpoint-md) {
+    .toolbar-expanded {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      padding-top: $space-4;
+      border-top: 1px solid $border-color-lighter;
+      margin-top: $space-3;
+    }
+  }
+}

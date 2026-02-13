@@ -1,0 +1,355 @@
+// ============================================
+// Component - Chart
+// 统一图表容器样式
+// ============================================
+
+@import '../design-system/variables';
+@import '../design-system/mixins';
+
+// 图表容器
+.chart-container {
+  width: 100%;
+  height: 300px;
+  overflow: hidden;
+  background: $color-white;
+  border-radius: $border-radius-large;
+  box-shadow: $box-shadow-extra-light;
+  padding: $space-5;
+  position: relative;
+
+  .chart-wrapper {
+    width: 100%;
+    height: 100%;
+    position: relative;
+
+    canvas,
+    svg {
+      width: 100% !important;
+      height: 100% !important;
+    }
+  }
+
+  // 图表标题
+  .chart-header {
+    @include flex-between;
+    margin-bottom: $space-4;
+
+    .chart-title {
+      font-size: $font-size-large;
+      font-weight: $font-weight-semibold;
+      color: $text-color-primary;
+      margin: 0;
+    }
+
+    .chart-actions {
+      display: flex;
+      gap: $space-2;
+    }
+  }
+
+  // 图表图例
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-3;
+    padding: $space-3 0;
+    justify-content: center;
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: $space-2;
+      font-size: $font-size-small;
+      color: $text-color-regular;
+      cursor: pointer;
+      transition: $transition-fast;
+
+      &:hover {
+        opacity: 0.7;
+      }
+
+      .legend-color {
+        width: 12px;
+        height: 12px;
+        border-radius: $border-radius-small;
+      }
+
+      &.disabled {
+        opacity: 0.4;
+      }
+    }
+  }
+
+  // 图表工具栏
+  .chart-toolbar {
+    @include flex-center;
+    gap: $space-2;
+
+    .chart-tooltip {
+      padding: $space-2 $space-3;
+      background: rgba($color-gray-8, 0.9);
+      color: $color-white;
+      border-radius: $border-radius-base;
+      font-size: $font-size-small;
+      pointer-events: none;
+      position: absolute;
+      z-index: $z-index-popper;
+    }
+  }
+}
+
+// 紧凑型图表
+.chart-compact {
+  @extend .chart-container;
+  height: 200px;
+  padding: $space-4;
+}
+
+// 大型图表
+.chart-large {
+  @extend .chart-container;
+  height: 400px;
+  padding: $space-6;
+}
+
+// 全宽图表
+.chart-full {
+  @extend .chart-container;
+  height: 500px;
+}
+
+// 图表网格布局
+.chart-grid {
+  display: grid;
+  gap: $space-5;
+  width: 100%;
+
+  &.grid-2 {
+    grid-template-columns: repeat(2, 1fr);
+
+    @include respond-to($breakpoint-md) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &.grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+
+    @include respond-to($breakpoint-lg) {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    @include respond-to($breakpoint-md) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &.grid-4 {
+    grid-template-columns: repeat(4, 1fr);
+
+    @include respond-to($breakpoint-xl) {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    @include respond-to($breakpoint-lg) {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    @include respond-to($breakpoint-md) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &.grid-auto {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+}
+
+// 图表卡片
+.chart-card {
+  @include card-base;
+  height: 100%;
+
+  .chart-card-header {
+    @include flex-between;
+    padding-bottom: $space-4;
+    margin-bottom: $space-4;
+    border-bottom: 1px solid $border-color-lighter;
+
+    .chart-card-title {
+      font-size: $font-size-large;
+      font-weight: $font-weight-semibold;
+      color: $text-color-primary;
+      margin: 0;
+    }
+
+    .chart-card-actions {
+      display: flex;
+      gap: $space-2;
+    }
+  }
+
+  .chart-card-body {
+    width: 100%;
+    height: 300px;
+    position: relative;
+  }
+
+  .chart-card-footer {
+    padding-top: $space-4;
+    margin-top: $space-4;
+    border-top: 1px solid $border-color-lighter;
+    font-size: $font-size-small;
+    color: $text-color-secondary;
+  }
+}
+
+// 统计图表（带数据概览）
+.stat-chart {
+  @extend .chart-card;
+
+  .stat-chart-summary {
+    @include flex-between;
+    margin-bottom: $space-4;
+
+    .stat-item {
+      text-align: center;
+
+      .stat-value {
+        font-size: $font-size-extra-large;
+        font-weight: $font-weight-semibold;
+        color: $text-color-primary;
+        line-height: $line-height-small;
+      }
+
+      .stat-label {
+        font-size: $font-size-small;
+        color: $text-color-secondary;
+        margin-top: $space-1;
+      }
+    }
+  }
+
+  .stat-chart-body {
+    height: 250px;
+  }
+}
+
+// 仪表盘图表（环形图）
+.gauge-chart {
+  @extend .chart-container;
+
+  .gauge-value {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+
+    .gauge-number {
+      font-size: 36px;
+      font-weight: $font-weight-bold;
+      color: $text-color-primary;
+      line-height: 1;
+    }
+
+    .gauge-label {
+      font-size: $font-size-small;
+      color: $text-color-secondary;
+      margin-top: $space-2;
+    }
+  }
+}
+
+// 时间轴图表
+.timeline-chart {
+  @extend .chart-container;
+
+  .timeline-controls {
+    @include flex-center;
+    gap: $space-2;
+    margin-bottom: $space-4;
+
+    .timeline-range {
+      display: flex;
+      gap: $space-2;
+
+      .range-button {
+        padding: $space-1 $space-3;
+        border: 1px solid $border-color-base;
+        border-radius: $border-radius-base;
+        background: $color-white;
+        cursor: pointer;
+        transition: $transition-fast;
+        font-size: $font-size-small;
+
+        &:hover {
+          border-color: $color-primary;
+          color: $color-primary;
+        }
+
+        &.active {
+          background: $color-primary;
+          color: $color-white;
+          border-color: $color-primary;
+        }
+      }
+    }
+  }
+}
+
+// 图表空状态
+.chart-empty {
+  @include flex-column-center;
+  height: 100%;
+  color: $text-color-secondary;
+
+  .empty-icon {
+    font-size: 48px;
+    margin-bottom: $space-4;
+    color: $color-gray-5;
+  }
+
+  .empty-text {
+    font-size: $font-size-base;
+  }
+}
+
+// 图表加载状态
+.chart-loading {
+  @include flex-column-center;
+  height: 100%;
+
+  .loading-spinner {
+    font-size: 32px;
+    color: $color-primary;
+  }
+
+  .loading-text {
+    margin-top: $space-3;
+    font-size: $font-size-small;
+    color: $text-color-secondary;
+  }
+}
+
+// 响应式图表
+@media (max-width: $breakpoint-md) {
+  .chart-container,
+  .chart-card {
+    height: 250px;
+    padding: $space-4;
+  }
+
+  .chart-large {
+    height: 300px;
+  }
+
+  .chart-full {
+    height: 350px;
+  }
+
+  .chart-card-body,
+  .stat-chart-body {
+    height: 200px;
+  }
+}

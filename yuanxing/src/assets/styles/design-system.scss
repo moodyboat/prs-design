@@ -1,0 +1,505 @@
+// ============================================
+// Design System - Main Entry Point
+// 设计系统主入口文件
+// ============================================
+
+// 导入设计Token
+@import './design-system/variables';
+
+// 导入Mixins
+@import './design-system/mixins';
+
+// 导入动画
+@import './design-system/animations';
+
+// 导入组件样式
+@import './components/stat-card';
+@import './components/card';
+@import './components/toolbar';
+@import './components/table';
+@import './components/chart';
+
+// 导入Element Plus主题定制
+@import './element-plus/theme';
+
+// ============================================
+// 全局工具类
+// ============================================
+
+// 间距工具类
+@for $i from 0 through 10 {
+  .m-#{$i} {
+    margin: #{$i * 4}px;
+  }
+  .mt-#{$i} {
+    margin-top: #{$i * 4}px;
+  }
+  .mr-#{$i} {
+    margin-right: #{$i * 4}px;
+  }
+  .mb-#{$i} {
+    margin-bottom: #{$i * 4}px;
+  }
+  .ml-#{$i} {
+    margin-left: #{$i * 4}px;
+  }
+  .mx-#{$i} {
+    margin-left: #{$i * 4}px;
+    margin-right: #{$i * 4}px;
+  }
+  .my-#{$i} {
+    margin-top: #{$i * 4}px;
+    margin-bottom: #{$i * 4}px;
+  }
+
+  .p-#{$i} {
+    padding: #{$i * 4}px;
+  }
+  .pt-#{$i} {
+    padding-top: #{$i * 4}px;
+  }
+  .pr-#{$i} {
+    padding-right: #{$i * 4}px;
+  }
+  .pb-#{$i} {
+    padding-bottom: #{$i * 4}px;
+  }
+  .pl-#{$i} {
+    padding-left: #{$i * 4}px;
+  }
+  .px-#{$i} {
+    padding-left: #{$i * 4}px;
+    padding-right: #{$i * 4}px;
+  }
+  .py-#{$i} {
+    padding-top: #{$i * 4}px;
+    padding-bottom: #{$i * 4}px;
+  }
+}
+
+// 文字对齐
+.text-left {
+  text-align: left;
+}
+.text-center {
+  text-align: center;
+}
+.text-right {
+  text-align: right;
+}
+.text-justify {
+  text-align: justify;
+}
+
+// 文字颜色
+.text-primary {
+  color: $text-color-primary;
+}
+.text-regular {
+  color: $text-color-regular;
+}
+.text-secondary {
+  color: $text-color-secondary;
+}
+.text-placeholder {
+  color: $text-color-placeholder;
+}
+.text-success {
+  color: $color-success;
+}
+.text-warning {
+  color: $color-warning;
+}
+.text-danger {
+  color: $color-danger;
+}
+.text-info {
+  color: $color-info;
+}
+.text-white {
+  color: $color-white;
+}
+
+// 字体大小
+.text-xs {
+  font-size: $font-size-extra-small;
+}
+.text-sm {
+  font-size: $font-size-small;
+}
+.text-base {
+  font-size: $font-size-base;
+}
+.text-lg {
+  font-size: $font-size-large;
+}
+.text-xl {
+  font-size: $font-size-extra-large;
+}
+
+// 字体粗细
+.font-normal {
+  font-weight: $font-weight-normal;
+}
+.font-medium {
+  font-weight: $font-weight-medium;
+}
+.font-semibold {
+  font-weight: $font-weight-semibold;
+}
+.font-bold {
+  font-weight: $font-weight-bold;
+}
+
+// 文字省略
+.ellipsis {
+  @include text-ellipsis;
+}
+.ellipsis-2 {
+  @include text-ellipsis-multi(2);
+}
+.ellipsis-3 {
+  @include text-ellipsis-multi(3);
+}
+
+// 显示/隐藏
+.hidden {
+  display: none;
+}
+.invisible {
+  visibility: hidden;
+}
+.visible {
+  visibility: visible;
+}
+
+// Flex布局
+.flex {
+  display: flex;
+}
+.flex-inline {
+  display: inline-flex;
+}
+.flex-row {
+  flex-direction: row;
+}
+.flex-col {
+  flex-direction: column;
+}
+.flex-wrap {
+  flex-wrap: wrap;
+}
+.flex-nowrap {
+  flex-wrap: nowrap;
+}
+
+.flex-center {
+  @include flex-center;
+}
+.flex-between {
+  @include flex-between;
+}
+.flex-start {
+  @include flex-start;
+}
+.flex-end {
+  @include flex-end;
+}
+
+.items-start {
+  align-items: flex-start;
+}
+.items-center {
+  align-items: center;
+}
+.items-end {
+  align-items: flex-end;
+}
+.items-stretch {
+  align-items: stretch;
+}
+
+.justify-start {
+  justify-content: flex-start;
+}
+.justify-center {
+  justify-content: center;
+}
+.justify-end {
+  justify-content: flex-end;
+}
+.justify-between {
+  justify-content: space-between;
+}
+.justify-around {
+  justify-content: space-around;
+}
+
+.flex-1 {
+  flex: 1;
+}
+.flex-auto {
+  flex: auto;
+}
+.flex-none {
+  flex: none;
+}
+
+// Grid布局
+.grid {
+  display: grid;
+}
+.grid-cols-1 {
+  grid-template-columns: repeat(1, 1fr);
+}
+.grid-cols-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.grid-cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.grid-cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.grid-cols-6 {
+  grid-template-columns: repeat(6, 1fr);
+}
+.grid-cols-12 {
+  grid-template-columns: repeat(12, 1fr);
+}
+
+.gap-1 {
+  gap: $space-1;
+}
+.gap-2 {
+  gap: $space-2;
+}
+.gap-3 {
+  gap: $space-3;
+}
+.gap-4 {
+  gap: $space-4;
+}
+.gap-5 {
+  gap: $space-5;
+}
+.gap-6 {
+  gap: $space-6;
+}
+
+// 宽度
+.w-full {
+  width: 100%;
+}
+.w-screen {
+  width: 100vw;
+}
+.h-full {
+  height: 100%;
+}
+.h-screen {
+  height: 100vh;
+}
+
+// 定位
+.relative {
+  position: relative;
+}
+.absolute {
+  position: absolute;
+}
+.fixed {
+  position: fixed;
+}
+.sticky {
+  position: sticky;
+}
+
+// 圆角
+.rounded-none {
+  border-radius: $border-radius-none;
+}
+.rounded-sm {
+  border-radius: $border-radius-small;
+}
+.rounded {
+  border-radius: $border-radius-base;
+}
+.rounded-lg {
+  border-radius: $border-radius-large;
+}
+.rounded-xl {
+  border-radius: $border-radius-extra-large;
+}
+.rounded-full {
+  border-radius: $border-radius-round;
+}
+
+// 阴影
+.shadow-none {
+  box-shadow: none;
+}
+.shadow {
+  box-shadow: $box-shadow-base;
+}
+.shadow-lg {
+  box-shadow: $box-shadow-dark;
+}
+.shadow-light {
+  box-shadow: $box-shadow-light;
+}
+
+// 过渡
+.transition {
+  transition: $transition-base;
+}
+.transition-fast {
+  transition: $transition-fast;
+}
+.transition-slow {
+  transition: $transition-slow;
+}
+
+// 鼠标样式
+.cursor-pointer {
+  cursor: pointer;
+}
+.cursor-not-allowed {
+  cursor: not-allowed;
+}
+.cursor-default {
+  cursor: default;
+}
+
+// 溢出
+.overflow-auto {
+  overflow: auto;
+}
+.overflow-hidden {
+  overflow: hidden;
+}
+.overflow-scroll {
+  overflow: scroll;
+}
+.overflow-x-auto {
+  overflow-x: auto;
+}
+.overflow-y-auto {
+  overflow-y: auto;
+}
+
+// 边框
+.border {
+  border: 1px solid $border-color-base;
+}
+.border-0 {
+  border: 0;
+}
+.border-t {
+  border-top: 1px solid $border-color-base;
+}
+.border-b {
+  border-bottom: 1px solid $border-color-base;
+}
+.border-l {
+  border-left: 1px solid $border-color-base;
+}
+.border-r {
+  border-right: 1px solid $border-color-base;
+}
+
+// 背景色
+.bg-white {
+  background: $color-white;
+}
+.bg-gray-1 {
+  background: $color-gray-1;
+}
+.bg-primary {
+  background: $color-primary;
+}
+.bg-primary-light {
+  background: $color-primary-light-9;
+}
+.bg-success {
+  background: $color-success;
+}
+.bg-warning {
+  background: $color-warning;
+}
+.bg-danger {
+  background: $color-danger;
+}
+.bg-info {
+  background: $color-info;
+}
+.bg-transparent {
+  background: transparent;
+}
+
+// 渐变背景
+.gradient-blue {
+  background: $gradient-blue;
+}
+.gradient-purple {
+  background: $gradient-purple;
+}
+.gradient-pink {
+  background: $gradient-pink;
+}
+.gradient-orange {
+  background: $gradient-orange;
+}
+.gradient-cyan {
+  background: $gradient-cyan;
+}
+.gradient-green {
+  background: $gradient-green;
+}
+.gradient-yellow {
+  background: $gradient-yellow;
+}
+.gradient-red {
+  background: $gradient-red;
+}
+
+// 响应式工具类
+@media (max-width: $breakpoint-md) {
+  .md\:hidden {
+    display: none;
+  }
+  .md\:flex {
+    display: flex;
+  }
+  .md\:flex-col {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: $breakpoint-lg) {
+  .lg\:hidden {
+    display: none;
+  }
+  .lg\:grid-cols-1 {
+    grid-template-columns: repeat(1, 1fr);
+  }
+  .lg\:grid-cols-2 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: $breakpoint-xl) {
+  .xl\:hidden {
+    display: none;
+  }
+}
+
+// 自定义滚动条
+.custom-scrollbar {
+  @include custom-scrollbar;
+}
+
+// 清除浮动
+.clearfix {
+  @include clearfix;
+}
