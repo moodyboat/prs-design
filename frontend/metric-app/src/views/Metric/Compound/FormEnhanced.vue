@@ -542,11 +542,15 @@ const handleSubmit = async () => {
     try {
       const submitData = {
         ...formData,
+        formulaExpression: formData.formula, // 映射字段名
         components: formData.components.map((c, index) => ({
           ...c,
           order: index + 1
         }))
       }
+
+      // 删除formula字段，使用formulaExpression
+      delete submitData.formula
 
       if (isEdit.value) {
         await updateMetricBase(submitData)
@@ -584,8 +588,16 @@ const loadMetricData = async () => {
       response.dimensions = JSON.parse(response.dimensions)
     }
 
-    Object.assign(formData, response)
+    // 字段映射：API字段 -> 表单字段
+    Object.assign(formData, {
+      ...response,
+      formula: response.formulaExpression || response.formula || '', // 兼容两种字段名
+      components: response.components || []
+    })
+
+    console.log('加载的数据:', formData) // 调试日志
   } catch (error) {
+    console.error('加载数据失败:', error)
     ElMessage.error('加载数据失败：' + error.message)
   }
 }
