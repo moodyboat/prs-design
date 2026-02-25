@@ -281,6 +281,7 @@ import TimeOffsetConfig from '@/components/TimeOffsetConfig.vue'
 import CurrencyConversionConfig from '@/components/CurrencyConversionConfig.vue'
 import FormulaEditor from '@/components/FormulaEditor.vue'
 import { createCompoundMetric, updateCompoundMetric, getCompoundMetricByCode } from '@/api/metric-compound'
+import { getMetricBase } from '@/api/metric-base'
 import { getCommonDimensions } from '@/api/metric-dimension'
 
 const router = useRouter()
@@ -293,7 +294,7 @@ const componentConfigVisible = ref(false)
 const sqlPreviewVisible = ref(false)
 const previewSql = ref('')
 
-const isEdit = computed(() => !!route.query.metricCode)
+const isEdit = computed(() => !!route.params.id)
 
 const formData = reactive({
   metricCode: '',
@@ -573,8 +574,17 @@ const loadMetricData = async () => {
   if (!isEdit.value) return
 
   try {
-    const metricCode = route.query.metricCode
-    const response = await getCompoundMetricByCode(metricCode)
+    const id = route.params.id
+    const response = await getMetricBase(id)
+
+    // 解析JSON字符串字段
+    if (typeof response.components === 'string') {
+      response.components = JSON.parse(response.components)
+    }
+    if (typeof response.dimensions === 'string') {
+      response.dimensions = JSON.parse(response.dimensions)
+    }
+
     Object.assign(formData, response)
   } catch (error) {
     ElMessage.error('加载数据失败：' + error.message)
