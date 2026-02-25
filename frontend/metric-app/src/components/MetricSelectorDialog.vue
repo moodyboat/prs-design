@@ -93,7 +93,7 @@
 import { ref, reactive, computed } from 'vue'
 import { Search, RefreshLeft } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { getMetricList } from '@/api/metric-base'
+import { listMetricBase } from '@/api/metric-base'
 
 const props = defineProps({
   modelValue: {
@@ -141,7 +141,7 @@ const handleSearch = async () => {
       size: pagination.size,
       ...searchForm
     }
-    const response = await getMetricList(params)
+    const response = await listMetricBase(params)
 
     // 排除已选择的指标
     metricList.value = (response.records || []).filter(
