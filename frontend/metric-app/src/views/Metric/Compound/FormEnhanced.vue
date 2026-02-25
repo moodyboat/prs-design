@@ -280,8 +280,7 @@ import MetricSelectorDialog from '@/components/MetricSelectorDialog.vue'
 import TimeOffsetConfig from '@/components/TimeOffsetConfig.vue'
 import CurrencyConversionConfig from '@/components/CurrencyConversionConfig.vue'
 import FormulaEditor from '@/components/FormulaEditor.vue'
-import { createCompoundMetric, updateCompoundMetric, getCompoundMetricByCode } from '@/api/metric-compound'
-import { getMetricBase } from '@/api/metric-base'
+import { createMetricBase, updateMetricBase, getMetricBase } from '@/api/metric-base'
 import { getCommonDimensions } from '@/api/metric-dimension'
 
 const router = useRouter()
@@ -550,14 +549,14 @@ const handleSubmit = async () => {
       }
 
       if (isEdit.value) {
-        await updateCompoundMetric(submitData)
+        await updateMetricBase(submitData)
         ElMessage.success('更新成功')
       } else {
-        await createCompoundMetric(submitData)
+        await createMetricBase(submitData)
         ElMessage.success('创建成功')
       }
 
-      router.push('/metric/compound')
+      router.push('/metric')
     } catch (error) {
       ElMessage.error('保存失败：' + error.message)
     } finally {
@@ -567,7 +566,7 @@ const handleSubmit = async () => {
 }
 
 const handleCancel = () => {
-  router.push('/metric/compound')
+  router.push('/metric')
 }
 
 const loadMetricData = async () => {
