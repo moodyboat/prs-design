@@ -1,0 +1,250 @@
+package com.gdgp.metric.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gdgp.metric.entity.MetricBaseInfo;
+import com.gdgp.metric.entity.MetricDimension;
+import com.gdgp.metric.mapper.MetricBaseInfoMapper;
+import com.gdgp.metric.service.MetricDimensionService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * 指标维度绑定Service实现（改为操作JSON字段）
+ *
+ * 注意：维度数据现在存储在 metric_base_info.dimensions JSON字段中
+ * 格式：[{"dimension_type":"time","dim_table_code":"dim_date","dim_field_code":"date_id","priority":1}]
+ */
+@Service
+@Deprecated // 标记为废弃，建议直接操作MetricBaseInfo的dimensions字段
+public class MetricDimensionServiceImpl implements MetricDimensionService {
+
+    @Autowired
+    private MetricBaseInfoMapper metricBaseInfoMapper;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @Override
+    @Transactional
+    public void batchSave(String metricCode, List<String> dimTableCodes) {
+        // 1. 获取指标
+        MetricBaseInfo metric = metricBaseInfoMapper.selectOne(
+            new LambdaQueryWrapper<MetricBaseInfo>()
+                .eq(MetricBaseInfo::getMetricCode, metricCode)
+                .eq(MetricBaseInfo::getIsDeleted, 0)
+        );
+
+        if (metric == null) {
+            return;
+        }
+
+        // 2. 构建维度JSON数组
+        List<Map<String, Object>> dimensionsList = new ArrayList<>();
+        if (dimTableCodes != null && !dimTableCodes.isEmpty()) {
+            int priority = 1;
+            for (String dimTableCode : dimTableCodes) {
+                Map<String, Object> dim = new HashMap<>();
+                dim.put("dimension_type", "customized");
+                dim.put("dim_table_code", dimTableCode);
+                dim.put("priority", priority++);
+                dim.put("dim_source", "MANUAL");
+                dimensionsList.add(dim);
+            }
+        }
+
+        // 3. 序列化为JSON并保存
+        try {
+            String dimensionsJson = objectMapper.writeValueAsString(dimensionsList);
+            metric.setDimensions(dimensionsJson);
+            metric.setUpdatedBy("system");
+            metric.setUpdatedTime(LocalDateTime.now());
+            metricBaseInfoMapper.updateById(metric);
+        } catch (Exception e) {
+            throw new RuntimeException("序列化维度配置失败", e);
+        }
+    }
+
+    @Override
+    public List<MetricDimension> listByMetricCode(String metricCode) {
+        // 1. 获取指标
+        MetricBaseInfo metric = metricBaseInfoMapper.selectOne(
+            new LambdaQueryWrapper<MetricBaseInfo>()
+                .eq(MetricBaseInfo::getMetricCode, metricCode)
+                .eq(MetricBaseInfo::getIsDeleted, 0)
+        );
+
+        if (metric == null || metric.getDimensions() == null || metric.getDimensions().isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // 2. 解析JSON
+        try {
+            List<Map<String, Object>> dimensionsList = objectMapper.readValue(
+                metric.getDimensions(),
+                new TypeReference<List<Map<String, Object>>>() {}
+            );
+
+            // 3. 转换为MetricDimension对象（为了兼容性）
+            List<MetricDimension> result = new ArrayList<>();
+            long id = 1;
+            for (Map<String, Object> dimMap : dimensionsList) {
+                MetricDimension dim = new MetricDimension();
+                dim.setId(id++);
+                dim.setMetricCode(metricCode);
+                dim.setDimensionType((String) dimMap.get("dimension_type"));
+                dim.setDimTableCode((String) dimMap.get("dim_table_code"));
+                dim.setDimFieldCode((String) dimMap.get("dim_field_code"));
+                dim.setPriority((Integer) dimMap.get("priority"));
+                dim.setIsActive(1);
+                result.add(dim);
+            }
+
+            return result;
+        } catch (Exception e) {
+            throw new RuntimeException("解析维度配置失败", e);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void deleteByMetricCode(String metricCode) {
+        // 清空dimensions字段
+        MetricBaseInfo metric = metricBaseInfoMapper.selectOne(
+            new LambdaQueryWrapper<MetricBaseInfo>()
+                .eq(MetricBaseInfo::getMetricCode, metricCode)
+                .eq(MetricBaseInfo::getIsDeleted, 0)
+        );
+
+        if (metric != null) {
+            metric.setDimensions(null);
+            metric.setUpdatedBy("system");
+            metric.setUpdatedTime(LocalDateTime.now());
+            metricBaseInfoMapper.updateById(metric);
+        }
+    }
+
+    @Override
+    @Transactional
+    public List<String> calculateAndSaveCommonDimensions(String compoundMetricCode, List<String> componentMetricCodes) {
+        if (componentMetricCodes == null || componentMetricCodes.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // 1. 计算公共维度
+        List<String> commonDimFields = getCommonDimensions(compoundMetricCode, componentMetricCodes);
+
+        // 2. 获取复合指标
+        MetricBaseInfo compoundMetric = metricBaseInfoMapper.selectOne(
+            new LambdaQueryWrapper<MetricBaseInfo>()
+                .eq(MetricBaseInfo::getMetricCode, compoundMetricCode)
+                .eq(MetricBaseInfo::getIsDeleted, 0)
+        );
+
+        if (compoundMetric == null) {
+            return commonDimFields;
+        }
+
+        // 3. 解析现有dimensions（如果有）
+        List<Map<String, Object>> dimensionsList = new ArrayList<>();
+        if (compoundMetric.getDimensions() != null && !compoundMetric.getDimensions().isEmpty()) {
+            try {
+                dimensionsList = objectMapper.readValue(
+                    compoundMetric.getDimensions(),
+                    new TypeReference<List<Map<String, Object>>>() {}
+                );
+            } catch (Exception e) {
+                // 解析失败，使用空列表
+            }
+        }
+
+        // 4. 移除旧的AUTO类型维度
+        dimensionsList.removeIf(dim -> "AUTO".equals(dim.get("dim_source")));
+
+        // 5. 添加新的公共维度
+        int maxPriority = dimensionsList.stream()
+            .mapToInt(dim -> (Integer) dim.getOrDefault("priority", 0))
+            .max()
+            .orElse(0);
+
+        for (String dimFieldCode : commonDimFields) {
+            Map<String, Object> dim = new HashMap<>();
+            dim.put("dimension_type", "auto");
+            dim.put("dim_field_code", dimFieldCode);
+            dim.put("priority", ++maxPriority);
+            dim.put("dim_source", "AUTO");
+            dimensionsList.add(dim);
+        }
+
+        // 6. 保存到JSON字段
+        try {
+            String dimensionsJson = objectMapper.writeValueAsString(dimensionsList);
+            compoundMetric.setDimensions(dimensionsJson);
+            compoundMetric.setUpdatedBy("system");
+            compoundMetric.setUpdatedTime(LocalDateTime.now());
+            metricBaseInfoMapper.updateById(compoundMetric);
+        } catch (Exception e) {
+            throw new RuntimeException("保存公共维度失败", e);
+        }
+
+        return commonDimFields;
+    }
+
+    @Override
+    public List<String> getCommonDimensions(String compoundMetricCode, List<String> componentMetricCodes) {
+        if (componentMetricCodes == null || componentMetricCodes.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // 查询所有子指标的dimensions JSON字段
+        List<MetricBaseInfo> componentMetrics = metricBaseInfoMapper.selectList(
+            new LambdaQueryWrapper<MetricBaseInfo>()
+                .in(MetricBaseInfo::getMetricCode, componentMetricCodes)
+                .eq(MetricBaseInfo::getIsDeleted, 0)
+        );
+
+        if (componentMetrics.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // 收集所有维度字段编码
+        Map<String, Integer> dimFieldCount = new HashMap<>();
+
+        for (MetricBaseInfo metric : componentMetrics) {
+            if (metric.getDimensions() == null || metric.getDimensions().isEmpty()) {
+                continue;
+            }
+
+            try {
+                List<Map<String, Object>> dimensionsList = objectMapper.readValue(
+                    metric.getDimensions(),
+                    new TypeReference<List<Map<String, Object>>>() {}
+                );
+
+                // 统计每个维度字段出现的次数
+                Set<String> uniqueDimFields = dimensionsList.stream()
+                    .map(dim -> (String) dim.get("dim_field_code"))
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+
+                for (String dimField : uniqueDimFields) {
+                    dimFieldCount.merge(dimField, 1, Integer::sum);
+                }
+            } catch (Exception e) {
+                // 解析失败，跳过
+            }
+        }
+
+        // 返回在所有子指标中都出现的维度（交集）
+        int totalComponents = componentMetrics.size();
+        return dimFieldCount.entrySet().stream()
+            .filter(entry -> entry.getValue() == totalComponents)
+            .map(Map.Entry::getKey)
+            .collect(Collectors.toList());
+    }
+}

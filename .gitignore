@@ -1,0 +1,38 @@
+# 归档文件 - 不提交到版本控制
+archive/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# 前端构建产物
+frontend/metric-app/dist/
+
+# 过程文档 - 不提交到版本控制
+过程文档/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# 依赖
+node_modules/
+target/
+*.jar
+*.class
+
+# 日志
+*.log
+
+# 临时文件
+*.tmp
+*.swp
+*~

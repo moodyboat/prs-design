@@ -1,0 +1,47 @@
+# 架构扫描器配置
+
+# 扫描器启用状态
+architecture:
+  scanner:
+    enabled: true
+
+    # 扫描脚本路径（相对于项目根目录）
+    script:
+      path: scripts/architecture-scanner
+
+    # Python解释器路径
+    python:
+      interpreter: python3
+
+    # 扫描结果输出目录
+    output:
+      path: architecture-scan-results
+
+    # 自动扫描配置
+    auto:
+      scan:
+        enabled: false
+        cron: "0 0 2 * * ?"  # 每天凌晨2点执行
+
+    # 扫描范围配置
+    scan:
+      backend:
+        enabled: true
+        include-patterns:
+          - "*.java"
+        exclude-patterns:
+          - "*Test.java"
+          - "*Tests.java"
+          - "target/**"
+
+      frontend:
+        enabled: true
+        include-patterns:
+          - "*.vue"
+          - "*.js"
+        exclude-patterns:
+          - "node_modules/**"
+          - "dist/**"
+
+      database:
+        enabled: true
