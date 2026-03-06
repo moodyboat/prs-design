@@ -371,7 +371,40 @@ const loadFormData = async () => {
 
   try {
     const data = await getMetricCompound(route.params.id)
-    Object.assign(formData, data)
+
+    // 解析JSON字符串为数组
+    const parsedData = {
+      ...data,
+      components: [],
+      dimensions: []
+    }
+
+    // 解析components字段（JSON字符串 → 数组）
+    if (data.components && typeof data.components === 'string') {
+      try {
+        parsedData.components = JSON.parse(data.components)
+      } catch (e) {
+        console.error('解析components字段失败:', e)
+        parsedData.components = []
+      }
+    } else if (Array.isArray(data.components)) {
+      parsedData.components = data.components
+    }
+
+    // 解析dimensions字段（JSON字符串 → 数组）
+    if (data.dimensions && typeof data.dimensions === 'string') {
+      try {
+        parsedData.dimensions = JSON.parse(data.dimensions)
+      } catch (e) {
+        console.error('解析dimensions字段失败:', e)
+        parsedData.dimensions = []
+      }
+    } else if (Array.isArray(data.dimensions)) {
+      parsedData.dimensions = data.dimensions
+    }
+
+    // 将解析后的数据赋值给formData
+    Object.assign(formData, parsedData)
   } catch (error) {
     console.error('加载指标详情失败:', error)
     ElMessage.error('加载指标详情失败')
