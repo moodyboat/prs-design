@@ -79,6 +79,75 @@ public class EntityName {
 }
 ```
 
+### 4. 🔥 NEVER Modify Unused Code (IRON RULE)
+**Symptom:** "Fixed" code has no effect, problem still exists
+
+**Real Incident (2026-03-06):**
+```javascript
+// ❌ WRONG - Modified Form.vue (NOT USED BY ROUTING)
+// Routing actually uses FormEnhanced.vue!
+// Result: 2 hours wasted, user complained "still not fixed"
+
+// ✅ CORRECT WORKFLOW:
+// Step 1: Check router config FIRST
+cat frontend/metric-app/src/router/index.js | grep -i "form"
+// Output: component: () => import('@/views/Metric/Compound/FormEnhanced.vue')
+
+// Step 2: Search component references
+grep -r "import.*Form" frontend/metric-app/src/
+
+// Step 3: Only modify ACTUAL used file
+edit FormEnhanced.vue
+
+// Step 4: Verify with browser DevTools
+console.log('[TEST] FormEnhanced mounted')
+// Check browser console for output
+```
+
+**MANDATORY Pre-Modification Checklist:**
+
+**Frontend Component Changes:**
+```bash
+# ✅ ALWAYS execute BEFORE modifying any .vue file:
+# 1. Check router config
+grep -r "ComponentName" frontend/metric-app/src/router/
+
+# 2. Search imports/references
+grep -r "ComponentName" frontend/metric-app/src/ --include="*.vue" --include="*.js"
+
+# 3. List similar files (to avoid wrong file)
+find frontend/metric-app/src/views -name "*ComponentName*"
+
+# 4. AFTER modification: Verify runtime
+# Add console.log, refresh browser, check console output
+```
+
+**Backend Service Changes:**
+```bash
+# ✅ ALWAYS execute BEFORE modifying any Service:
+# 1. Check Controller calls
+grep -r "ServiceName" backend/*/controller/
+
+# 2. Check @Autowired injections
+grep -r "Autowired.*ServiceName" backend/
+
+# 3. Check inheritance (extends/implements)
+grep -A 5 "class ServiceNameImpl" backend/*/service/impl/
+
+# 4. AFTER modification: Restart backend, call API, check logs
+```
+
+**Verification Commands:**
+```bash
+# Before commit - verify what you changed
+git diff --name-only
+
+# If you modified Form.vue but routing uses FormEnhanced.vue:
+# YOUR CHANGE IS WRONG - REVERT AND FIX THE RIGHT FILE
+```
+
+**Rule:** ALWAYS verify actual usage before modification. NEVER assume based on filename.
+
 ---
 
 ## 📁 Project Structure
@@ -471,6 +540,107 @@ const loadData = async () => {
     ElMessage.error('加载数据失败')
   }
 }
+```
+
+### 🔒 MANDATORY Pre-Modification Verification (SOP)
+
+**BEFORE modifying ANY code, ALWAYS follow this workflow:**
+
+#### Frontend Bug Fix SOP
+```
+1. Understand the problem
+   ↓
+2. [MANDATORY] Locate ACTUAL file used
+   ✅ Read router/index.js to find real component
+   ✅ Grep search component references
+   ✅ Check browser DevTools for rendered component
+   ↓
+3. [MANDATORY] Mark target file
+   ✅ Confirm file path
+   ✅ Confirm component name
+   ✅ Confirm call chain
+   ↓
+4. Modify code
+   ↓
+5. [MANDATORY] Runtime verification
+   ✅ Add console.log in target file
+   ✅ Refresh browser
+   ✅ Confirm code executed (check console)
+   ↓
+6. Remove debug code
+   ↓
+7. Commit
+```
+
+**Commands to execute:**
+```bash
+# Step 1: Check routing
+cat frontend/metric-app/src/router/index.js | grep -i "componentname"
+
+# Step 2: Search references
+grep -r "ComponentName" frontend/metric-app/src/ --include="*.vue" --include="*.js"
+
+# Step 3: List similar files
+find frontend/metric-app/src/views -name "*ComponentName*"
+
+# Step 4: Verify after modification
+# Add console.log('[TEST] ComponentName mounted')
+# Refresh browser, check console
+```
+
+#### Backend Service Bug Fix SOP
+```
+1. Understand the problem
+   ↓
+2. [MANDATORY] Locate ACTUAL method called
+   ✅ Check Controller → Service mapping
+   ✅ Check @Autowired injection
+   ✅ Check interface implementation
+   ↓
+3. Check inheritance
+   ✅ Parent class methods
+   ✅ Override annotations
+   ✅ super.method() calls
+   ↓
+4. Modify code
+   ↓
+5. [MANDATORY] Verification
+   ✅ Restart backend
+   ✅ Call API
+   ✅ Check logs
+   ↓
+6. Commit
+```
+
+**Commands to execute:**
+```bash
+# Step 1: Check controller calls
+grep -r "ServiceName" backend/*/controller/
+
+# Step 2: Check injections
+grep -r "Autowired.*ServiceName" backend/
+
+# Step 3: Check implementation
+grep -A 10 "class ServiceNameImpl" backend/*/service/impl/
+
+# Step 4: Verify after modification
+mvn spring-boot:run
+curl -X POST http://localhost:21050/api/endpoint
+# Check backend logs
+```
+
+#### Pre-Commit Checklist
+```bash
+# Review what you changed
+git diff --name-only
+
+# If you see suspicious changes:
+git diff path/to/suspicious/file
+
+# Ask yourself:
+# - Did I modify the RIGHT file?
+# - Is this file actually USED?
+# - Did I VERIFY it works?
 ```
 
 ### Key Concepts
