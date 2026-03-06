@@ -382,13 +382,30 @@ const loadFormData = async () => {
     // 解析components字段（JSON字符串 → 数组）
     if (data.components && typeof data.components === 'string') {
       try {
-        parsedData.components = JSON.parse(data.components)
+        const components = JSON.parse(data.components)
+        // 映射字段名：snake_case → camelCase
+        parsedData.components = components.map(comp => ({
+          baseMetricCode: comp.base_metric_code,
+          baseMetricName: comp.base_metric_name || comp.baseMetricName,
+          componentAlias: comp.component_alias || comp.componentAlias,
+          timeShiftType: comp.time_shift_type || comp.timeShiftType,
+          timeShiftValue: comp.time_shift_value || comp.timeShiftValue || 0,
+          displayOrder: comp.display_order || comp.displayOrder
+        }))
       } catch (e) {
         console.error('解析components字段失败:', e)
         parsedData.components = []
       }
     } else if (Array.isArray(data.components)) {
-      parsedData.components = data.components
+      // 如果已经是数组，也需要映射字段名
+      parsedData.components = data.components.map(comp => ({
+        baseMetricCode: comp.base_metric_code || comp.baseMetricCode,
+        baseMetricName: comp.base_metric_name || comp.baseMetricName,
+        componentAlias: comp.component_alias || comp.componentAlias,
+        timeShiftType: comp.time_shift_type || comp.timeShiftType,
+        timeShiftValue: comp.time_shift_value || comp.timeShiftValue || 0,
+        displayOrder: comp.display_order || comp.displayOrder
+      }))
     }
 
     // 解析dimensions字段（JSON字符串 → 数组）
