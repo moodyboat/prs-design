@@ -1,27 +1,626 @@
-# PRS 指标定义系统 - 待办事项清单
+# PRS 指标定义系统 - 待办事项清单（重构版）
 
 **创建日期**: 2026-03-06
+**最后更新**: 2026-03-06
 **基于**: 设计文档与实现对比分析报告
 **整体完成度**: 83% (48/58)
 **剩余功能**: 10个
 
 ---
 
-## 📊 优先级分类
+## 🎯 P0-1: 维度配置与SQL生成引擎（第一优先级）⭐
 
-| 优先级 | 功能数量 | 预计工时 | 目标完成日期 |
-|--------|----------|----------|--------------|
-| **P0 - 核心功能** | 5个 | 15人日 | 2026-03-15 |
-| **P0 - 代码重构** | 1个 | 1.5人日 | 2026-03-07 |
-| **P1 - 重要功能** | 3个 | 6人日 | 2026-03-20 |
-| **P2 - 增强功能** | 1个 | 3人日 | 2026-03-25 |
-| **P3 - 辅助功能** | 1个 | 1人日 | 2026-03-30 |
-
-**总计**: 11个功能（10个新功能 + 1个重构），26.5人日
+**核心理念**: 统一的维度配置系统，支撑复合指标、指标超市等多场景
+**预计工时**: 3人日
+**目标完成**: 2026-03-10（4个工作日）
 
 ---
 
-## 🎯 P0 - 核心功能（必须完成）
+### 📖 系统概述
+
+这是一个**配置驱动的SQL生成引擎**，通过配置表动态生成维度脊柱SQL：
+
+```
+前端配置操作 → 保存到配置表 → 后端读取配置 → 生成SQL
+```
+
+**涉及的核心配置表**：
+- `dimension_relation`: 维度关联关系（JOIN类型、顺序、条件）
+- `dim_table_def`: 维度表定义
+- `dim_field_def`: 维度字段定义
+- `metric_dimension`: 指标维度绑定
+
+**现有实现评估**：
+- ✅ 后端维度关联配置API完整（DimensionRelationController）
+- ✅ 前端维度关联配置页面存在（Relation/List.vue）
+- ✅ 维度脊柱生成逻辑存在（CompoundMetricSqlGenerator.buildDimensionSpine）
+- ✅ 指标选择器组件存在（MetricSelectorDialog.vue）
+
+**⚠️ 需要优化的地方**：
+1. 维度脊柱生成逻辑为私有方法，无法复用
+2. 缺少统一的前端组件封装
+3. 指标选择器不支持多选模式
+4. 缺少SQL预览和数据预览功能
+5. 配置页面交互体验需要提升
+6. 缺少可视化配置编辑器
+
+---
+
+### 🎨 任务1: 前端统一维度配置组件（2人日）
+
+#### 1.1 创建通用维度选择器组件
+
+**组件名称**: `DimensionSelector.vue`
+**文件位置**: `frontend/metric-app/src/components/Dimension/DimensionSelector.vue`
+
+**核心功能**：
+- [ ] 树形展示维度结构（维度表 → 维度字段）
+- [ ] 双模式支持：
+  - `mode="single"`：单选（复合指标定义）
+  - `mode="multiple"`：多选（指标超市宽表）
+- [ ] 搜索过滤（按表名、字段名、编码）
+- [ ] 排除已选（excludeCodes prop）
+- [ ] 拖拽排序（多选模式下）
+- [ ] 实时预览已选维度
+- [ ] 一键预览维度脊柱SQL
+- [ ] 加载已保存配置（autoLoad prop）
+
+**API设计**：
+```javascript
+const props = defineProps({
+  modelValue: Array,           // v-model：已选维度列表
+  mode: {                      // 选择模式
+    type: String,
+    default: 'multiple',
+    validator: (val) => ['single', 'multiple'].includes(val)
+  },
+  excludeCodes: Array,         // 排除的维度编码
+  maxSelect: Number,           // 最大选择数量（多选模式）
+  showPreview: Boolean,        // 是否显示SQL预览按钮
+  autoLoad: Boolean,           // 是否自动加载已保存配置
+  dataSource: {                // 数据来源
+    type: String,
+    default: 'config',         // 'config' | 'manual'
+    validator: (val) => ['config', 'manual'].includes(val)
+  }
+})
+
+const emit = defineEmits([
+  'update:modelValue',    // v-model
+  'select',               // 选择完成
+  'change',               // 选择变化
+  'preview'               // 预览SQL
+])
+```
+
+**使用示例**：
+```vue
+<!-- 复合指标定义（单选，从配置加载） -->
+<DimensionSelector
+  v-model="selectedDimensions"
+  mode="single"
+  :exclude-codes="['data_date']"
+  :auto-load="true"
+  data-source="config"
+  metric-code="COMPOUND_METRIC_1"
+  @select="handleDimensionSelect"
+/>
+
+<!-- 指标超市宽表（多选，手动选择） -->
+<DimensionSelector
+  v-model="selectedDimensions"
+  mode="multiple"
+  :max-select="5"
+  :show-preview="true"
+  data-source="manual"
+  @preview="handlePreviewSql"
+/>
+```
+
+---
+
+#### 1.2 创建维度脊柱预览组件
+
+**组件名称**: `DimensionSpinePreview.vue`
+**文件位置**: `frontend/metric-app/src/components/Dimension/SpinePreview.vue`
+
+**核心功能**：
+- [ ] SQL代码展示（Monaco Editor，语法高亮）
+- [ ] 复制SQL到剪贴板
+- [ ] 数据预览（执行SQL，展示前100条）
+- [ ] 执行计划展示（EXPLAIN结果）
+- [ ] 性能指标（执行时间、影响行数）
+- [ ] 错误提示（SQL语法错误、表不存在等）
+- [ ] 格式化SQL（美化SQL输出）
+- [ ] 下载SQL文件
+
+**UI布局**：
+```vue
+<el-dialog v-model="visible" title="维度脊柱SQL预览" width="80%">
+  <!-- SQL展示区 -->
+  <el-card>
+    <template #header>
+      <div class="card-header">
+        <span>生成的SQL</span>
+        <div>
+          <el-button @click="formatSql">格式化</el-button>
+          <el-button @click="copySql">复制SQL</el-button>
+          <el-button @click="downloadSql">下载</el-button>
+        </div>
+      </div>
+    </template>
+    <div class="sql-container">
+      <pre class="sql-code">{{ formattedSql }}</pre>
+    </div>
+  </el-card>
+
+  <!-- 数据预览区 -->
+  <el-card style="margin-top: 20px">
+    <template #header>
+      <div class="card-header">
+        <span>数据预览（前{{ previewData.length }}条）</span>
+        <el-button @click="refreshPreview" :loading="loading">
+          <el-icon><Refresh /></el-icon>
+          刷新
+        </el-button>
+      </div>
+    </template>
+    <el-table :data="previewData" border max-height="400" stripe>
+      <el-table-column
+        v-for="col in columns"
+        :key="col"
+        :prop="col"
+        :label="col"
+        :min-width="120"
+      />
+    </el-table>
+    <div class="preview-stats">
+      <el-tag>执行时间: {{ executionTime }}ms</el-tag>
+      <el-tag>总行数: {{ totalRows }}</el-tag>
+    </div>
+  </el-card>
+
+  <!-- 执行计划 -->
+  <el-card style="margin-top: 20px" v-if="executionPlan">
+    <template #header>
+      <span>执行计划</span>
+    </template>
+    <pre class="execution-plan">{{ executionPlan }}</pre>
+  </el-card>
+
+  <!-- 错误提示 -->
+  <el-alert
+    v-if="errorMessage"
+    type="error"
+    :title="errorMessage"
+    :closable="false"
+    style="margin-top: 20px"
+  />
+</el-dialog>
+```
+
+---
+
+#### 1.3 优化维度关联配置页面
+
+**现有页面**: `views/Dimension/Relation/List.vue`
+**优化内容**：
+
+**UI/UX优化**：
+- [ ] 添加可视化配置编辑器（使用@antv/g6）
+  - 图形化展示维度表关联关系
+  - 节点拖拽调整表位置
+  - 连线可视化展示JOIN关系
+  - 不同JOIN类型用不同颜色连线
+- [ ] 拖拽式JOIN顺序调整
+  - 列表拖拽排序
+  - 实时更新join_order字段
+- [ ] 批量配置功能
+  - 批量导入配置（Excel/JSON）
+  - 批量修改JOIN类型
+  - 批量调整顺序
+- [ ] 配置模板
+  - 预设常用组合（时间×客户、时间×产品、时间×地区）
+  - 快速应用模板
+  - 自定义模板保存
+
+**功能增强**：
+- [ ] 实时SQL预览
+  - 配置修改时自动生成SQL
+  - 右侧面板实时展示SQL
+- [ ] 测试执行功能
+  - 执行预览SQL验证正确性
+  - 展示执行结果（前10条）
+- [ ] 配置验证
+  - 实时验证JOIN条件完整性
+  - 检测循环依赖
+  - 验证时间维度必须存在
+  - 检测孤立表（未关联的维度表）
+- [ ] 配置导入导出
+  - 导出为JSON文件
+  - 从JSON导入配置
+  - 配置备份恢复
+
+---
+
+#### 1.4 创建通用指标选择器组件（优化版）
+
+**现有组件**: `MetricSelectorDialog.vue`
+**优化为**: `MetricSelector.vue`（统一版本）
+**文件位置**: `frontend/metric-app/src/components/Metric/MetricSelector.vue`
+
+**新增功能**：
+- [ ] 双模式支持：
+  - `mode="single"`：对话框单选（复合指标定义）
+  - `mode="multiple"`：侧边栏多选（指标超市宽表）
+- [ ] 拖拽排序（多选模式下）
+  - 使用Sortable.js
+  - 保存排序顺序
+- [ ] 批量操作
+  - 全选/反选/清空
+  - 批量删除
+- [ ] 智能搜索
+  - 支持拼音搜索
+  - 模糊匹配
+  - 搜索历史记录
+- [ ] 快速选择
+  - 常用指标快捷选择
+  - 最近使用指标
+  - 收藏指标
+- [ ] 分类展示
+  - 按指标层级分类（L0/L1/L2）
+  - 按指标类型分类（基础/复合）
+  - 可折叠分类面板
+
+**API设计**：
+```javascript
+const props = defineProps({
+  modelValue: [Array, Object],  // v-model
+  mode: {
+    type: String,
+    default: 'single',
+    validator: (val) => ['single', 'multiple'].includes(val)
+  },
+  excludeCodes: Array,
+  maxSelect: Number,
+  showConfig: Boolean,           // 是否显示配置按钮（仅复合指标）
+  metrics: Array,                // 外部传入指标列表
+  autoLoad: Boolean
+})
+
+const emit = defineEmits([
+  'update:modelValue',
+  'select',
+  'config',                      // 配置事件（仅复合指标）
+  'remove'
+])
+```
+
+---
+
+### ⚙️ 任务2: 后端SQL生成引擎（1人日）
+
+#### 2.1 创建维度脊柱生成Service
+
+**现有逻辑**: `CompoundMetricSqlGenerator.buildDimensionSpine()`（私有方法）
+**目标**: 抽取为独立Service
+
+**文件位置**:
+- `backend/.../service/DimensionSpineService.java`（接口）
+- `backend/.../service/impl/DimensionSpineServiceImpl.java`（实现）
+
+**核心方法**：
+```java
+public interface DimensionSpineService {
+
+    /**
+     * 生成维度脊柱SQL
+     * @param dimensionCodes 维度字段编码列表（如：["customer_no", "data_date", "product_code"]）
+     * @param filters 过滤条件（可选，如：{"data_date": "2026-03-06"}）
+     * @return 维度脊柱SQL
+     */
+    String generateSpineSql(List<String> dimensionCodes, Map<String, Object> filters);
+
+    /**
+     * 生成维度脊柱SQL（带预览）
+     * @param dimensionCodes 维度字段编码列表
+     * @param filters 过滤条件
+     * @param previewRows 预览行数
+     * @return 预览响应（SQL + 数据 + 执行计划）
+     */
+    DimensionSpinePreviewResponse generateSpineSqlWithPreview(
+        List<String> dimensionCodes,
+        Map<String, Object> filters,
+        int previewRows
+    );
+
+    /**
+     * 验证SQL语法
+     * @param sql SQL语句
+     * @return 验证结果
+     */
+    SqlValidationResponse validateSql(String sql);
+
+    /**
+     * 从配置表生成维度脊柱SQL
+     * @param configId 配置ID（metric_dimension表中的ID）
+     * @return 维度脊柱SQL
+     */
+    String generateSpineSqlFromConfig(Long configId);
+
+    /**
+     * 格式化SQL
+     * @param sql 原始SQL
+     * @return 格式化后的SQL
+     */
+    String formatSql(String sql);
+}
+```
+
+**实现要点**：
+1. 从`dimension_relation`配置表读取关联关系
+2. 按`join_order`排序
+3. 验证时间维度必须存在
+4. 构建CROSS JOIN SQL
+5. 支持过滤条件（WHERE子句）
+6. 执行预览SQL获取数据
+7. 使用EXPLAIN获取执行计划
+
+---
+
+#### 2.2 创建Controller API
+
+**文件位置**: `backend/.../controller/DimensionSpineController.java`
+
+**API端点**：
+```java
+@Api(tags = "维度脊柱生成")
+@RestController
+@RequestMapping("/v1/dimension/spine")
+public class DimensionSpineController {
+
+    @Autowired
+    private DimensionSpineService spineService;
+
+    /**
+     * POST /v1/dimension/spine/generate
+     * 生成维度脊柱SQL
+     */
+    @PostMapping("/generate")
+    public Result<DimensionSpineResponse> generateSpineSql(
+        @RequestBody @Valid DimensionSpineRequest request
+    );
+
+    /**
+     * POST /v1/dimension/spine/generate-with-preview
+     * 生成维度脊柱SQL（带预览）
+     */
+    @PostMapping("/generate-with-preview")
+    public Result<DimensionSpinePreviewResponse> generateSpineSqlWithPreview(
+        @RequestBody @Valid DimensionSpineRequest request
+    );
+
+    /**
+     * POST /v1/dimension/spine/validate
+     * 验证SQL语法
+     */
+    @PostMapping("/validate")
+    public Result<SqlValidationResponse> validateSql(
+        @RequestBody @Valid SqlValidationRequest request
+    );
+
+    /**
+     * POST /v1/dimension/spine/format
+     * 格式化SQL
+     */
+    @PostMapping("/format")
+    public Result<String> formatSql(
+        @RequestBody @Valid SqlFormatRequest request
+    );
+
+    /**
+     * GET /v1/dimension/spine/from-config/{configId}
+     * 从配置表生成维度脊柱SQL
+     */
+    @GetMapping("/from-config/{configId}")
+    public Result<String> generateSpineSqlFromConfig(
+        @PathVariable Long configId
+    );
+}
+```
+
+---
+
+#### 2.3 重构复合指标SQL生成器
+
+**现有文件**: `CompoundMetricSqlGenerator.java`
+
+**重构内容**：
+```java
+@Service
+public class CompoundMetricSqlGenerator {
+
+    @Autowired  // 新增：注入公共Service
+    private DimensionSpineService spineService;
+
+    /**
+     * 生成复合指标SQL
+     */
+    public String generateCompoundMetricSql(MetricBaseInfo compoundMetric) {
+        // 解析维度配置
+        List<Map<String, Object>> dimensionsList = parseDimensions(compoundMetric.getDimensions());
+
+        // 修改：调用公共Service生成维度脊柱
+        String spineSql = spineService.generateSpineSql(
+            extractDimensionCodes(dimensionsList),
+            buildFilters(dimensionsList)
+        );
+
+        // 使用spineSql构建完整SQL
+        StringBuilder sql = new StringBuilder();
+        sql.append("SELECT ...\n");
+        sql.append("FROM (\n");
+        sql.append("  ").append(spineSql).append("\n");  // 使用生成的脊柱SQL
+        sql.append(") DIM\n");
+
+        // LEFT JOIN子指标...
+        return sql.toString();
+    }
+
+    // 删除私有方法buildDimensionSpine()
+    // 已抽取到DimensionSpineService
+}
+```
+
+---
+
+### 📊 任务3: 创建DTO类
+
+**文件位置**: `backend/.../dto/dimension/`
+
+**需要的DTO**：
+- `DimensionSpineRequest.java` - 生成SQL请求
+- `DimensionSpineResponse.java` - 生成SQL响应
+- `DimensionSpinePreviewResponse.java` - 预览响应
+- `SqlValidationRequest.java` - 验证请求
+- `SqlValidationResponse.java` - 验证响应
+- `SqlFormatRequest.java` - 格式化请求
+
+---
+
+### 🧪 测试要点
+
+**功能测试**：
+- [ ] **DimensionSelector组件**
+  - 单选模式：选择、取消、排除已选
+  - 多选模式：批量选择、拖拽排序、最大数量限制
+  - 搜索功能：按表名、字段名搜索
+  - 树形展示：表→字段层级正确
+  - 配置加载：正确加载已保存配置
+
+- [ ] **DimensionSpinePreview组件**
+  - SQL展示：语法高亮、格式化
+  - 数据预览：正确执行SQL、展示数据
+  - 执行计划：EXPLAIN结果正确
+  - 错误处理：SQL错误提示清晰
+  - 复制/下载：功能正常
+
+- [ ] **维度关联配置页面**
+  - 可视化展示：节点和连线正确
+  - 拖拽排序：顺序更新正确
+  - 批量操作：导入导出正常
+  - 配置验证：错误检测准确
+  - 模板功能：保存应用正确
+
+- [ ] **后端Service**
+  - SQL生成：单维度、多维度、带过滤
+  - 配置读取：正确读取dimension_relation
+  - SQL预览：执行SQL返回数据
+  - 执行计划：EXPLAIN结果正确
+  - SQL验证：语法错误检测
+
+- [ ] **后端Controller**
+  - API响应：所有端点正常响应
+  - 参数校验：@Valid注解生效
+  - 错误处理：异常情况正确处理
+
+**性能测试**：
+- [ ] SQL生成速度：<100ms
+- [ ] 预览数据查询：<1s（100条）
+- [ ] 大维度数量：10+维度
+- [ ] 并发测试：10个并发请求
+
+**集成测试**：
+- [ ] 复合指标定义流程
+  - 选择维度 → 预览SQL → 保存配置 → 生成指标SQL
+- [ ] 指标超市流程
+  - 选择指标/维度 → 生成宽表 → 下载数据
+
+---
+
+### 🎯 使用场景对比
+
+| 场景 | 使用组件 | 配置来源 | SQL生成方式 | SQL用途 |
+|------|---------|----------|------------|---------|
+| **复合指标定义** | DimensionSelector(single) | 手动选择 → 保存到metric_dimension | DELETE + INSERT | 定义新复合指标 |
+| **指标超市-单指标下钻** | DimensionSelector(single) | 手动选择（不保存） | SELECT查询 | 查询下钻数据 |
+| **指标超市-多指标宽表** | DimensionSelector(multiple) | 手动选择（不保存） | SELECT查询 | 生成宽表报表 |
+| **基础指标定义** | DimensionSelector(multiple) | 手动选择 → 保存到metric_dimension | DELETE + INSERT | 定义新基础指标 |
+
+---
+
+### 🔗 依赖关系
+
+**前置依赖**：
+- 无（独立系统，可优先开发）
+
+**后续依赖**：
+- F1（指标市场查询）
+- F2（指标下钻分析）
+- F3（多指标报表生成）
+- 复合指标定义优化（现有功能）
+- 基础指标定义优化（现有功能）
+
+---
+
+### 📁 文件清单
+
+**前端文件**（新增/修改）：
+```
+frontend/metric-app/src/
+├── components/
+│   ├── Dimension/
+│   │   ├── DimensionSelector.vue         (新增) - 通用维度选择器
+│   │   ├── SpinePreview.vue              (新增) - SQL预览组件
+│   │   └── RelationVisualizer.vue        (新增) - 关系可视化
+│   └── Metric/
+│       └── MetricSelector.vue            (重构) - 通用指标选择器
+├── views/
+│   └── Dimension/
+│       └── Relation/
+│           └── List.vue                   (优化) - 配置页面
+└── api/
+    └── dimension-spine.js                 (新增) - API封装
+```
+
+**后端文件**（新增/修改）：
+```
+backend/.../src/main/java/com/gdgp/metric/
+├── controller/
+│   └── DimensionSpineController.java     (新增)
+├── service/
+│   ├── DimensionSpineService.java        (新增接口)
+│   └── impl/
+│       └── DimensionSpineServiceImpl.java (新增实现)
+├── dto/
+│   └── dimension/
+│       ├── DimensionSpineRequest.java    (新增)
+│       ├── DimensionSpineResponse.java   (新增)
+│       ├── DimensionSpinePreviewResponse.java (新增)
+│       ├── SqlValidationRequest.java     (新增)
+│       ├── SqlValidationResponse.java    (新增)
+│       └── SqlFormatRequest.java         (新增)
+└── service/impl/
+    └── CompoundMetricSqlGenerator.java   (修改) - 使用公共Service
+```
+
+---
+
+## 📊 剩余优先级分类（更新后）
+
+| 优先级 | 功能数量 | 预计工时 | 目标完成日期 |
+|--------|----------|----------|--------------|
+| **P0-1: 维度引擎** | 1个 | 3人日 | 2026-03-10 ⭐ 已完成 |
+| **P0-2: 核心功能** | 5个 | 14人日 | 2026-03-15 |
+| **P1: 重要功能** | 3个 | 6人日 | 2026-03-20 |
+| **P2: 增强功能** | 1个 | 3人日 | 2026-03-25 |
+| **P3: 辅助功能** | 1个 | 1人日 | 2026-03-30 |
+
+**总计**: 11个功能，27人日
+
+---
+
+## 🎯 P0-2: 核心功能（必须完成）
 
 ### F1: 指标市场查询 API
 
@@ -29,912 +628,125 @@
 **功能描述**: 复杂条件查询指标数据，支持多维度、多时间范围筛选
 **预计工时**: 3人日
 
-#### 任务分解
+**依赖**: P0-1维度引擎（使用DimensionSelector）
 
-##### 后端任务（2人日）
-- [ ] **F1-B1**: 创建请求DTO `MetricMarketQueryRequest`
-  - 添加字段：metricCodes, dimensionFilters, timeRange, pagination
-  - 添加校验注解：@Valid, @NotNull, @Min
-  - 文件：`backend/.../dto/MetricMarketQueryRequest.java`
+#### 后端任务（2人日）
+- [ ] 创建DTO（MetricMarketQueryRequest/Response）
+- [ ] 实现Service层
+- [ ] 实现Controller接口
+- [ ] 单元测试
 
-- [ ] **F1-B2**: 创建响应DTO `MetricMarketQueryResponse`
-  - 添加字段：records, total, metrics, dimensions
-  - 添加字段：dataPreview（前100条预览）
-  - 文件：`backend/.../dto/MetricMarketQueryResponse.java`
-
-- [ ] **F1-B3**: 实现Service层 `MetricMarketService.queryMetrics()`
-  - 参数：MetricMarketQueryRequest
-  - 逻辑：
-    1. 解析metricCodes，获取指标定义
-    2. 构建动态SQL（维度脊柱 + LEFT JOIN）
-    3. 执行查询，支持分页
-    4. 返回结果
-  - 文件：`backend/.../service/impl/MetricMarketServiceImpl.java`
-
-- [ ] **F1-B4**: 实现Controller接口
-  - 端点：`POST /v1/metric/market/query`
-  - 参数：@RequestBody @Valid MetricMarketQueryRequest
-  - 返回：Result<MetricMarketQueryResponse>
-  - 文件：`backend/.../controller/MetricMarketController.java`
-
-- [ ] **F1-B5**: 单元测试
-  - 测试类：`MetricMarketControllerTest.java`
-  - 测试用例：
-    - 正常查询
-    - 空结果
-    - 无效参数
-    - 分页
-  - 文件：`backend/.../test/.../MetricMarketControllerTest.java`
-
-##### 前端任务（1人日）
-- [ ] **F1-F1**: 创建API封装
-  - 方法：`export const queryMetrics = (data) => request({ url: '/api/v1/metric/market/query', method: 'post', data })`
-  - 文件：`frontend/metric-app/src/api/metric-market.js`
-
-- [ ] **F1-F2**: 创建查询配置组件
-  - 组件：`QueryConfig.vue`
-  - 功能：
-    - 指标多选器
-    - 维度条件配置（级联选择器）
-    - 时间范围选择器
-    - 高级筛选开关
-  - 文件：`frontend/metric-app/src/views/MetricMarket/QueryConfig.vue`
-
-- [ ] **F1-F3**: 集成到现有指标超市页面
-  - 修改：`frontend/metric-app/src/views/MetricMarket/Query.vue`
-  - 替换原有简单查询为复杂查询API
-
-##### 数据库任务（0人日）
-- 无需修改数据库
-
-##### 测试要点
-- [ ] 单指标查询
-- [ ] 多指标组合查询
-- [ ] 多维度AND/OR条件
-- [ ] 时间范围筛选
-- [ ] 分页功能
-- [ ] 性能测试（100万+数据量）
-
-##### 依赖关系
-- 依赖：无
-- 被依赖：F2（下钻分析）、F3（多指标报表）
+#### 前端任务（1人日）
+- [ ] 创建API封装
+- [ ] 创建查询配置组件
+- [ ] 集成到指标超市页面
 
 ---
 
 ### F2: 指标下钻分析
 
 **API端点**: `POST /v1/metric/market/drill-down`
-**功能描述**: 按维度层级下钻分析数据，支持从汇总到明细的逐级展开
+**功能描述**: 按维度层级下钻分析数据
 **预计工时**: 4人日
 
-#### 任务分解
-
-##### 后端任务（2.5人日）
-- [ ] **F2-B1**: 创建请求DTO `DrillDownRequest`
-  - 添加字段：metricCode, drillPath（下钻路径）, level（下钻层级）
-  - 添加字段：dimensionFilters, timeRange
-  - 文件：`backend/.../dto/DrillDownRequest.java`
-
-- [ ] **F2-B2**: 创建响应DTO `DrillDownResponse`
-  - 添加字段：currentLevel, data, nextLevelOptions
-  - 添加字段：drillPath（已下钻路径）
-  - 文件：`backend/.../dto/DrillDownResponse.java`
-
-- [ ] **F2-B3**: 实现Service层 `MetricMarketService.drillDown()`
-  - 逻辑：
-    1. 根据drillPath确定当前层级
-    2. 构建当前层级SQL（GROUP BY当前维度）
-    3. 计算下级维度可选值
-    4. 返回汇总数据和下级选项
-  - 文件：`backend/.../service/impl/MetricMarketServiceImpl.java`
-
-- [ ] **F2-B4**: 实现Controller接口
-  - 端点：`POST /v1/metric/market/drill-down`
-  - 文件：`backend/.../controller/MetricMarketController.java`
-
-- [ ] **F2-B5**: 维度层级查询Service
-  - 方法：`getDimensionHierarchy(dimensionCode)`
-  - 返回：树形层级结构
-  - 文件：`backend/.../service/impl/DimensionRelationServiceImpl.java`
-
-##### 前端任务（1.5人日）
-- [ ] **F2-F1**: 创建API封装
-  - 方法：`export const drillDown = (data) => request({ ... })`
-  - 文件：`frontend/metric-app/src/api/metric-market.js`
-
-- [ ] **F2-F2**: 创建下钻组件
-  - 组件：`DrillDownChart.vue`
-  - 功能：
-    - 面包屑导航（下钻路径）
-    - 汇总数据表格
-    - 下级维度卡片（可点击）
-    - 返回上一级按钮
-  - 文件：`frontend/metric-app/src/components/MetricMarket/DrillDownChart.vue`
-
-- [ ] **F2-F3**: 集成ECharts可视化
-  - 柱状图/饼图展示
-  - 点击图表元素下钻
-  - 动画过渡效果
-
-##### 数据库任务（0人日）
-- 无需修改数据库
-
-##### 测试要点
-- [ ] 单维度下钻（地区→省份→城市）
-- [ ] 多维度组合下钻
-- [ ] 下钻后数据准确性
-- [ ] 返回上一级
-- [ ] 跨维度下钻
-- [ ] 性能测试（多层下钻）
-
-##### 依赖关系
-- 依赖：F1（指标市场查询）
-- 被依赖：F3（多指标报表）
+**依赖**: P0-1维度引擎 + F1
 
 ---
 
 ### F3: 多指标报表生成
 
 **API端点**: `POST /v1/metric/market/report/generate`
-**功能描述**: 选择多个指标，生成宽表报表，支持预览和导出
+**功能描述**: 选择多个指标，生成宽表报表
 **预计工时**: 3人日
 
-#### 任务分解
-
-##### 后端任务（2人日）
-- [ ] **F3-B1**: 创建请求DTO `ReportGenerateRequest`
-  - 添加字段：metricCodes（List）, dimensions, timeRange
-  - 添加字段：outputFormat（JSON/CSV/EXCEL）
-  - 文件：`backend/.../dto/ReportGenerateRequest.java`
-
-- [ ] **F3-B2**: 创建响应DTO `ReportGenerateResponse`
-  - 添加字段：reportId, columns, data, downloadUrl
-  - 文件：`backend/.../dto/ReportGenerateResponse.java`
-
-- [ ] **F3-B3**: 实现Service层 `MetricMarketService.generateReport()`
-  - 逻辑：
-    1. 计算公共维度
-    2. 生成宽表SQL（CROSS JOIN维度 + LEFT JOIN指标）
-    3. 执行查询
-    4. 根据format生成文件或返回JSON
-  - 文件：`backend/.../service/impl/MetricMarketServiceImpl.java`
-
-- [ ] **F3-B4**: 实现文件导出Service
-  - 方法：`exportToExcel(data, columns)`
-  - 使用Apache POI生成Excel
-  - 文件：`backend/.../util/ExcelExportUtil.java`
-
-- [ ] **F3-B5**: 实现Controller接口
-  - 端点：`POST /v1/metric/market/report/generate`
-  - 支持同步返回JSON
-  - 支持异步生成文件（返回reportId）
-  - 文件：`backend/.../controller/MetricMarketController.java`
-
-##### 前端任务（1人日）
-- [ ] **F3-F1**: 创建API封装
-  - 方法：`export const generateReport = (data) => request({ ... })`
-  - 文件：`frontend/metric-app/src/api/metric-market.js`
-
-- [ ] **F3-F2**: 创建报表配置组件
-  - 组件：`ReportConfig.vue`
-  - 功能：
-    - 指标多选（拖拽排序）
-    - 维度选择
-    - 时间范围
-    - 导出格式选择
-  - 文件：`frontend/metric-app/src/components/MetricMarket/ReportConfig.vue`
-
-- [ ] **F3-F3**: 创建报表预览组件
-  - 组件：`ReportPreview.vue`
-  - 功能：
-    - 宽表数据展示
-    - 列排序/筛选
-    - 导出按钮
-  - 文件：`frontend/metric-app/src/components/MetricMarket/ReportPreview.vue`
-
-##### 数据库任务（0人日）
-- 无需修改数据库
-
-##### 测试要点
-- [ ] 2个指标宽表
-- [ ] 5+个指标宽表
-- [ ] 不同维度组合
-- [ ] Excel导出功能
-- [ ] CSV导出功能
-- [ ] 大数据量性能（10万+行）
-
-##### 依赖关系
-- 依赖：F1（指标市场查询）、F2（下钻分析）
-- 被依赖：无
+**依赖**: P0-1维度引擎 + F1 + F2
 
 ---
 
-### F4: 维度脊柱SQL生成（功能抽取与API化）
-
-**API端点**: `POST /v1/dimension/spine/generate`
-**功能描述**: 将现有的维度脊柱生成逻辑抽取为独立API，供多处复用
-**当前状态**: ⚠️ 逻辑已实现（私有方法），需要暴露为公共API
-**预计工时**: 1人日（从2人日减少，因为逻辑已存在）
-
-#### 现状分析
-
-**已实现**：
-- ✅ `CompoundMetricSqlGenerator.buildDimensionSpine()` 私有方法
-- ✅ CROSS JOIN维度SQL生成逻辑完整
-- ✅ 已在复合指标SQL生成中验证
-
-**待实现**：
-- ❌ 抽取为独立的Service公共方法
-- ❌ 创建Controller API接口
-- ❌ 前端调用组件（指标超市等多场景复用）
-
-#### 任务分解
-
-##### 后端任务（0.5人日）
-
-- [ ] **F4-B1**: 创建 `DimensionSpineService` 接口和实现
-  - 从 `CompoundMetricSqlGenerator.buildDimensionSpine()` 抽取逻辑
-  - 公共方法：`generateSpineSql(List<String> dimensionCodes, Map<String, Object> filters)`
-  - 返回：`DimensionSpineResponse`（包含sql, previewData, executionPlan）
-  - 文件：
-    - `backend/.../service/DimensionSpineService.java`（接口）
-    - `backend/.../service/impl/DimensionSpineServiceImpl.java`（实现）
-
-- [ ] **F4-B2**: 修改 `CompoundMetricSqlGenerator`
-  - 删除私有方法 `buildDimensionSpine()`
-  - 注入 `DimensionSpineService`
-  - 调用公共Service方法
-  - 文件：`backend/.../service/impl/CompoundMetricSqlGenerator.java`
-
-- [ ] **F4-B3**: 创建Controller接口
-  - 端点：`POST /v1/dimension/spine/generate`
-  - 请求：`DimensionSpineRequest`（dimensionCodes, filters）
-  - 响应：`Result<DimensionSpineResponse>`
-  - 文件：`backend/.../controller/DimensionSpineController.java`（新增）
-
-- [ ] **F4-B4**: 创建DTO
-  - `DimensionSpineRequest.java`
-  - `DimensionSpineResponse.java`
-  - 文件：`backend/.../dto/dimension/`
-
-- [ ] **F4-B5**: 单元测试
-  - 测试单个维度
-  - 测试多维度CROSS JOIN
-  - 测试带过滤条件
-  - 文件：`backend/.../test/.../DimensionSpineServiceTest.java`
-
-##### 前端任务（0.5人日）
-
-- [ ] **F4-F1**: 创建API封装
-  - 方法：`export const generateSpineSql = (data) => request({ url: '/api/v1/dimension/spine/generate', method: 'post', data })`
-  - 文件：`frontend/metric-app/src/api/dimension-spine.js`（新增）
-
-- [ ] **F4-F2**: 创建SQL预览组件
-  - 组件：`DimensionSpinePreview.vue`
-  - 功能：
-    - 维度多选器
-    - SQL代码展示（Monaco Editor，语法高亮）
-    - 预览数据表格（前100条）
-    - 复制SQL按钮
-    - 执行计划展示
-  - 文件：`frontend/metric-app/src/components/Dimension/SpinePreview.vue`（新增）
-
-- [ ] **F4-F3**: 集成到多指标宽表生成
-  - 在指标超市多指标页面调用维度脊柱API
-  - 文件：`frontend/metric-app/src/views/MetricMarket/WideTable.vue`
-
-- [ ] **F4-F4**: 集成到复合指标定义
-  - 复合指标公式编辑器中增加"预览维度脊柱"按钮
-  - 文件：`frontend/metric-app/src/views/Metric/Compound/FormEnhanced.vue`
-
-##### 数据库任务（0人日）
-- 无需修改数据库
-
-##### 测试要点
-- [ ] 单维度脊柱：`SELECT customer_no FROM dim_customer`
-- [ ] 多维度CROSS JOIN：`SELECT d.customer_no, d.data_date FROM dim_customer CROSS JOIN dim_date`
-- [ ] 带过滤条件的脊柱：`WHERE d.data_date = '2026-03-06'`
-- [ ] SQL语法正确性验证
-- [ ] 预览数据准确性（前100条）
-- [ ] 执行计划合理性
-
-##### 重构收益
-
-**重构前**：
-```java
-// CompoundMetricSqlGenerator内部私有方法
-private String buildDimensionSpine(...) { ... }
-```
-
-**重构后**：
-```java
-// 独立Service，多处复用
-@Service
-public class DimensionSpineServiceImpl {
-    public String generateSpineSql(...) { ... }
-}
-
-// 复合指标调用
-@Autowired
-private DimensionSpineService spineService;
-
-// 指标超市调用
-@Autowired
-private DimensionSpineService spineService;
-
-// 用户自定义查询调用
-@Autowired
-private DimensionSpineService spineService;
-```
-
-##### 依赖关系
-- 依赖：无（已有逻辑，只需抽取）
-- 被依赖：
-  - F1（指标市场查询）- 可复用
-  - F3（多指标报表生成）- 可复用
-  - 复合指标定义 - 内部调用
-
-##### 技术债务
-- **为什么是私有方法？**：最初设计时只考虑复合指标场景
-- **为什么现在抽取？**：指标超市等多指标场景需要复用
-- **抽取难度**：低（逻辑完整，只需移动+封装）
-
----
-
-### F5: 版本回滚
+### F4: 版本回滚
 
 **API端点**: `POST /v1/metric/versions/{id}/rollback`
 **功能描述**: 将指标回滚到指定历史版本
 **预计工时**: 3人日
 
-#### 任务分解
-
-##### 后端任务（2人日）
-- [ ] **F5-B1**: 实现Service层 `MetricVersionService.rollbackToVersion()`
-  - 方法：`rollbackToVersion(metricId, versionId)`
-  - 逻辑：
-    1. 查询历史版本数据
-    2. 备份当前版本（创建新版本）
-    3. 恢复历史版本数据到当前表
-    4. 记录回滚日志
-  - 文件：`backend/.../service/impl/MetricVersionServiceImpl.java`
-
-- [ ] **F5-B2**: 版本比较Service
-  - 方法：`compareVersions(versionId1, versionId2)`
-  - 返回：差异字段列表（JSON对比）
-  - 文件：`backend/.../service/impl/MetricVersionServiceImpl.java`
-
-- [ ] **F5-B3**: 回滚日志实体和表
-  - 表：`metric_rollback_log`
-  - 字段：id, metric_id, from_version, to_version, rollback_time, operator
-  - 文件：`backend/.../entity/MetricRollbackLog.java`
-
-- [ ] **F5-B4**: 实现Controller接口
-  - 端点：`POST /v1/metric/versions/{id}/rollback`
-  - 参数：@PathVariable versionId, @RequestParam operator
-  - 文件：`backend/.../controller/MetricVersionController.java`
-
-- [ ] **F5-B5**: 事务管理
-  - 确保回滚操作的原子性
-  - 失败时自动回滚
-
-##### 前端任务（1人日）
-- [ ] **F5-F1**: 创建API封装
-  - 方法：`export const rollbackVersion = (id, data) => request({ ... })`
-  - 文件：`frontend/metric-app/src/api/metric-version.js`
-
-- [ ] **F5-F2**: 创建版本对比组件
-  - 组件：`VersionDiff.vue`
-  - 功能：
-    - 并排显示两个版本
-    - 高亮差异字段
-    - JSON Diff视图
-  - 文件：`frontend/metric-app/src/components/Metric/VersionDiff.vue`
-
-- [ ] **F5-F3**: 集成回滚功能
-  - 在版本列表添加"回滚"按钮
-  - 二次确认对话框
-  - 回滚进度提示
-  - 文件：`frontend/metric-app/src/views/Metric/Version.vue`
-
-##### 数据库任务（0人日）
-- [ ] **F5-D1**: 创建回滚日志表
-  ```sql
-  CREATE TABLE metric_rollback_log (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    metric_id BIGINT NOT NULL,
-    from_version_id BIGINT NOT NULL,
-    to_version_id BIGINT NOT NULL,
-    rollback_time DATETIME NOT NULL,
-    operator VARCHAR(50) NOT NULL,
-    created_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-  );
-  ```
-  - 文件：`sql/schema/metric-rollback-log.sql`
-
-##### 测试要点
-- [ ] 回滚到上一个版本
-- [ ] 回滚到历史任意版本
-- [ ] 回滚后数据完整性
-- [ ] 回滚失败时的回滚
-- [ ] 版本对比准确性
-- [ ] 并发回滚处理
-
-##### 依赖关系
-- 依赖：现有版本管理功能
-- 被依赖：F7（版本更新）、F8（版本对比）
-
 ---
 
-## 🔶 P1 - 重要功能（建议完成）
-
-### F6: 数据导出
+### F5: 数据导出
 
 **API端点**: `POST /v1/metric/market/data/export`
-**功能描述**: 导出指标查询结果为Excel/CSV文件
+**功能描述**: 导出指标查询结果为Excel/CSV
 **预计工时**: 2人日
 
-#### 任务分解
-
-##### 后端任务（1人日）
-- [ ] **F6-B1**: 实现异步导出Service
-  - 方法：`exportDataAsync(queryRequest, format)`
-  - 生成任务ID，后台执行导出
-  - 文件：`backend/.../service/impl/DataExportServiceImpl.java`
-
-- [ ] **F6-B2**: 文件存储Service
-  - 方法：`saveFile(file, filename)`
-  - 保存到本地或OSS
-  - 返回下载URL
-  - 文件：`backend/.../service/impl/FileStorageServiceImpl.java`
-
-- [ ] **F6-B3**: 导出任务状态查询
-  - 表：`data_export_task`
-  - 字段：task_id, status, file_url, created_time
-  - 文件：`backend/.../entity/DataExportTask.java`
-
-- [ ] **F6-B4**: 实现Controller接口
-  - 端点：`POST /v1/metric/market/data/export`
-  - 端点：`GET /v1/metric/market/data/export/status/{taskId}`
-  - 文件：`backend/.../controller/MetricMarketController.java`
-
-##### 前端任务（1人日）
-- [ ] **F6-F1**: 创建导出组件
-  - 组件：`DataExport.vue`
-  - 功能：
-    - 导出格式选择（Excel/CSV）
-    - 导出进度条
-    - 下载链接
-  - 文件：`frontend/metric-app/src/components/MetricMarket/DataExport.vue`
-
-- [ ] **F6-F2**: 轮询导出状态
-  - 每2秒查询一次任务状态
-  - 完成后显示下载按钮
-
-##### 数据库任务（0人日）
-- [ ] **F6-D1**: 创建导出任务表
-  ```sql
-  CREATE TABLE data_export_task (
-    task_id VARCHAR(36) PRIMARY KEY,
-    metric_codes TEXT,
-    status VARCHAR(20) NOT NULL,
-    file_url VARCHAR(500),
-    created_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    completed_time DATETIME
-  );
-  ```
-
-##### 测试要点
-- [ ] 小数据量导出（<1000行）
-- [ ] 大数据量导出（>10万行）
-- [ ] 异步任务状态准确性
-- [ ] 文件下载完整性
-- [ ] 并发导出处理
-
-##### 依赖关系
-- 依赖：F1（指标市场查询）
-- 被依赖：无
+**依赖**: F1
 
 ---
 
-### F7: 版本更新
+## 🔶 P1: 重要功能
 
+### F6: 版本更新
 **API端点**: `PUT /v1/metric/versions/{id}`
-**功能描述**: 更新历史版本的元数据（备注、标签等）
 **预计工时**: 2人日
 
-#### 任务分解
-
-##### 后端任务（1人日）
-- [ ] **F7-B1**: 实现Service层 `MetricVersionService.updateVersion()`
-  - 只允许更新非关键字段（remark, tags）
-  - 不允许修改metric_code, formula等核心字段
-  - 文件：`backend/.../service/impl/MetricVersionServiceImpl.java`
-
-- [ ] **F7-B2**: 实现Controller接口
-  - 端点：`PUT /v1/metric/versions/{id}`
-  - 文件：`backend/.../controller/MetricVersionController.java`
-
-##### 前端任务（1人日）
-- [ ] **F7-F1**: 创建版本编辑对话框
-  - 组件：`VersionEditDialog.vue`
-  - 功能：
-    - 备注编辑
-    - 标签管理
-    - 保存按钮
-  - 文件：`frontend/metric-app/src/components/Metric/VersionEditDialog.vue`
-
-- [ ] **F7-F2**: 集成到版本列表
-  - 添加"编辑"按钮
-  - 文件：`frontend/metric-app/src/views/Metric/Version.vue`
-
-##### 测试要点
-- [ ] 更新备注
-- [ ] 更新标签
-- [ ] 禁止修改核心字段
-- [ ] 版本数据完整性
-
-##### 依赖关系
-- 依赖：现有版本管理功能
-- 被依赖：无
-
----
-
-### F8: 版本对比
-
+### F7: 版本对比
 **API端点**: `GET /v1/metric/versions/diff`
-**功能描述**: 对比两个版本之间的差异
 **预计工时**: 2人日
 
-#### 任务分解
-
-##### 后端任务（1人日）
-- [ ] **F8-B1**: 实现Service层（已在F5-B2完成）
-  - 方法：`compareVersions(versionId1, versionId2)`
-  - 返回：差异字段列表
-
-- [ ] **F8-B2**: 实现Controller接口
-  - 端点：`GET /v1/metric/versions/diff?versionId1=xxx&versionId2=xxx`
-  - 文件：`backend/.../controller/MetricVersionController.java`
-
-##### 前端任务（1人日）
-- [ ] **F8-F1**: 创建版本对比组件（已在F5-F2完成）
-  - 组件：`VersionDiff.vue`
-
-- [ ] **F8-F2**: 集成到版本列表
-  - 添加"对比"按钮
-  - 选择两个版本进行对比
-  - 文件：`frontend/metric-app/src/views/Metric/Version.vue`
-
-##### 测试要点
-- [ ] 相邻版本对比
-- [ ] 跨版本对比
-- [ ] 差异高亮准确性
-- [ ] JSON Diff视图
-
-##### 依赖关系
-- 依赖：F5（版本回滚）
-- 被依赖：无
-
----
-
-## 🔷 P2 - 增强功能（可选）
-
-### F9: 数据质量检查
-
+### F8: 数据质量检查
 **API端点**: `POST /v1/data-quality/check`
-**功能描述**: 检查指标数据质量（完整性、准确性、一致性）
 **预计工时**: 3人日
 
-#### 任务分解
-
-##### 后端任务（2人日）
-- [ ] **F9-B1**: 创建数据质量检查规则引擎
-  - 文件：`backend/.../service/impl/DataQualityServiceImpl.java`
-  - 规则类型：
-    - 完整性检查：NULL值、缺失数据
-    - 准确性检查：数值范围、数据类型
-    - 一致性检查：维度值是否在维度表中
-
-- [ ] **F9-B2**: 创建请求/响应DTO
-  - `DataQualityCheckRequest`: metricCode, checkType, timeRange
-  - `DataQualityCheckResponse`: issues, score, summary
-  - 文件：`backend/.../dto/DataQualityCheck*.java`
-
-- [ ] **F9-B3**: 实现Controller接口
-  - 端点：`POST /v1/data-quality/check`
-  - 文件：`backend/.../controller/DataQualityController.java`（新增）
-
-##### 前端任务（1人日）
-- [ ] **F9-F1**: 创建数据质量检查页面
-  - 组件：`DataQualityCheck.vue`
-  - 功能：
-    - 指标选择
-    - 检查规则配置
-    - 检查结果展示
-    - 问题明细列表
-  - 文件：`frontend/metric-app/src/views/DataQuality/Check.vue`
-
-##### 测试要点
-- [ ] 完整性检查
-- [ ] 准确性检查
-- [ ] 一致性检查
-- [ ] 性能测试（大数据量）
-
-##### 依赖关系
-- 依赖：无
-- 被依赖：无
-
 ---
 
-## 🔸 P3 - 辅助功能（低优先级）
+## 🔸 P2: 增强功能
 
-### F10: 缓存统计
-
+### F9: 缓存统计
 **API端点**: `GET /v1/cache/stats`
-**功能描述**: 查询缓存命中率、内存使用等统计信息
 **预计工时**: 1人日
 
-#### 任务分解
-
-##### 后端任务（0.5人日）
-- [ ] **F10-B1**: 实现缓存统计Service
-  - 方法：`getCacheStats()`
-  - 返回：命中率、内存使用、缓存条目数
-  - 文件：`backend/.../service/impl/CacheManagementServiceImpl.java`
-
-- [ ] **F10-B2**: 实现Controller接口
-  - 端点：`GET /v1/cache/stats`
-  - 文件：`backend/.../controller/ConfigController.java`
-
-##### 前端任务（0.5人日）
-- [ ] **F10-F1**: 创建缓存统计页面
-  - 组件：`CacheStats.vue`
-  - 功能：
-    - 统计卡片展示
-    - 图表可视化（ECharts）
-    - 刷新按钮
-  - 文件：`frontend/metric-app/src/views/System/CacheStats.vue`
-
-##### 测试要点
-- [ ] 统计数据准确性
-- [ ] 实时性
-
-##### 依赖关系
-- 依赖：无
-- 被依赖：无
-
 ---
 
-## 🔄 代码重构任务（优先级：P0）
+## 📅 开发计划（更新后）
 
-### R1: 指标选择器组件重构（统一复合指标和指标超市）
+### Sprint 0: 维度配置引擎（2026-03-07 ~ 03-10，4个工作日）
 
-**问题描述**：
-- 复合指标定义和指标超市都使用指标选择功能
-- 当前实现重复：MetricSelectorDialog vs Query.vue中的选择逻辑
-- 差异只在：单选vs多选，配置需求不同
+**目标**: 完成P0-1维度引擎，为后续功能提供基础
 
-**重构收益**：
-- ✅ 代码复用，减少重复
-- ✅ 统一交互体验
-- ✅ 便于维护和扩展
+| 日期 | 任务 | 负责人 | 产出 |
+|------|------|--------|------|
+| 03-07 | 任务1: 前端组件（启动） | 前端 | DimensionSelector.vue框架 |
+| 03-08 | 任务1: 前端组件（完成） | 前端 | SpinePreview.vue, MetricSelector.vue |
+| 03-09 | 任务2: 后端Service | 后端 | DimensionSpineService + Controller |
+| 03-10 | 任务3: 集成测试 | 全员 | 集成测试报告 |
 
-**重构方案**：
+**里程碑**: 03-10 维度配置引擎完成，可被其他功能复用
 
-#### 创建通用MetricSelector组件
-
-##### 后端任务（0人日）
-- 无需修改后端
-
-##### 前端任务（1.5人日）
-
-- [ ] **R1-F1**: 创建通用指标选择器组件
-  - 组件：`MetricSelector.vue`（通用版本）
-  - 功能：
-    - 支持两种模式：`mode="single"` | `mode="multiple"`
-    - 单选模式：对话框形式，选择后返回单个指标
-    - 多选模式：侧边栏形式，支持批量选择、拖拽排序
-    - 搜索、过滤、分页（复用现有逻辑）
-    - 排除已选指标（excludeCodes prop）
-  - 文件：`frontend/metric-app/src/components/Metric/MetricSelector.vue`
-
-- [ ] **R1-F2**: 创建指标配置组件（仅复合指标使用）
-  - 组件：`MetricConfig.vue`
-  - 功能：
-    - 别名编辑
-    - 时间偏移配置
-    - 币种折算配置
-    - 仅在复合指标定义时显示
-  - 文件：`frontend/metric-app/src/components/Metric/MetricConfig.vue`
-
-- [ ] **R1-F3**: 重构复合指标定义页面
-  - 使用新的通用MetricSelector（单选模式）
-  - 使用MetricConfig组件
-  - 删除旧的MetricSelectorDialog
-  - 文件：`frontend/metric-app/src/views/Metric/Compound/FormEnhanced.vue`
-
-- [ ] **R1-F4**: 重构指标超市页面
-  - 单指标：使用通用MetricSelector（单选模式）
-  - 多指标宽表：使用通用MetricSelector（多选模式）
-  - 删除重复的选择逻辑
-  - 文件：`frontend/metric-app/src/views/MetricMarket/Query.vue`
-
-##### 组件API设计
-
-```vue
-<!-- MetricSelector.vue 通用组件 -->
-<template>
-  <!-- 单选模式：对话框 -->
-  <el-dialog v-if="mode === 'single'" v-model="visible">
-    <!-- 搜索、表格、分页 -->
-  </el-dialog>
-
-  <!-- 多选模式：侧边栏 -->
-  <el-drawer v-else-if="mode === 'multiple'" v-model="visible">
-    <!-- 搜索、指标列表、已选区域、拖拽排序 -->
-  </el-drawer>
-</template>
-
-<script setup>
-const props = defineProps({
-  mode: {
-    type: String,
-    default: 'single', // 'single' | 'multiple'
-    validator: (val) => ['single', 'multiple'].includes(val)
-  },
-  excludeCodes: Array,
-  maxSelect: {
-    type: Number,
-    default: Infinity // 多选模式下的最大选择数量
-  }
-})
-
-const emit = defineEmits(['select', 'update:modelValue'])
-</script>
-```
-
-**使用示例**：
-
-```vue
-<!-- 复合指标定义（单选 + 配置） -->
-<MetricSelector
-  v-model="selectorVisible"
-  mode="single"
-  :exclude-codes="excludeCodes"
-  @select="handleMetricSelect"
-/>
-
-<MetricConfig
-  v-if="selectedMetric"
-  v-model="metricConfig"
-  :metric="selectedMetric"
-/>
-
-<!-- 指标超市单指标（单选，无配置） -->
-<MetricSelector
-  v-model="selectorVisible"
-  mode="single"
-  @select="handleMetricSelect"
-/>
-
-<!-- 指标超市多指标宽表（多选，无配置） -->
-<MetricSelector
-  v-model="selectorVisible"
-  mode="multiple"
-  :max-select="10"
-  @select="handleMetricsSelect"
-/>
-```
-
-##### SQL生成差异（不在这个重构中处理）
-
-**复合指标定义**（在F2中处理）：
-```sql
--- DELETE + INSERT模式
-DELETE FROM metric_calc_result WHERE metric_code = 'COMPOUND_METRIC_1';
-INSERT INTO metric_calc_result (...)
-SELECT
-  DIM.customer_no,
-  (M1.metric_value / M2.metric_value) * 100 AS metric_value  -- 公式计算
-FROM (维度脊柱) DIM
-LEFT JOIN (...) M1 ON ...
-LEFT JOIN (...) M2 ON ...;
-```
-
-**指标超市宽表**（在F3中处理）：
-```sql
--- SELECT查询模式
-SELECT
-  DIM.customer_no,
-  DIM.data_date,
-  M1.metric_value AS LOAN_BALANCE,     -- 直接作为字段
-  M2.metric_value AS DEPOSIT_AMOUNT,
-  M3.metric_value AS INTEREST_AMOUNT
-FROM (维度脊柱) DIM
-LEFT JOIN (...) M1 ON ...
-LEFT JOIN (...) M2 ON ...
-LEFT JOIN (...) M3 ON ...;
-```
-
-##### 测试要点
-- [ ] 单选模式：选择、取消、排除已选
-- [ ] 多选模式：批量选择、拖拽排序、最大数量限制
-- [ ] 搜索功能：编码、名称搜索
-- [ ] 分页功能
-- [ ] 配置组件：别名、时间偏移、币种折算
-
-##### 依赖关系
-- 依赖：无
-- 被依赖：
-  - F2（指标下钻分析）- 可复用
-  - F3（多指标报表生成）- 可复用
-
-##### 重构前后对比
-
-**重构前**：
-```
-MetricSelectorDialog.vue  (仅复合指标用)
-Query.vue 选择逻辑         (仅指标超市用)
-→ 重复代码，不统一
-```
-
-**重构后**：
-```
-MetricSelector.vue         (通用，单选/多选)
-  ├─ 单选模式：对话框
-  └─ 多选模式：侧边栏
-
-MetricConfig.vue           (复合指标配置)
-  ├─ 别名编辑
-  ├─ 时间偏移
-  └─ 币种折算
-
-复合指标定义 → MetricSelector(single) + MetricConfig
-指标超市单指标 → MetricSelector(single)
-指标超市多指标 → MetricSelector(multiple)
-→ 代码复用，统一体验
-```
-
----
-
-## 📅 开发计划
-
-### Sprint 1: P0核心功能（2026-03-07 ~ 2026-03-15，9个工作日）
-
-**目标**: 完成F1-F5 + R1，核心业务闭环
+### Sprint 1: P0-2核心功能（2026-03-11 ~ 03-15，5个工作日）
 
 | 日期 | 功能 | 负责人 | 产出 |
 |------|------|--------|------|
-| 03-07 | **R1: 指标选择器组件重构** | 前端 | 通用组件、复用代码 |
-| 03-08 ~ 03-09 | F1: 指标市场查询 | 后端 | API、DTO、Service、Controller |
-| 03-10 ~ 03-12 | F2: 指标下钻分析 | 前后端 | API、下钻组件 |
-| 03-13 ~ 03-14 | F3: 多指标报表生成 | 前后端 | API、报表配置组件 |
-| 03-15 | F4 + F5 | 后端 | 维度脊柱、版本回滚 |
+| 03-11 ~ 03-12 | F1: 指标市场查询 | 前后端 | API、查询配置组件 |
+| 03-13 ~ 03-14 | F2: 指标下钻分析 | 前后端 | 下钻组件 |
+| 03-15 | F3 + F5 | 后端 | 多指标报表、数据导出 |
 
-**里程碑**: 03-15 P0功能全部完成，可进行内部演示
+**里程碑**: 03-15 P0全部功能完成
 
-### Sprint 2: P1重要功能（2026-03-16 ~ 2026-03-20，5个工作日）
-
-**目标**: 完成F6-F8，增强用户体验
+### Sprint 2: P1重要功能（2026-03-16 ~ 03-20，5个工作日）
 
 | 日期 | 功能 | 负责人 | 产出 |
 |------|------|--------|------|
-| 03-16 ~ 03-17 | F6: 数据导出 | 前后端 | 异步导出、文件存储 |
-| 03-18 ~ 03-19 | F7 + F8: 版本管理 | 前后端 | 版本更新、对比 |
+| 03-16 ~ 03-17 | F6 + F7: 版本管理 | 前后端 | 版本更新、对比 |
+| 03-18 ~ 03-19 | F8: 数据质量检查 | 前后端 | 质量检查页面 |
 | 03-20 | 集成测试 | QA | 测试报告 |
 
 **里程碑**: 03-20 P1功能全部完成
 
-### Sprint 3: P2+P3增强功能（2026-03-21 ~ 2026-03-30，10个工作日）
-
-**目标**: 完成F9-F10，系统完善
+### Sprint 3: P2+P3增强功能（2026-03-21 ~ 03-30，10个工作日）
 
 | 日期 | 功能 | 负责人 | 产出 |
 |------|------|--------|------|
-| 03-21 ~ 03-25 | F9: 数据质量检查 | 前后端 | 质量检查页面 |
-| 03-26 ~ 03-27 | F10: 缓存统计 | 前后端 | 缓存监控页面 |
-| 03-28 ~ 03-30 | 系统测试+优化 | 全员 | 测试报告、性能优化 |
+| 03-21 ~ 03-25 | F9: 缓存统计 | 前后端 | 缓存监控页面 |
+| 03-26 ~ 03-27 | 系统优化 | 全员 | 性能优化 |
+| 03-28 ~ 03-30 | 系统测试+文档 | 全员 | 测试报告、文档更新 |
 
 **里程碑**: 03-30 所有计划功能完成
 
@@ -943,21 +755,27 @@ MetricConfig.vue           (复合指标配置)
 ## 🔗 依赖关系图
 
 ```
-R1 (指标选择器组件重构) ← 第一优先级
+P0-1: 维度配置与SQL生成引擎 ⭐ 第一优先级
+  ├─→ DimensionSelector组件
+  ├─→ SpinePreview组件
+  ├─→ MetricSelector组件（重构）
+  ├─→ DimensionSpineService
+  └─→ DimensionSpineController
+       ↓
   ├─→ F1 (指标市场查询)
   │     ├─→ F2 (下钻分析)
   │     │     └─→ F3 (多指标报表)
-  │     └─→ F4 (维度脊柱)
+  │     └─→ F5 (数据导出)
   │
-  F5 (版本回滚)
-    ├─→ F7 (版本更新)
-    └─→ F8 (版本对比)
+  ├─→ 复合指标定义优化
+  └─→ 基础指标定义优化
 
-  F6 (数据导出)
-    └─→ 依赖 F1
+  F4 (版本回滚)
+    ├─→ F6 (版本更新)
+    └─→ F7 (版本对比)
 
-  F9 (数据质量检查) - 独立
-  F10 (缓存统计) - 独立
+  F8 (数据质量检查) - 独立
+  F9 (缓存统计) - 独立
 ```
 
 ---
