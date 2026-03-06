@@ -156,11 +156,7 @@ public class ScriptGenerationServiceImpl implements ScriptGenerationService {
             return baseInfoService.generateMetricSql(metricCode);
         } else if ("COMPOUND".equalsIgnoreCase(metricType) || "DERIVED".equalsIgnoreCase(metricType)) {
             // 使用CompoundMetricSqlGenerator生成复合指标SQL
-            String formula = metric.getFormulaExpression();
-            if (formula == null || formula.isEmpty()) {
-                throw new RuntimeException("复合指标缺少公式表达式: " + metricCode);
-            }
-            return compoundMetricSqlGenerator.generateCompoundMetricSql(metric, formula);
+            return compoundMetricSqlGenerator.generateCompoundMetricSql(metric);
         } else {
             throw new RuntimeException("未知的指标类型: " + metricType);
         }

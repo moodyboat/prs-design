@@ -5,9 +5,9 @@ import request from '@/utils/request'
  */
 export function getCalcResultList(params) {
   return request({
-    url: '/api/v1/calc-result/list',
+    url: '/api/v1/metric/calc/list',
     method: 'post',
-    data: params
+    params  // 使用params而不是data，因为后端用@RequestParam接收
   })
 }
 

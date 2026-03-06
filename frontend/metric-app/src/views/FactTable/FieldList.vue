@@ -75,7 +75,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -116,12 +116,8 @@ const loadTableData = async () => {
       tableCode: tableCode.value
     }
     const res = await listFactFields(params)
-    if (res.success) {
-      tableData.value = res.data.records || []
-      pagination.total = res.data.total || 0
-    } else {
-      ElMessage.error(res.message || '加载数据失败')
-    }
+    tableData.value = res.records || []
+    pagination.total = res.total || 0
   } catch (error) {
     console.error('加载数据失败:', error)
     ElMessage.error('加载数据失败')
@@ -137,8 +133,10 @@ const handleBack = () => {
 
 // 新增
 const handleAdd = () => {
+  console.log('[FieldList] handleAdd 被调用')
   formData.value = null
   formVisible.value = true
+  console.log('[FieldList] formVisible 已设置为:', formVisible.value)
 }
 
 // 编辑
@@ -159,10 +157,10 @@ const handleFieldUsageChange = async (row) => {
       id: row.id,
       fieldUsage: row.fieldUsage
     })
-    if (res.success) {
+    if (res === true || res === 'true') {
       ElMessage.success('保存成功')
     } else {
-      ElMessage.error(res.message || '保存失败')
+      ElMessage.error('保存失败')
     }
   } catch (error) {
     console.error('保存失败:', error)
@@ -179,11 +177,11 @@ const handleDelete = async (row) => {
       type: 'warning'
     })
     const res = await deleteFactField(row.id)
-    if (res.success) {
+    if (res === true || res === 'true') {
       ElMessage.success('删除成功')
       loadTableData()
     } else {
-      ElMessage.error(res.message || '删除失败')
+      ElMessage.error('删除失败')
     }
   } catch (error) {
     if (error !== 'cancel') {
@@ -205,7 +203,18 @@ const handleCurrentChange = (current) => {
 }
 
 onMounted(() => {
+  console.log('[FieldList] 组件已挂载')
   loadTableData()
+})
+
+// 监控formVisible变化
+watch(formVisible, (newVal, oldVal) => {
+  console.log('[FieldList] formVisible 变化:', { old: oldVal, new: newVal })
+})
+
+// 监控formData变化
+watch(formData, (newVal) => {
+  console.log('[FieldList] formData 变化:', newVal)
 })
 </script>
 

@@ -20,6 +20,10 @@ cd frontend/metric-app && npm run dev
 curl http://localhost:21050/v1/dimension/table/list  # Backend health
 redis-cli ping                                         # Redis
 mysql -u root -p900110 -e "SELECT 1"                  # MySQL
+open http://localhost:21050/doc.html                  # Swagger API documentation
+
+# 5. Run automated API tests (optional)
+bash scripts/test-all-apis.sh
 ```
 
 ---
@@ -148,6 +152,10 @@ The system implements a complete metric definition pipeline:
 - **Mapper**: MyBatis-Plus interface (extends `BaseMapper<T>`)
 - **Service**: Business interface (extends `IService<T>`)
 - **ServiceImpl**: Implementation (extends `ServiceImpl<Mapper, Entity>`) - ⚠️ never override and call `this.method()`
+- **DTO**: Data Transfer Objects in `dto/` package for request/response
+  - Request DTOs: Validate and encapsulate API input parameters
+  - Response DTOs: Structure API responses with proper field naming
+  - Examples: `MetricQueryRequest`, `MetricQueryResponse`
 
 **Frontend Pattern:** Vue 3 + Element Plus + Pinia
 - All API calls go through `/api/*` proxy to backend (vite.config.js)
@@ -199,6 +207,56 @@ Password: 19900110
 
 ---
 
+## 📖 API Documentation & Testing
+
+**Swagger/Knife4j API Documentation:**
+- Access at: http://localhost:21050/doc.html
+- Provides interactive API documentation for all REST endpoints
+- Supports online testing of API endpoints
+- Auto-generated from controller annotations
+
+**Automated API Testing:**
+```bash
+# Comprehensive API health check script
+bash scripts/test-all-apis.sh
+```
+
+The test script checks:
+- Module 1: Data Source Management
+- Module 2: Dimension Table Management
+- Module 3: Dimension Field Management
+- Module 4: Dimension Relations
+- Module 5: Fact Table Management
+- Module 6: Fact Field Management
+- Module 7: Metric Management (Base/Compound)
+- Module 8: Script Management
+- Module 9: Metric Market
+- Module 10: Architecture Scanner
+- Module 11: Configuration Management
+- Module 12: Exchange Rate Management
+- Module 13: Metric Dimension Management
+
+**Backend Unit Tests:**
+- Located in: `backend/gdgp-metric/gdgp-metric-provider/src/test/java/`
+- Test examples:
+  - `MetricMarketControllerTest.java` - Controller integration tests
+  - `MetricDimensionControllerTest.java` - Dimension API tests
+  - `MetricBaseInfoServiceTest.java` - Service layer tests
+
+**Test Command Pattern:**
+```bash
+# Run all tests
+mvn test
+
+# Run specific test class
+mvn test -Dtest=MetricMarketControllerTest
+
+# Run specific test method
+mvn test -Dtest=MetricMarketControllerTest#testListMetrics_NoFilters
+```
+
+---
+
 ## 🔧 Development Commands
 
 **Backend:**
@@ -214,10 +272,13 @@ mvn compile
 # Package JAR
 mvn clean package -DskipTests
 
-# Run tests (when available)
+# Run tests
 mvn test
 mvn test -Dtest=ClassName
 mvn test -Dtest=ClassName#methodName
+
+# Run specific test class
+mvn test -Dtest=MetricMarketControllerTest
 ```
 
 **Frontend:**
@@ -244,6 +305,24 @@ mysql -u root -p900110 ads < sql/schema/architecture-tables.sql
 
 # Run demo scenario
 cd scripts/loan-metric-demo && ./run-all.sh
+```
+
+**Testing:**
+```bash
+# Quick health check (basic service verification)
+bash scripts/health-check.sh
+
+# Comprehensive API health check (all modules)
+bash scripts/test-all-apis.sh
+
+# Run backend unit tests
+cd backend/gdgp-metric/gdgp-metric-provider
+mvn test
+
+# Run specific controller tests
+mvn test -Dtest=MetricMarketControllerTest
+mvn test -Dtest=MetricDimensionControllerTest
+mvn test -Dtest=MetricBaseInfoServiceTest
 ```
 
 ---
@@ -287,6 +366,78 @@ if (StringUtils.hasText(name)) {
     wrapper.like(Entity::getName, name);
 }
 wrapper.eq(Entity::getIsDeleted, 0);
+```
+
+**DTO Pattern (Request/Response):**
+```java
+// Request DTO - Validate input parameters
+public class MetricQueryRequest {
+    @Min(value = 1, message = "页码必须大于0")
+    private Integer current = 1;
+
+    @Min(value = 1, message = "每页数量必须大于0")
+    @Max(value = 100, message = "每页数量不能超过100")
+    private Integer size = 10;
+
+    private String keyword;
+    private String metricType;
+    // getters/setters
+}
+
+// Response DTO - Structure API responses
+public class MetricQueryResponse {
+    private List<MetricDTO> records;
+    private Long total;
+    private Integer current;
+    private Integer size;
+    // getters/setters
+}
+
+// Controller usage
+@PostMapping("/list")
+public Result<MetricQueryResponse> list(@RequestBody @Valid MetricQueryRequest request) {
+    return Result.success(metricService.queryPage(request));
+}
+```
+
+**Testing Best Practices:**
+```java
+@SpringBootTest
+@AutoConfigureMockMvc
+class MetricControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Test
+    void testListMetrics_Success() throws Exception {
+        MetricQueryRequest request = new MetricQueryRequest();
+        request.setCurrent(1);
+        request.setSize(10);
+
+        mockMvc.perform(post("/v1/metric/market/list")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.records").isArray())
+            .andExpect(jsonPath("$.current").value(1));
+    }
+
+    @Test
+    void testListMetrics_ValidationFail() throws Exception {
+        MetricQueryRequest request = new MetricQueryRequest();
+        request.setCurrent(0);  // Invalid: must be >= 1
+
+        mockMvc.perform(post("/v1/metric/market/list")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.success").value(false));
+    }
+}
 ```
 
 ### Adding a Frontend Feature
@@ -339,6 +490,19 @@ const loadData = async () => {
 ---
 
 ## 🐛 Debugging
+
+**Quick System Health Check:**
+```bash
+# Run basic health verification
+bash scripts/health-check.sh
+
+# This checks:
+# - Backend service (port 21050)
+# - MySQL database connection
+# - Redis cache (optional)
+# - Frontend service (port 5173)
+# - Key API endpoints (datasource, metrics, metric-market)
+```
 
 **When Backend Won't Start:**
 ```bash
@@ -436,15 +600,51 @@ open http://localhost:5173/system/architecture
 
 ---
 
-## 📊 Implementation Status (2026-02-19)
+## 📊 Implementation Status (2026-03-05)
 
 - **Backend**: ✅ 100% (17 controllers)
 - **Frontend**: 🚧 ~64% (9/14 modules)
 - **Database**: ✅ 100%
 - **Architecture Scanner**: ✅ 100%
+- **Testing Infrastructure**: 🚧 In Progress
+  - ✅ Automated API testing script (`scripts/test-all-apis.sh`)
+  - ✅ Controller integration tests (3 test classes)
+  - ✅ Swagger/Knife4j API documentation
+  - 🚧 Unit test coverage (needs expansion)
 
 **Completed Modules:** M1-M8 (DataSource → MetricMarket), System Architecture
 **Remaining:** Calculation Results, Version Management, Audit Log, Data Quality, Cache Management
 
+**Recent Additions (2026-02-25):**
+- Swagger/Knife4j API documentation configuration
+- MetricDimensionController for dimension management APIs
+- Request/Response DTO pattern implementation
+- Controller integration test suite
+
 See `PROGRESS.md` for detailed tracking.
 
+<!-- gitnexus:start -->
+# GitNexus MCP
+
+This project is indexed by GitNexus as **prs-design** (1792 symbols, 3478 relationships, 95 execution flows).
+
+## Always Start Here
+
+1. **Read `gitnexus://repo/{name}/context`** — codebase overview + check index freshness
+2. **Match your task to a skill below** and **read that skill file**
+3. **Follow the skill's workflow and checklist**
+
+> If step 1 warns the index is stale, run `npx gitnexus analyze` in the terminal first.
+
+## Skills
+
+| Task | Read this skill file |
+|------|---------------------|
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
+
+<!-- gitnexus:end -->

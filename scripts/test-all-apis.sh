@@ -90,7 +90,7 @@ test_api "查询事实表详情" GET "/v1/fact/table/1"
 echo ""
 echo "--- 模块6: 事实表字段管理 ---"
 test_api "查询事实字段列表" POST "/v1/data-table/field/list" '{"current":1,"size":10}'
-test_api "查询字段用途列表" GET "/v1/data-table/field/usage/list"
+test_api "查询字段用途列表" GET "/v1/data-table/field/usage/list?tableCode=fact01"
 
 # 模块7: 指标管理
 echo ""
@@ -147,7 +147,10 @@ echo ""
 echo -e "总计测试: $TOTAL"
 echo -e "通过: ${GREEN}$PASS${NC}"
 echo -e "失败: ${RED}$FAIL${NC}"
-echo -e "通过率: $(awk "BEGIN {printf \"%.1f\", ($PASS/$TOTAL)*100}")%"
+if [ $TOTAL -gt 0 ]; then
+    pass_rate=$(echo "scale=1; ($PASS * 100) / $TOTAL" | bc)
+    echo -e "通过率: ${pass_rate}%"
+fi
 echo ""
 echo "结束时间: $(date '+%Y-%m-%d %H:%M:%S')"
 echo ""

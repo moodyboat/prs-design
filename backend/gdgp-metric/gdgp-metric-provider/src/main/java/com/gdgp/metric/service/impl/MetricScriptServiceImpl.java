@@ -18,6 +18,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
+import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -42,15 +43,20 @@ public class MetricScriptServiceImpl extends ServiceImpl<MetricScriptMapper, Met
     @Autowired
     private DistributedLockService lockService;
 
+    @Autowired
+    private ScriptGenerationService scriptGenerationService;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     public String autoGenerateScript(String metricCode) {
-        // TODO: 实现脚本自动生成逻辑
-        // 1. 获取指标定义
-        // 2. 根据指标类型生成SQL脚本
-        // 3. 返回脚本内容
-        return "-- Auto-generated script for metric: " + metricCode;
+        try {
+            // 调用脚本生成服务生成SQL
+            return scriptGenerationService.generateMetricSql(metricCode);
+        } catch (Exception e) {
+            // 发生错误时返回错误信息
+            return "-- 错误: " + e.getMessage() + "\n-- 指标: " + metricCode;
+        }
     }
 
     @Override
@@ -143,9 +149,29 @@ public class MetricScriptServiceImpl extends ServiceImpl<MetricScriptMapper, Met
                         dsConfig.getDatabaseName());
                 conn = DataSourceUtil.getConnection(jdbcUrl, dsConfig.getUsername(), password);
 
-                // 7. 执行SQL
-                stmt = conn.prepareStatement(script.getScriptContent());
-                stmt.setString(1, dataDate.toString());
+                // 7. 执行SQL - 支持多语句脚本
+                String sqlContent = script.getScriptContent();
+                // 替换${etl_date}参数
+                String dateStr = dataDate.toString();
+                sqlContent = sqlContent.replace("\\$\\{etl_date\\}", "'" + dateStr + "'");
+                sqlContent = sqlContent.replace("\\$\\{data_date\\}", "'" + dateStr + "'");
+
+                // 分割多个SQL语句（以分号分隔）
+                String[] sqlStatements = sqlContent.split(";");
+
+                // 执行前N-1个语句（DELETE等不返回结果的）
+                for (int i = 0; i < sqlStatements.length - 1; i++) {
+                    String sql = sqlStatements[i].trim();
+                    if (!sql.isEmpty()) {
+                        try (Statement stmt1 = conn.createStatement()) {
+                            stmt1.execute(sql);
+                        }
+                    }
+                }
+
+                // 最后一个语句应该返回结果（INSERT ... SELECT或SELECT）
+                String lastSql = sqlStatements[sqlStatements.length - 1].trim();
+                stmt = conn.prepareStatement(lastSql);
                 rs = stmt.executeQuery();
 
                 // 8. 处理结果并保存

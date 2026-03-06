@@ -142,3 +142,27 @@ export const saveFieldUsage = (data) => {
     data
   })
 }
+
+// ==================== 维度表和字段查询 ====================
+
+/**
+ * 查询所有维度表列表（用于字段关联配置）
+ */
+export const listDimensionTables = (params) => {
+  return baseInstance({
+    url: '/v1/dimension/table/list',
+    method: 'post',
+    data: params || { current: 1, size: 1000 }
+  })
+}
+
+/**
+ * 查询维度表的字段列表
+ */
+export const listDimensionFields = (tableCode) => {
+  return baseInstance({
+    url: '/v1/dimension/field/list',
+    method: 'post',
+    data: { tableCode, current: 1, size: 1000 }
+  })
+}

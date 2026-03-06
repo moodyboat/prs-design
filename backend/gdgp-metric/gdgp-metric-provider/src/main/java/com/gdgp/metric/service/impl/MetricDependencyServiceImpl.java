@@ -108,7 +108,8 @@ public class MetricDependencyServiceImpl implements MetricDependencyService {
         // 找出所有入度为0的节点（L0基础指标）
         for (Map.Entry<String, Integer> entry : inDegree.entrySet()) {
             String metricCode = entry.getKey();
-            if (graph.get(metricCode).isEmpty()) { // 没有依赖
+            Set<String> dependencies = graph.getOrDefault(metricCode, new HashSet<>());
+            if (dependencies.isEmpty()) { // 没有依赖
                 queue.offer(metricCode);
                 levels.put(metricCode, 0);
             }

@@ -15,21 +15,23 @@ public class DataFieldDef {
     private String columnName;
     private String fieldType;
     private String fieldUsage;
+
+    // 维度关联：只存储dimensionFieldCode，dimensionTableCode通过关联查询获取
     private String dimensionFieldCode;  // 维度字段编码（数据库有）
-    private String fieldComment;
-    private Integer displayOrder;  // 显示顺序（数据库有）
+    private String fieldComment;       // 字段说明
+    private Integer displayOrder;      // 显示顺序（数据库有）
     private Integer isEnable;
     private Integer isActive;
 
-    // 以下字段数据库不存在，标记为非表字段
+    // 前端展示字段，不存储到数据库
     @TableField(exist = false)
-    private String fieldPurpose;  // 字段用途：DIM/MEASURE/UNUSED
+    private String dimensionTableCode;  // 前端级联选择用，通过dimensionFieldCode关联查询得到
     @TableField(exist = false)
-    private String dimensionTableCode;  // 绑定的维度表编码
+    private String fieldPurpose;       // 字段用途：DIM/MEASURE/UNUSED
     @TableField(exist = false)
-    private String dataType;      // 数据类型
+    private String dataType;          // 数据类型
     @TableField(exist = false)
-    private Integer fieldLength;   // 字段长度
+    private Integer fieldLength;       // 字段长度
 
     private String createdBy;
     private LocalDateTime createdTime;

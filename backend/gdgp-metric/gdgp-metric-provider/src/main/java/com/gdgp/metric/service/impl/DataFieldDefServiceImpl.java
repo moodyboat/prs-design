@@ -39,6 +39,11 @@ public class DataFieldDefServiceImpl implements DataFieldDefService {
     @Override
     @Transactional
     public boolean save(DataFieldDef dataFieldDef) {
+        // 设置默认值 - 修复field_type字段缺失问题
+        if (dataFieldDef.getFieldType() == null || dataFieldDef.getFieldType().trim().isEmpty()) {
+            dataFieldDef.setFieldType("COMMON");  // 默认为普通字段
+        }
+
         if (dataFieldDef.getCreatedBy() == null) {
             dataFieldDef.setCreatedBy("admin");
         }

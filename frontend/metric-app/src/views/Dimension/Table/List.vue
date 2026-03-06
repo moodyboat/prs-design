@@ -85,7 +85,10 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
 import { listDimTables, createDimTable, updateDimTable, deleteDimTable } from '@/api/dimension.js'
+
+const router = useRouter()
 
 // 数据
 const tableData = ref([])
@@ -161,8 +164,13 @@ const handleEdit = (row) => {
 // 管理字段
 const handleManageFields = (row) => {
   // 跳转到字段管理页面
-  console.log('管理字段：', row.tableCode)
-  ElMessage.info('字段管理页面将在下一个任务中实现')
+  router.push({
+    path: '/dimension/field',
+    query: {
+      tableCode: row.tableCode,
+      tableName: row.tableName
+    }
+  })
 }
 
 // 删除

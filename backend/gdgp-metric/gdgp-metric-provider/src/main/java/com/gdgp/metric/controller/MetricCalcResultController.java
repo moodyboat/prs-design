@@ -20,9 +20,10 @@ public class MetricCalcResultController {
     public IPage<MetricCalcResult> list(
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,
-            @RequestParam String metricCode) {
+            @RequestParam(required = false) String metricCode,
+            @RequestParam(required = false) String metricName) {
         Page<MetricCalcResult> page = new Page<>(current, size);
-        // TODO: 根据metricCode查询结果
+        // TODO: 根据metricCode或metricName查询结果
         return metricCalcResultService.page(page);
     }
 

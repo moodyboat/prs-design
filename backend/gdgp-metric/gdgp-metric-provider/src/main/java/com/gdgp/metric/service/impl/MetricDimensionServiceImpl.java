@@ -83,32 +83,73 @@ public class MetricDimensionServiceImpl implements MetricDimensionService {
             return Collections.emptyList();
         }
 
-        // 2. 解析JSON
+        // 2. 解析JSON - 支持两种格式
         try {
-            List<Map<String, Object>> dimensionsList = objectMapper.readValue(
-                metric.getDimensions(),
-                new TypeReference<List<Map<String, Object>>>() {}
-            );
-
-            // 3. 转换为MetricDimension对象（为了兼容性）
             List<MetricDimension> result = new ArrayList<>();
             long id = 1;
-            for (Map<String, Object> dimMap : dimensionsList) {
-                MetricDimension dim = new MetricDimension();
-                dim.setId(id++);
-                dim.setMetricCode(metricCode);
-                dim.setDimensionType((String) dimMap.get("dimension_type"));
-                dim.setDimTableCode((String) dimMap.get("dim_table_code"));
-                dim.setDimFieldCode((String) dimMap.get("dim_field_code"));
-                dim.setPriority((Integer) dimMap.get("priority"));
-                dim.setIsActive(1);
-                result.add(dim);
+
+            // 尝试解析为对象数组格式: [{"dim_table_code":"dim_org","dim_field_code":"org_id"}]
+            try {
+                List<Map<String, Object>> dimensionsList = objectMapper.readValue(
+                    metric.getDimensions(),
+                    new TypeReference<List<Map<String, Object>>>() {}
+                );
+
+                for (Map<String, Object> dimMap : dimensionsList) {
+                    MetricDimension dim = new MetricDimension();
+                    dim.setId(id++);
+                    dim.setMetricCode(metricCode);
+                    dim.setDimensionType((String) dimMap.get("dimension_type"));
+                    dim.setDimTableCode((String) dimMap.get("dim_table_code"));
+                    dim.setDimFieldCode((String) dimMap.get("dim_field_code"));
+                    dim.setPriority((Integer) dimMap.getOrDefault("priority", id));
+                    dim.setIsActive(1);
+                    result.add(dim);
+                }
+            } catch (Exception e) {
+                // 如果解析为对象数组失败，尝试解析为字符串数组: ["org_id", "product_id"]
+                List<String> dimFieldCodes = objectMapper.readValue(
+                    metric.getDimensions(),
+                    new TypeReference<List<String>>() {}
+                );
+
+                int priority = 1;
+                for (String fieldCode : dimFieldCodes) {
+                    MetricDimension dim = new MetricDimension();
+                    dim.setId(id++);
+                    dim.setMetricCode(metricCode);
+                    dim.setDimensionType("customized");
+                    // 根据字段编码推断维度表编码
+                    dim.setDimTableCode(inferDimTableCode(fieldCode));
+                    dim.setDimFieldCode(fieldCode);
+                    dim.setPriority(priority++);
+                    dim.setIsActive(1);
+                    result.add(dim);
+                }
             }
 
             return result;
         } catch (Exception e) {
-            throw new RuntimeException("解析维度配置失败", e);
+            throw new RuntimeException("解析维度配置失败: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * 根据字段编码推断维度表编码
+     */
+    private String inferDimTableCode(String fieldCode) {
+        // 字段编码到维度表编码的映射规则
+        Map<String, String> fieldToTableMap = new HashMap<>();
+        fieldToTableMap.put("org_id", "dim_organization");
+        fieldToTableMap.put("product_id", "dim_product");
+        fieldToTableMap.put("customer_id", "dim_customer");
+        fieldToTableMap.put("region_id", "dim_region");
+        fieldToTableMap.put("industry_id", "dim_industry");
+        fieldToTableMap.put("currency", "dim_currency");
+        fieldToTableMap.put("trans_date", "dim_date");
+        fieldToTableMap.put("date_id", "dim_date");
+
+        return fieldToTableMap.getOrDefault(fieldCode, "dim_" + fieldCode);
     }
 
     @Override

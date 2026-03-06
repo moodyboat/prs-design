@@ -1,5 +1,7 @@
 package com.gdgp.metric.service;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.gdgp.metric.entity.MetricBaseInfo;
 import java.util.List;
@@ -41,4 +43,20 @@ public interface MetricBaseInfoService extends IService<MetricBaseInfo> {
      * @return 是否成功
      */
     boolean updateCompoundMetric(MetricBaseInfo metric);
+
+    /**
+     * 分页查询指标
+     * @param page 分页对象
+     * @param keyword 关键词（可选）
+     * @param metricType 指标类型（可选）
+     * @return 分页结果
+     */
+    IPage<MetricBaseInfo> queryPage(Page<MetricBaseInfo> page, String keyword, String metricType);
+
+    /**
+     * 获取指标的维度列表
+     * @param metricCode 指标编码
+     * @return 维度编码列表
+     */
+    List<String> getMetricDimensions(String metricCode);
 }

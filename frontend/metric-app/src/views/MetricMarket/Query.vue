@@ -463,8 +463,8 @@ const filteredMetricList = computed(() => {
 // 方法
 const loadMetricList = async () => {
   try {
-    const res = await listMetricsForSelector({ page: 1, pageSize: 1000 })
-    metricList.value = res.data || []
+    const res = await listMetricsForSelector({ current: 1, size: 100 })
+    metricList.value = res.records || []
   } catch (error) {
     console.error('加载指标列表失败:', error)
     ElMessage.error('加载指标列表失败：' + (error.message || '未知错误'))

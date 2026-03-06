@@ -11,13 +11,24 @@ public class MetricCalcResult {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    private Long metricId;
     private String metricCode;
+    private String metricName;
+    private Integer metricLevel;
+    private String metricType;
+    private String formulaExpression;
+    private String componentMetricIds;
+
+    @TableField("etl_date")
     private LocalDate dataDate;
+
     private String dimensionValues;
+    @TableField("dimension_hash")
+    private String dimensionHash;
     private BigDecimal metricValue;
     private String calcBatchNo;
+    @TableField("calc_time")
     private LocalDateTime calcTime;
+    @TableField("data_source")
     private String dataSource;
     private String createdBy;
     private LocalDateTime createdTime;
@@ -27,14 +38,24 @@ public class MetricCalcResult {
     // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
-    public Long getMetricId() { return metricId; }
-    public void setMetricId(Long metricId) { this.metricId = metricId; }
     public String getMetricCode() { return metricCode; }
     public void setMetricCode(String metricCode) { this.metricCode = metricCode; }
+    public String getMetricName() { return metricName; }
+    public void setMetricName(String metricName) { this.metricName = metricName; }
+    public Integer getMetricLevel() { return metricLevel; }
+    public void setMetricLevel(Integer metricLevel) { this.metricLevel = metricLevel; }
+    public String getMetricType() { return metricType; }
+    public void setMetricType(String metricType) { this.metricType = metricType; }
+    public String getFormulaExpression() { return formulaExpression; }
+    public void setFormulaExpression(String formulaExpression) { this.formulaExpression = formulaExpression; }
+    public String getComponentMetricIds() { return componentMetricIds; }
+    public void setComponentMetricIds(String componentMetricIds) { this.componentMetricIds = componentMetricIds; }
     public LocalDate getDataDate() { return dataDate; }
     public void setDataDate(LocalDate dataDate) { this.dataDate = dataDate; }
     public String getDimensionValues() { return dimensionValues; }
     public void setDimensionValues(String dimensionValues) { this.dimensionValues = dimensionValues; }
+    public String getDimensionHash() { return dimensionHash; }
+    public void setDimensionHash(String dimensionHash) { this.dimensionHash = dimensionHash; }
     public BigDecimal getMetricValue() { return metricValue; }
     public void setMetricValue(BigDecimal metricValue) { this.metricValue = metricValue; }
     public String getCalcBatchNo() { return calcBatchNo; }

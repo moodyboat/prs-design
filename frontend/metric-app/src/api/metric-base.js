@@ -63,7 +63,7 @@ export const createMetricBase = (data) => {
 export const updateMetricBase = (data) => {
   return baseInstance({
     url: '/v1/metric/base',
-    method: 'put',
+    method: 'post',
     data
   })
 }

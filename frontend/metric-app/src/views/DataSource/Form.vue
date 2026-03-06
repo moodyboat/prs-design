@@ -58,7 +58,7 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 
 const props = defineProps({
   modelValue: Boolean,
@@ -67,7 +67,12 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue', 'save'])
 
-const dialogVisible = ref(props.modelValue)
+// 使用computed确保dialogVisible与props.modelValue同步
+const dialogVisible = computed({
+  get: () => props.modelValue,
+  set: (val) => emit('update:modelValue', val)
+})
+
 const formRef = ref()
 const isEdit = ref(false)
 const form = reactive({
@@ -80,6 +85,27 @@ const form = reactive({
   username: '',
   passwordEncrypted: ''
 })
+
+// 监听data变化，更新表单
+watch(() => props.data, (newData) => {
+  if (newData) {
+    Object.assign(form, newData)
+    isEdit.value = !!newData.id
+  } else {
+    // 重置表单
+    Object.assign(form, {
+      id: null,
+      sourceName: '',
+      sourceType: 'MySQL',
+      host: '',
+      port: 3306,
+      databaseName: '',
+      username: '',
+      passwordEncrypted: ''
+    })
+    isEdit.value = false
+  }
+}, { immediate: true })
 
 const rules = {
   sourceName: [{ required: true, message: '请输入数据源名称', trigger: 'blur' }],

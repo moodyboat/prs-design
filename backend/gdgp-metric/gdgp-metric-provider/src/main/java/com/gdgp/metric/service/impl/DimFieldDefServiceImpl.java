@@ -25,6 +25,11 @@ public class DimFieldDefServiceImpl extends ServiceImpl<DimFieldDefMapper, DimFi
 
     @Override
     public boolean save(DimFieldDef entity) {
+        // 设置默认值 - 修复field_type字段缺失问题
+        if (entity.getFieldType() == null || entity.getFieldType().trim().isEmpty()) {
+            entity.setFieldType("ATTRIBUTE");  // 默认为属性字段
+        }
+
         boolean result = super.save(entity);
         if (result && entity.getTableCode() != null) {
             cacheService.invalidate(entity.getTableCode());

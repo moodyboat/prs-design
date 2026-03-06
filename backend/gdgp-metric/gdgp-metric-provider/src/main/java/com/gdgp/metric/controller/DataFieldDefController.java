@@ -30,10 +30,19 @@ public class DataFieldDefController {
     public IPage<DataFieldDef> list(@RequestBody DataFieldDef query) {
         Page<DataFieldDef> page = new Page<>(query.getCurrent(), query.getSize());
         LambdaQueryWrapper<DataFieldDef> wrapper = new LambdaQueryWrapper<>();
-        wrapper.like(DataFieldDef::getTableCode, query.getTableCode())
-                .like(DataFieldDef::getFieldCode, query.getFieldCode())
-                .like(DataFieldDef::getColumnName, query.getColumnName())
+
+        // tableCode 必须精确匹配（主查询条件）
+        wrapper.eq(DataFieldDef::getTableCode, query.getTableCode())
                 .eq(DataFieldDef::getIsDeleted, 0);
+
+        // fieldCode 和 columnName 只有在提供了非空值时才使用 LIKE（搜索条件）
+        if (query.getFieldCode() != null && !query.getFieldCode().isEmpty()) {
+            wrapper.like(DataFieldDef::getFieldCode, query.getFieldCode());
+        }
+        if (query.getColumnName() != null && !query.getColumnName().isEmpty()) {
+            wrapper.like(DataFieldDef::getColumnName, query.getColumnName());
+        }
+
         dataFieldDefService.page(page, wrapper);
         return page;
     }
@@ -55,6 +64,10 @@ public class DataFieldDefController {
         dataFieldDef.setCreatedTime(LocalDateTime.now());
         dataFieldDef.setIsActive(1);
         dataFieldDef.setIsDeleted(0);
+        // 设置默认的field_usage值
+        if (dataFieldDef.getFieldUsage() == null || dataFieldDef.getFieldUsage().isEmpty()) {
+            dataFieldDef.setFieldUsage("none");
+        }
         return dataFieldDefService.save(dataFieldDef);
     }
 
