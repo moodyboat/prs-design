@@ -248,70 +248,135 @@
 
 ---
 
-### F4: 维度脊柱SQL生成
+### F4: 维度脊柱SQL生成（功能抽取与API化）
 
 **API端点**: `POST /v1/dimension/spine/generate`
-**功能描述**: 根据选择的维度，生成CROSS JOIN维度脊柱SQL
-**预计工时**: 2人日
+**功能描述**: 将现有的维度脊柱生成逻辑抽取为独立API，供多处复用
+**当前状态**: ⚠️ 逻辑已实现（私有方法），需要暴露为公共API
+**预计工时**: 1人日（从2人日减少，因为逻辑已存在）
+
+#### 现状分析
+
+**已实现**：
+- ✅ `CompoundMetricSqlGenerator.buildDimensionSpine()` 私有方法
+- ✅ CROSS JOIN维度SQL生成逻辑完整
+- ✅ 已在复合指标SQL生成中验证
+
+**待实现**：
+- ❌ 抽取为独立的Service公共方法
+- ❌ 创建Controller API接口
+- ❌ 前端调用组件（指标超市等多场景复用）
 
 #### 任务分解
 
-##### 后端任务（1.5人日）
-- [ ] **F4-B1**: 创建请求DTO `DimensionSpineRequest`
-  - 添加字段：dimensionCodes（List）, filters
-  - 文件：`backend/.../dto/DimensionSpineRequest.java`
+##### 后端任务（0.5人日）
 
-- [ ] **F4-B2**: 创建响应DTO `DimensionSpineResponse`
-  - 添加字段：sql, previewData, executionPlan
-  - 文件：`backend/.../dto/DimensionSpineResponse.java`
+- [ ] **F4-B1**: 创建 `DimensionSpineService` 接口和实现
+  - 从 `CompoundMetricSqlGenerator.buildDimensionSpine()` 抽取逻辑
+  - 公共方法：`generateSpineSql(List<String> dimensionCodes, Map<String, Object> filters)`
+  - 返回：`DimensionSpineResponse`（包含sql, previewData, executionPlan）
+  - 文件：
+    - `backend/.../service/DimensionSpineService.java`（接口）
+    - `backend/.../service/impl/DimensionSpineServiceImpl.java`（实现）
 
-- [ ] **F4-B3**: 实现Service层 `DimensionService.generateSpineSql()`
-  - 逻辑：
-    1. 获取维度表定义
-    2. 构建CROSS JOIN SQL
-    3. 可选：添加WHERE条件过滤
-    4. 预览前100条数据
-  - 文件：`backend/.../service/impl/DimensionServiceImpl.java`
+- [ ] **F4-B2**: 修改 `CompoundMetricSqlGenerator`
+  - 删除私有方法 `buildDimensionSpine()`
+  - 注入 `DimensionSpineService`
+  - 调用公共Service方法
+  - 文件：`backend/.../service/impl/CompoundMetricSqlGenerator.java`
 
-- [ ] **F4-B4**: SQL模板引擎
-  - 方法：`buildSpineSql(dimensionCodes, filters)`
-  - 返回：格式化的SQL字符串
-  - 文件：`backend/.../util/DimensionSpineBuilder.java`
-
-- [ ] **F4-B5**: 实现Controller接口
+- [ ] **F4-B3**: 创建Controller接口
   - 端点：`POST /v1/dimension/spine/generate`
-  - 文件：`backend/.../controller/MetricDimensionController.java`（新增）或 `DimensionController.java`
+  - 请求：`DimensionSpineRequest`（dimensionCodes, filters）
+  - 响应：`Result<DimensionSpineResponse>`
+  - 文件：`backend/.../controller/DimensionSpineController.java`（新增）
+
+- [ ] **F4-B4**: 创建DTO
+  - `DimensionSpineRequest.java`
+  - `DimensionSpineResponse.java`
+  - 文件：`backend/.../dto/dimension/`
+
+- [ ] **F4-B5**: 单元测试
+  - 测试单个维度
+  - 测试多维度CROSS JOIN
+  - 测试带过滤条件
+  - 文件：`backend/.../test/.../DimensionSpineServiceTest.java`
 
 ##### 前端任务（0.5人日）
+
 - [ ] **F4-F1**: 创建API封装
-  - 文件：`frontend/metric-app/src/api/dimension.js`
+  - 方法：`export const generateSpineSql = (data) => request({ url: '/api/v1/dimension/spine/generate', method: 'post', data })`
+  - 文件：`frontend/metric-app/src/api/dimension-spine.js`（新增）
 
 - [ ] **F4-F2**: 创建SQL预览组件
   - 组件：`DimensionSpinePreview.vue`
   - 功能：
-    - 维度选择器
-    - SQL代码展示（语法高亮）
-    - 预览数据表格
+    - 维度多选器
+    - SQL代码展示（Monaco Editor，语法高亮）
+    - 预览数据表格（前100条）
     - 复制SQL按钮
-  - 文件：`frontend/metric-app/src/components/Dimension/SpinePreview.vue`
+    - 执行计划展示
+  - 文件：`frontend/metric-app/src/components/Dimension/SpinePreview.vue`（新增）
 
-- [ ] **F4-F3**: 集成到维度管理页面
-  - 添加"生成维度脊柱"按钮
-  - 文件：`frontend/metric-app/src/views/Dimension/Table.vue`
+- [ ] **F4-F3**: 集成到多指标宽表生成
+  - 在指标超市多指标页面调用维度脊柱API
+  - 文件：`frontend/metric-app/src/views/MetricMarket/WideTable.vue`
+
+- [ ] **F4-F4**: 集成到复合指标定义
+  - 复合指标公式编辑器中增加"预览维度脊柱"按钮
+  - 文件：`frontend/metric-app/src/views/Metric/Compound/FormEnhanced.vue`
 
 ##### 数据库任务（0人日）
 - 无需修改数据库
 
 ##### 测试要点
-- [ ] 单维度脊柱
-- [ ] 多维度CROSS JOIN
-- [ ] 带过滤条件的脊柱
-- [ ] SQL语法正确性
-- [ ] 数据预览准确性
+- [ ] 单维度脊柱：`SELECT customer_no FROM dim_customer`
+- [ ] 多维度CROSS JOIN：`SELECT d.customer_no, d.data_date FROM dim_customer CROSS JOIN dim_date`
+- [ ] 带过滤条件的脊柱：`WHERE d.data_date = '2026-03-06'`
+- [ ] SQL语法正确性验证
+- [ ] 预览数据准确性（前100条）
+- [ ] 执行计划合理性
+
+##### 重构收益
+
+**重构前**：
+```java
+// CompoundMetricSqlGenerator内部私有方法
+private String buildDimensionSpine(...) { ... }
+```
+
+**重构后**：
+```java
+// 独立Service，多处复用
+@Service
+public class DimensionSpineServiceImpl {
+    public String generateSpineSql(...) { ... }
+}
+
+// 复合指标调用
+@Autowired
+private DimensionSpineService spineService;
+
+// 指标超市调用
+@Autowired
+private DimensionSpineService spineService;
+
+// 用户自定义查询调用
+@Autowired
+private DimensionSpineService spineService;
+```
 
 ##### 依赖关系
-- 依赖：无
-- 被依赖：F1（指标市场查询）、F3（多指标报表）
+- 依赖：无（已有逻辑，只需抽取）
+- 被依赖：
+  - F1（指标市场查询）- 可复用
+  - F3（多指标报表生成）- 可复用
+  - 复合指标定义 - 内部调用
+
+##### 技术债务
+- **为什么是私有方法？**：最初设计时只考虑复合指标场景
+- **为什么现在抽取？**：指标超市等多指标场景需要复用
+- **抽取难度**：低（逻辑完整，只需移动+封装）
 
 ---
 
