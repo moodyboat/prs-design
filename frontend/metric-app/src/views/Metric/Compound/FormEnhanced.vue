@@ -580,22 +580,59 @@ const loadMetricData = async () => {
     const id = route.params.id
     const response = await getMetricBase(id)
 
-    // 解析JSON字符串字段
+    // 解析JSON字符串字段并映射字段名（snake_case → camelCase）
+    let components = []
     if (typeof response.components === 'string') {
-      response.components = JSON.parse(response.components)
+      try {
+        const parsed = JSON.parse(response.components)
+        // 映射字段名
+        components = parsed.map(comp => ({
+          baseMetricCode: comp.base_metric_code || comp.baseMetricCode,
+          baseMetricName: comp.base_metric_name || comp.baseMetricName,
+          componentAlias: comp.component_alias || comp.componentAlias,
+          timeShiftType: comp.time_shift_type || comp.timeShiftType,
+          timeShiftValue: comp.time_shift_value || comp.timeShiftValue || 0,
+          displayOrder: comp.display_order || comp.displayOrder
+        }))
+      } catch (e) {
+        console.error('解析components失败:', e)
+        components = []
+      }
+    } else if (Array.isArray(response.components)) {
+      // 如果是数组，也需要映射字段名
+      components = response.components.map(comp => ({
+        baseMetricCode: comp.base_metric_code || comp.baseMetricCode,
+        baseMetricName: comp.base_metric_name || comp.baseMetricName,
+        componentAlias: comp.component_alias || comp.componentAlias,
+        timeShiftType: comp.time_shift_type || comp.timeShiftType,
+        timeShiftValue: comp.time_shift_value || comp.timeShiftValue || 0,
+        displayOrder: comp.display_order || comp.displayOrder
+      }))
     }
+
+    // 解析dimensions字段
+    let dimensions = []
     if (typeof response.dimensions === 'string') {
-      response.dimensions = JSON.parse(response.dimensions)
+      try {
+        dimensions = JSON.parse(response.dimensions)
+      } catch (e) {
+        console.error('解析dimensions失败:', e)
+        dimensions = []
+      }
+    } else if (Array.isArray(response.dimensions)) {
+      dimensions = response.dimensions
     }
 
     // 字段映射：API字段 -> 表单字段
     Object.assign(formData, {
       ...response,
-      formula: response.formulaExpression || response.formula || '', // 兼容两种字段名
-      components: response.components || []
+      formula: response.formulaExpression || response.formula || '',
+      components: components,
+      dimensions: dimensions
     })
 
-    console.log('加载的数据:', formData) // 调试日志
+    console.log('加载的数据:', formData)
+    console.log('子指标列表:', formData.components)
   } catch (error) {
     console.error('加载数据失败:', error)
     ElMessage.error('加载数据失败：' + error.message)
