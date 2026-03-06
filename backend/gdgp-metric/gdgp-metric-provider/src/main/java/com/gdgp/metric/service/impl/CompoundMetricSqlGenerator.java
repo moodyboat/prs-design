@@ -1,8 +1,8 @@
 package com.gdgp.metric.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gdgp.metric.entity.*;
 import com.gdgp.metric.service.*;
-import com.gdgp.metric.util.CurrencyConversionSqlBuilder;
 import com.gdgp.metric.util.TimeOffsetSqlBuilder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -12,8 +12,13 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * 复合指标SQL生成服务
- * 专门处理复合指标（L1+）的SQL生成逻辑
+ * 复合指标SQL生成服务（L1+复合指标）
+ *
+ * 正确结构（参考metric_calc_result实现）：
+ * 1. 维度脊柱：FROM (SELECT dim fields FROM dim tables CROSS JOIN...) DIM
+ * 2. LEFT JOIN子指标：LEFT JOIN (从metric_calc_result聚合) M1
+ * 3. 公式计算：((M1.metric_value / M2.metric_value) * 100)
+ * 4. 结果存储：INSERT INTO metric_calc_result
  */
 @Service
 public class CompoundMetricSqlGenerator {
@@ -28,204 +33,332 @@ public class CompoundMetricSqlGenerator {
     private MetricDimensionService dimensionService;
 
     @Resource
-    private MetricScriptService scriptService;
-
-    @Resource
-    private FieldMappingCacheService cacheService;
-
-    @Resource
     private JdbcTemplate jdbcTemplate;
 
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
     /**
-     * 生成复合指标SQL
+     * 生成复合指标SQL（符合参考SQL结构）
      *
      * @param compoundMetric 复合指标信息
-     * @param formula 公式表达式（使用别名）
-     * @return 生成的SQL
+     * @return 生成的SQL（包含INSERT INTO metric_calc_result）
      */
-    public String generateCompoundMetricSql(MetricBaseInfo compoundMetric, String formula) {
+    public String generateCompoundMetricSql(MetricBaseInfo compoundMetric) {
         String metricCode = compoundMetric.getMetricCode();
 
-        // 1. 查询所有组件（使用已更新的MetricComponentService）
-        List<MetricComponent> components = componentService.getByCompoundMetricCode(metricCode);
-
-        if (components == null || components.isEmpty()) {
+        // 1. 解析组件配置（从JSON字段）
+        List<Map<String, Object>> componentsList = parseComponents(compoundMetric.getComponents());
+        if (componentsList == null || componentsList.isEmpty()) {
             throw new RuntimeException("复合指标没有子指标组件: " + metricCode);
         }
 
-        // 2. 获取公共维度
-        List<String> componentCodes = components.stream()
-                .map(MetricComponent::getBaseMetricCode)
-                .collect(Collectors.toList());
-
-        List<MetricDimension> commonDimensions = dimensionService.listByMetricCode(metricCode);
-
-        if (commonDimensions.isEmpty()) {
-            // 如果没有维度，自动计算并保存
-            dimensionService.calculateAndSaveCommonDimensions(metricCode, componentCodes);
-            commonDimensions = dimensionService.listByMetricCode(metricCode);
+        // 2. 解析维度配置
+        List<Map<String, Object>> dimensionsList = parseDimensions(compoundMetric.getDimensions());
+        if (dimensionsList == null || dimensionsList.isEmpty()) {
+            throw new RuntimeException("复合指标没有维度配置: " + metricCode);
         }
 
-        // 3. 生成维度主表（Spine）
-        String dimTableSql = generateDimensionSpine(commonDimensions);
-
-        // 4. 为每个组件生成子查询
-        Map<String, String> aliasToColumnMap = new HashMap<>();
-        StringBuilder joinClauses = new StringBuilder();
-        int componentIndex = 1;
-
-        for (MetricComponent component : components) {
-            String subQuery = generateComponentSubQuery(component, commonDimensions, componentIndex);
-            String alias = component.getComponentAlias();
-            if (alias == null || alias.isEmpty()) {
-                alias = "M" + componentIndex;
-            }
-
-            joinClauses.append("\n").append(subQuery).append(" ").append(alias).append("\n");
-            joinClauses.append("  ON ");
-
-            // JOIN条件：维度字段匹配
-            List<String> joinConditions = new ArrayList<>();
-            for (MetricDimension dim : commonDimensions) {
-                joinConditions.add(alias + "." + dim.getDimFieldCode() + " = DIM." + dim.getDimFieldCode());
-            }
-            joinClauses.append(String.join(" AND ", joinConditions));
-            joinClauses.append("\n");
-
-            // 记录别名到列名的映射
-            aliasToColumnMap.put(alias, alias + ".metric_value");
-
-            componentIndex++;
+        // 3. 获取子指标信息
+        List<MetricComponent> components = new ArrayList<>();
+        for (Map<String, Object> compMap : componentsList) {
+            MetricComponent component = new MetricComponent();
+            component.setBaseMetricCode((String) compMap.get("base_metric_code"));
+            component.setComponentAlias((String) compMap.get("component_alias"));
+            component.setTimeShiftType((String) compMap.get("time_shift_type"));
+            components.add(component);
         }
 
-        // 5. 生成最终的SELECT列表
-        StringBuilder selectList = new StringBuilder();
-        for (MetricDimension dim : commonDimensions) {
-            selectList.append("DIM.").append(dim.getDimFieldCode()).append(",\n");
-        }
-
-        // 替换公式中的别名为实际列名
-        String finalFormula = formula;
-        for (Map.Entry<String, String> entry : aliasToColumnMap.entrySet()) {
-            finalFormula = finalFormula.replace(entry.getKey(), entry.getValue());
-        }
-        selectList.append(finalFormula).append(" AS metric_value\n");
-
-        // 6. 组装完整SQL
-        StringBuilder finalSql = new StringBuilder();
-        finalSql.append("SELECT\n");
-        finalSql.append(selectList);
-        finalSql.append("FROM (\n");
-        finalSql.append(dimTableSql).append("\n");
-        finalSql.append(") DIM\n");
-        finalSql.append(joinClauses);
-
-        String sqlStr = finalSql.toString();
-
-        // 7. 保存SQL到metric_script表
-        MetricScript script = new MetricScript();
-        script.setScriptCode("SCRIPT_" + metricCode + "_" + System.currentTimeMillis());
-        script.setScriptName("复合指标-" + compoundMetric.getMetricName());
-        script.setMetricCode(metricCode);
-        script.setScriptContent(sqlStr);
-        script.setScriptType("AUTO_COMPOUND");
-        script.setIsActive(1);
-        script.setCreatedBy("system");
-        script.setCreatedTime(java.time.LocalDateTime.now());
-        script.setIsDeleted(0);
-        scriptService.save(script);
-
-        return sqlStr;
+        // 4. 生成SQL
+        return generateCompoundMetricSqlInternal(
+            compoundMetric,
+            components,
+            dimensionsList
+        );
     }
 
     /**
-     * 生成组件子查询
+     * 内部SQL生成方法
      */
-    private String generateComponentSubQuery(MetricComponent component, List<MetricDimension> commonDimensions, int componentIndex) {
-        String baseMetricCode = component.getBaseMetricCode();
+    private String generateCompoundMetricSqlInternal(
+        MetricBaseInfo compoundMetric,
+        List<MetricComponent> components,
+        List<Map<String, Object>> dimensionsList) {
 
-        // 获取基础指标定义
+        StringBuilder sql = new StringBuilder();
+
+        String metricCode = compoundMetric.getMetricCode();
+        String metricName = compoundMetric.getMetricName();
+        Integer metricLevel = compoundMetric.getMetricLevel();
+        String formulaExpression = compoundMetric.getFormulaExpression();
+
+        // 生成DELETE语句（清理旧数据）
+        sql.append("-- 复合指标: ").append(metricName).append("\n");
+        sql.append("-- 类型: L").append(metricLevel).append("复合指标\n");
+        sql.append("-- 维度: ").append(formatDimensionList(dimensionsList)).append("\n");
+        sql.append("-- 依赖子指标: ").append(formatComponentList(components)).append("\n\n");
+
+        sql.append("-- 删除相同跑批日的旧数据，保证重跑不会重复插入\n");
+        sql.append("DELETE FROM metric_calc_result WHERE metric_code = '").append(metricCode).append("' AND etl_date = CAST('${etl_date}' AS DATE);\n\n");
+
+        // 生成INSERT语句
+        sql.append("INSERT INTO metric_calc_result (\n");
+        sql.append("  metric_code,\n");
+        sql.append("  metric_name,\n");
+        sql.append("  metric_level,\n");
+        sql.append("  metric_type,\n");
+        sql.append("  formula_expression,\n");
+        sql.append("  component_metric_codes,\n");
+        sql.append("  data_date,\n");
+        sql.append("  dimension_values,\n");
+        sql.append("  dimension_hash,\n");
+        sql.append("  metric_value,\n");
+        sql.append("  etl_date\n");
+        sql.append(")\n");
+        sql.append("SELECT\n");
+        sql.append("  '").append(metricCode).append("' as metric_code,\n");
+        sql.append("  '").append(metricName).append("' as metric_name,\n");
+        sql.append("  ").append(metricLevel).append(" as metric_level,\n");
+        sql.append("  2 as metric_type,\n");  // 2表示复合指标
+        sql.append("  '").append(formulaExpression).append("' as formula_expression,\n");
+        sql.append("  '").append(formatComponentCodes(components)).append("' as component_metric_codes,\n");
+        sql.append("  DIM.data_date,\n");
+        sql.append("  ").append(formatDimensionJson(dimensionsList)).append(" as dimension_values,\n");
+        sql.append("  MD5(").append(formatDimensionJson(dimensionsList)).append(") as dimension_hash,\n");
+
+        // 公式计算
+        String formulaSql = buildFormulaSql(components, formulaExpression);
+        sql.append("  ").append(formulaSql).append(" as metric_value,\n");
+        sql.append("  CAST('${etl_date}' AS DATE) as etl_date\n");
+
+        // FROM 维度脊柱
+        sql.append("FROM (\n");
+        sql.append("  ").append(buildDimensionSpine(dimensionsList)).append("\n");
+        sql.append(") DIM\n");
+
+        // LEFT JOIN 子指标
+        for (int i = 0; i < components.size(); i++) {
+            MetricComponent component = components.get(i);
+            String alias = component.getComponentAlias();
+            if (alias == null || alias.isEmpty()) {
+                alias = "M" + (i + 1);
+            }
+
+            sql.append("  LEFT JOIN (\n");
+            sql.append("    ").append(buildComponentSubQuery(component, dimensionsList)).append("\n");
+            sql.append("  ) ").append(alias).append(" ON ");
+            sql.append(buildJoinConditions(dimensionsList, alias));
+            sql.append("\n");
+        }
+
+        // WHERE子句
+        sql.append("WHERE DIM.data_date = CAST('${etl_date}' AS DATE);\n");
+
+        return sql.toString();
+    }
+
+    /**
+     * 构建维度脊柱（CROSS JOIN）
+     */
+    private String buildDimensionSpine(List<Map<String, Object>> dimensionsList) {
+        StringBuilder spine = new StringBuilder();
+        spine.append("SELECT ");
+
+        // 添加维度字段
+        List<String> dimSelects = new ArrayList<>();
+        List<String> dimTables = new ArrayList<>();
+
+        for (Map<String, Object> dimMap : dimensionsList) {
+            String dimFieldCode = (String) dimMap.get("dim_field_code");
+            String dimTableCode = inferDimTableCode(dimFieldCode);
+
+            dimSelects.add(dimTableCode + "." + dimFieldCode);
+            dimTables.add(dimTableCode);
+        }
+
+        spine.append(String.join(",\n         ", dimSelects));
+        spine.append("\n  FROM ");
+
+        // CROSS JOIN
+        spine.append(String.join("\n    CROSS JOIN ", dimTables));
+
+        return spine.toString();
+    }
+
+    /**
+     * 构建子指标查询（从metric_calc_result聚合）
+     */
+    private String buildComponentSubQuery(MetricComponent component, List<Map<String, Object>> dimensionsList) {
+        StringBuilder subQuery = new StringBuilder();
+
+        String baseMetricCode = component.getBaseMetricCode();
+        String alias = component.getComponentAlias();
+
+        // 获取基础指标信息
         MetricBaseInfo baseMetric = metricBaseInfoService.getByCode(baseMetricCode);
         if (baseMetric == null) {
             throw new RuntimeException("子指标不存在: " + baseMetricCode);
         }
 
-        // 如果基础指标也是复合指标，需要递归生成
-        // 这里简化处理，假设所有基础指标都是L0
+        subQuery.append("/* ").append(baseMetric.getMetricName()).append(": ").append(baseMetric.getMetricName());
+        subQuery.append(" (ID: ").append(baseMetric.getId()).append(") - 按公共维度聚合 */\n");
 
-        // 生成子查询
-        StringBuilder subQuery = new StringBuilder();
-        subQuery.append("LEFT JOIN (");
+        // SELECT子句
+        subQuery.append("SELECT ");
+        subQuery.append("data_date");
 
-        // 生成时间偏移条件
+        // 添加维度字段解析
+        for (Map<String, Object> dimMap : dimensionsList) {
+            String dimFieldCode = (String) dimMap.get("dim_field_code");
+            subQuery.append(",\n       JSON_UNQUOTE(JSON_EXTRACT(dimension_values, '$.").append(dimFieldCode).append("')) as ").append(dimFieldCode);
+        }
+
+        subQuery.append(",\n       SUM(metric_value) AS `").append(alias).append("`");
+        subQuery.append("\nFROM metric_calc_result");
+        subQuery.append("\nWHERE metric_id = ").append(baseMetric.getId());
+
+        // 时间偏移
         String timeShiftType = component.getTimeShiftType();
-        if (timeShiftType == null || timeShiftType.isEmpty()) {
-            timeShiftType = "CURRENT_MONTH";
-        }
-        String timeCondition = TimeOffsetSqlBuilder.buildTimeOffsetWhereClause(
-                timeShiftType,
-                "'${etl_date}'",
-                "etl_date"
-        );
-
-        // 如果需要币种折算
-        boolean needsCurrencyConversion = component.getCurrencyConversion() != null &&
-                                          "1".equals(component.getCurrencyConversion());
-
-        if (needsCurrencyConversion) {
-            subQuery.append("\n    /* 子指标: ").append(baseMetric.getMetricName()).append(" - 币种折算 */\n");
-            // 这里需要更复杂的逻辑，暂时简化
-            subQuery.append("    SELECT\n");
-            for (MetricDimension dim : commonDimensions) {
-                subQuery.append("      ").append(dim.getDimFieldCode()).append(",\n");
-            }
-            subQuery.append("      SUM(metric_value) AS metric_value\n");
-            subQuery.append("    FROM metric_calc_result\n");
-            subQuery.append("    WHERE metric_code = '").append(baseMetricCode).append("'\n");
-            subQuery.append("      AND ").append(timeCondition).append("\n");
-            subQuery.append("    GROUP BY ").append(commonDimensions.stream()
-                    .map(MetricDimension::getDimFieldCode)
-                    .collect(Collectors.joining(", "))).append("\n");
+        if (timeShiftType != null && !timeShiftType.equals("CURRENT")) {
+            String timeCondition = TimeOffsetSqlBuilder.buildTimeOffsetWhereClause(
+                timeShiftType, "CAST('${etl_date}' AS DATE)", "data_date");
+            subQuery.append(" AND ").append(timeCondition);
         } else {
-            subQuery.append("\n    /* 子指标: ").append(baseMetric.getMetricName()).append(" */\n");
-            subQuery.append("    SELECT\n");
-            for (MetricDimension dim : commonDimensions) {
-                subQuery.append("      ").append(dim.getDimFieldCode()).append(",\n");
-            }
-            subQuery.append("      SUM(metric_value) AS metric_value\n");
-            subQuery.append("    FROM metric_calc_result\n");
-            subQuery.append("    WHERE metric_code = '").append(baseMetricCode).append("'\n");
-            subQuery.append("      AND ").append(timeCondition).append("\n");
-            subQuery.append("    GROUP BY ").append(commonDimensions.stream()
-                    .map(MetricDimension::getDimFieldCode)
-                    .collect(Collectors.joining(", "))).append("\n");
+            subQuery.append(" AND data_date = CAST('${etl_date}' AS DATE)");
         }
 
-        subQuery.append("  )");
+        // GROUP BY
+        subQuery.append("\nGROUP BY data_date");
+        for (Map<String, Object> dimMap : dimensionsList) {
+            String dimFieldCode = (String) dimMap.get("dim_field_code");
+            subQuery.append(",\n         JSON_UNQUOTE(JSON_EXTRACT(dimension_values, '$.").append(dimFieldCode).append("'))");
+        }
 
         return subQuery.toString();
     }
 
     /**
-     * 生成维度主表（Spine）
+     * 构建JOIN条件
      */
-    private String generateDimensionSpine(List<MetricDimension> dimensions) {
-        // 简化版本：生成一个包含所有维度组合的子查询
-        // 实际应该从事实表中提取唯一的维度组合
+    private String buildJoinConditions(List<Map<String, Object>> dimensionsList, String alias) {
+        List<String> conditions = new ArrayList<>();
+        conditions.add(alias + ".data_date = DIM.data_date");
 
-        StringBuilder spine = new StringBuilder();
-        spine.append("SELECT DISTINCT\n");
-        for (int i = 0; i < dimensions.size(); i++) {
-            MetricDimension dim = dimensions.get(i);
-            spine.append("  ").append(dim.getDimFieldCode());
-            if (i < dimensions.size() - 1) {
-                spine.append(",");
-            }
-            spine.append("\n");
+        for (Map<String, Object> dimMap : dimensionsList) {
+            String dimFieldCode = (String) dimMap.get("dim_field_code");
+            conditions.add(alias + "." + dimFieldCode + " = DIM." + dimFieldCode);
         }
-        spine.append("FROM metric_calc_result\n");
-        spine.append("WHERE etl_date = '${etl_date}'");
 
-        return spine.toString();
+        return String.join("\n   AND ", conditions);
+    }
+
+    /**
+     * 构建公式SQL
+     */
+    private String buildFormulaSql(List<MetricComponent> components, String formulaExpression) {
+        String formula = formulaExpression;
+
+        // 替换公式中的别名为实际SQL引用
+        for (MetricComponent component : components) {
+            String alias = component.getComponentAlias();
+            if (alias == null || alias.isEmpty()) {
+                continue;
+            }
+
+            // 替换 M1 为 `M1`.`M1`（因为子查询中别名为metric_value）
+            formula = formula.replaceAll("\\b" + alias + "\\b", "`" + alias + "`.`" + alias + "`");
+        }
+
+        return "(" + formula + ")";
+    }
+
+    /**
+     * 格式化维度JSON
+     */
+    private String formatDimensionJson(List<Map<String, Object>> dimensionsList) {
+        List<String> jsonFields = new ArrayList<>();
+        for (Map<String, Object> dimMap : dimensionsList) {
+            String dimFieldCode = (String) dimMap.get("dim_field_code");
+            jsonFields.add("'" + dimFieldCode + "', DIM." + dimFieldCode);
+        }
+        return "JSON_OBJECT(" + String.join(", ", jsonFields) + ")";
+    }
+
+    /**
+     * 格式化组件列表字符串
+     */
+    private String formatComponentList(List<MetricComponent> components) {
+        return components.stream()
+            .map(c -> c.getBaseMetricCode())
+            .collect(Collectors.joining(", "));
+    }
+
+    /**
+     * 格式化组件编码（逗号分隔）
+     */
+    private String formatComponentCodes(List<MetricComponent> components) {
+        return components.stream()
+            .map(c -> {
+                MetricBaseInfo m = metricBaseInfoService.getByCode(c.getBaseMetricCode());
+                return m != null ? m.getId().toString() : "";
+            })
+            .collect(Collectors.joining(","));
+    }
+
+    /**
+     * 格式化维度列表字符串
+     */
+    private String formatDimensionList(List<Map<String, Object>> dimensionsList) {
+        return dimensionsList.stream()
+            .map(d -> (String) d.get("dim_field_code"))
+            .collect(Collectors.joining(", "));
+    }
+
+    /**
+     * 解析组件JSON
+     */
+    private List<Map<String, Object>> parseComponents(String componentsJson) {
+        if (componentsJson == null || componentsJson.isEmpty()) {
+            return new ArrayList<>();
+        }
+        try {
+            return objectMapper.readValue(componentsJson,
+                new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {});
+        } catch (Exception e) {
+            throw new RuntimeException("解析组件配置失败", e);
+        }
+    }
+
+    /**
+     * 解析维度JSON
+     */
+    private List<Map<String, Object>> parseDimensions(String dimensionsJson) {
+        if (dimensionsJson == null || dimensionsJson.isEmpty()) {
+            return new ArrayList<>();
+        }
+        try {
+            return objectMapper.readValue(dimensionsJson,
+                new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {});
+        } catch (Exception e) {
+            throw new RuntimeException("解析维度配置失败", e);
+        }
+    }
+
+    /**
+     * 推断维度表编码
+     */
+    private String inferDimTableCode(String fieldCode) {
+        Map<String, String> fieldToTableMap = new HashMap<>();
+        fieldToTableMap.put("customer_no", "dim_customer");
+        fieldToTableMap.put("cust_no", "dim_customer");
+        fieldToTableMap.put("org_id", "dim_org");
+        fieldToTableMap.put("product_id", "dim_product");
+        fieldToTableMap.put("prod_code", "dim_product");
+        fieldToTableMap.put("data_date", "dim_date");
+        fieldToTableMap.put("date_id", "dim_date");
+        fieldToTableMap.put("region_id", "dim_region");
+        fieldToTableMap.put("industry_id", "dim_industry");
+        fieldToTableMap.put("currency", "dim_currency");
+
+        return fieldToTableMap.getOrDefault(fieldCode, "dim_" + fieldCode);
     }
 }

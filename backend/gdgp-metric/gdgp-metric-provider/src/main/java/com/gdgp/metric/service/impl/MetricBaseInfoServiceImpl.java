@@ -1,6 +1,8 @@
 package com.gdgp.metric.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,6 +14,8 @@ import com.gdgp.metric.service.FieldMappingCacheService;
 import com.gdgp.metric.service.MetricBaseInfoService;
 import com.gdgp.metric.service.MetricDimensionService;
 import com.gdgp.metric.service.MetricScriptService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +33,8 @@ import java.util.Map;
 @Service
 public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper, MetricBaseInfo>
         implements MetricBaseInfoService {
+
+    private static final Logger log = LoggerFactory.getLogger(MetricBaseInfoServiceImpl.class);
 
     @Autowired
     private FieldMappingCacheService cacheService;
@@ -79,6 +85,8 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         if (existing == null) {
             return false;
         }
+
+        // 更新所有允许修改的字段
         if (StringUtils.hasText(metricBaseInfo.getMetricName())) {
             existing.setMetricName(metricBaseInfo.getMetricName());
         }
@@ -100,6 +108,31 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         if (StringUtils.hasText(metricBaseInfo.getMetricFieldCodes())) {
             existing.setMetricFieldCodes(metricBaseInfo.getMetricFieldCodes());
         }
+        if (StringUtils.hasText(metricBaseInfo.getMetricFieldCode())) {
+            existing.setMetricFieldCode(metricBaseInfo.getMetricFieldCode());
+        }
+        if (StringUtils.hasText(metricBaseInfo.getMetricUnit())) {
+            existing.setMetricUnit(metricBaseInfo.getMetricUnit());
+        }
+        if (StringUtils.hasText(metricBaseInfo.getDescription())) {
+            existing.setDescription(metricBaseInfo.getDescription());
+        }
+        if (StringUtils.hasText(metricBaseInfo.getDataDateType())) {
+            existing.setDataDateType(metricBaseInfo.getDataDateType());
+        }
+        if (metricBaseInfo.getIsActive() != null) {
+            existing.setIsActive(metricBaseInfo.getIsActive());
+        }
+        if (StringUtils.hasText(metricBaseInfo.getAggregationParams())) {
+            existing.setAggregationParams(metricBaseInfo.getAggregationParams());
+        }
+        if (StringUtils.hasText(metricBaseInfo.getTimeRangeConfig())) {
+            existing.setTimeRangeConfig(metricBaseInfo.getTimeRangeConfig());
+        }
+        if (StringUtils.hasText(metricBaseInfo.getMetricComment())) {
+            existing.setMetricComment(metricBaseInfo.getMetricComment());
+        }
+
         existing.setUpdatedBy("admin");
         existing.setUpdatedTime(LocalDateTime.now());
         boolean result = super.updateById(existing);
@@ -139,10 +172,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         // 2. 根据指标类型选择不同的SQL生成逻辑
         if ("COMPOUND".equals(metric.getMetricType()) || "DERIVED".equals(metric.getMetricType())) {
             // 复合指标使用专门的生成器
-            return compoundMetricSqlGenerator.generateCompoundMetricSql(
-                metric,
-                metric.getFormulaExpression()
-            );
+            return compoundMetricSqlGenerator.generateCompoundMetricSql(metric);
         }
 
         // 3. 基础指标的处理逻辑
@@ -201,19 +231,18 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
 
         // 5.2 添加DELETE语句
         sql.append("DELETE FROM metric_calc_result\n");
-        sql.append("WHERE metric_id = ").append(metric.getId())
-           .append(" AND etl_date = CAST('${etl_date}' AS DATE);\n\n");
+        sql.append("WHERE metric_code = '").append(metricCode)
+           .append("' AND etl_date = CAST('${etl_date}' AS DATE);\n\n");
 
         // 5.3 添加INSERT语句
         sql.append("INSERT INTO metric_calc_result (\n");
-        sql.append("  metric_id, metric_code, metric_name, metric_level, metric_type,\n");
+        sql.append("  metric_code, metric_name, metric_level, metric_type,\n");
         sql.append("  formula_expression, component_metric_ids, data_date,\n");
         sql.append("  dimension_values, dimension_hash, metric_value, etl_date\n");
         sql.append(")\n");
 
         // 5.4 生成SELECT子句
         sql.append("SELECT\n");
-        sql.append("  ").append(metric.getId()).append(" as metric_id,\n");
         sql.append("  '").append(metricCode).append("' as metric_code,\n");
         sql.append("  '").append(metric.getMetricName()).append("' as metric_name,\n");
         sql.append("  0 as metric_level,\n");
@@ -463,5 +492,61 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         existing.setUpdatedTime(LocalDateTime.now());
 
         return super.updateById(existing);
+    }
+
+    @Override
+    public IPage<MetricBaseInfo> queryPage(Page<MetricBaseInfo> page, String keyword, String metricType) {
+        LambdaQueryWrapper<MetricBaseInfo> wrapper = new LambdaQueryWrapper<>();
+
+        // 关键词搜索
+        if (StringUtils.hasText(keyword)) {
+            wrapper.and(w -> w
+                    .like(MetricBaseInfo::getMetricCode, keyword)
+                    .or()
+                    .like(MetricBaseInfo::getMetricName, keyword)
+            );
+        }
+
+        // 按类型过滤
+        if (StringUtils.hasText(metricType)) {
+            wrapper.eq(MetricBaseInfo::getMetricType, metricType);
+        }
+
+        // 只查询未删除的记录
+        wrapper.eq(MetricBaseInfo::getIsDeleted, 0);
+
+        // 按创建时间倒序
+        wrapper.orderByDesc(MetricBaseInfo::getCreatedTime);
+
+        return page(page, wrapper);
+    }
+
+    @Override
+    public List<String> getMetricDimensions(String metricCode) {
+        // 参数验证
+        if (!StringUtils.hasText(metricCode)) {
+            log.warn("getMetricDimensions called with empty metricCode");
+            return Collections.emptyList();
+        }
+
+        MetricBaseInfo metric = getByCode(metricCode);
+        if (metric == null) {
+            log.warn("Metric not found for code: {}", metricCode);
+            return Collections.emptyList();
+        }
+
+        if (!StringUtils.hasText(metric.getDimensions())) {
+            log.debug("No dimensions configured for metric: {}", metricCode);
+            return Collections.emptyList();
+        }
+
+        try {
+            List<String> dimensions = objectMapper.readValue(metric.getDimensions(), new TypeReference<List<String>>() {});
+            log.debug("Loaded {} dimensions for metric: {}", dimensions.size(), metricCode);
+            return dimensions;
+        } catch (Exception e) {
+            log.error("Failed to parse dimensions JSON for metric: " + metricCode, e);
+            return Collections.emptyList();
+        }
     }
 }
