@@ -150,6 +150,104 @@ git diff --name-only
 
 ---
 
+## 🏗️ Core Architecture: Dimension-Driven SQL Generation Engine
+
+**System Philosophy (CRITICAL):**
+
+This is a **configuration-driven SQL generation engine**. The core principle is:
+
+```
+Frontend Configuration → Save to Config Tables → Backend Reads Config → Generates SQL
+```
+
+**Understanding the Engine:**
+
+1. **Configuration Tables** (The "Source of Truth"):
+   - `dimension_relation`: Dimension JOIN relationships (JOIN type, order, conditions)
+   - `dim_table_def`: Dimension table definitions
+   - `dim_field_def`: Dimension field definitions
+   - `metric_dimension`: Metric-dimension bindings
+
+2. **Dimension Spine Generation** (The Core):
+   - The "dimension spine DIM" is a **dynamically generated SQL subquery**, NOT a physical table
+   - Generated as: `SELECT DISTINCT dim1.field, dim2.field FROM dim1 CROSS JOIN dim2`
+   - Used as the FROM clause in all metric queries
+   - Ensures dimension completeness (shows all dimension combinations, even if no data)
+
+3. **SQL Generation Patterns**:
+
+   **For Compound Metrics (DELETE + INSERT):**
+   ```sql
+   DELETE FROM metric_calc_result WHERE metric_code = 'COMPOUND_1';
+   INSERT INTO metric_calc_result (...)
+   SELECT
+     (M1.metric_value / M2.metric_value) * 100 AS metric_value
+   FROM ({dimension spine SQL}) DIM
+   LEFT JOIN (subquery for M1) ON ...
+   LEFT JOIN (subquery for M2) ON ...;
+   ```
+
+   **For Metric Market Queries (SELECT only):**
+   ```sql
+   SELECT
+     DIM.customer_no,
+     M1.metric_value AS METRIC_1,
+     M2.metric_value AS METRIC_2
+   FROM ({dimension spine SQL}) DIM
+   LEFT JOIN (subquery for M1) ON ...
+   LEFT JOIN (subquery for M2) ON ...;
+   ```
+
+**Key Components:**
+
+| Component | Location | Purpose |
+|-----------|----------|---------|
+| `DimensionSelector.vue` | `frontend/.../components/Dimension/` | Universal dimension selector (single/multiple mode) |
+| `SpinePreview.vue` | `frontend/.../components/Dimension/` | SQL preview with data preview and execution plan |
+| `MetricSelector.vue` | `frontend/.../components/Metric/` | Universal metric selector (single/multiple mode) |
+| `DimensionSpineService` | `backend/.../service/` | Generates dimension spine SQL from config |
+| `DimensionSpineController` | `backend/.../controller/` | API endpoints for spine generation |
+| `CompoundMetricSqlGenerator` | `backend/.../service/impl/` | Uses DimensionSpineService for compound metrics |
+
+**Critical Rules:**
+
+1. **NEVER hardcode dimension tables** - Always read from `dimension_relation`
+2. **NEVER hardcode field mappings** - Always use `field_code → column_name` from cache
+3. **ALWAYS use dimension spine as FROM** - Never start FROM fact tables
+4. **ALWAYS generate SQL dynamically** - Never store generated SQL as physical tables
+
+**Common Anti-Patterns to Avoid:**
+
+❌ **WRONG**: Hardcoding dimension spine
+```java
+String spine = "SELECT customer_no, data_date FROM dim_customer CROSS JOIN dim_date";
+```
+
+✅ **CORRECT**: Generate from configuration
+```java
+String spine = dimensionSpineService.generateSpineSql(
+    Arrays.asList("customer_no", "data_date"),
+    filters
+);
+```
+
+❌ **WRONG**: Assuming metric_id field exists
+```java
+sql.append("WHERE metric_id = ").append(metricId);
+```
+
+✅ **CORRECT**: Use metric_code
+```java
+sql.append("WHERE metric_code = '").append(metricCode).append("'");
+```
+
+**See Also:**
+- `TODO.md` - Complete task breakdown for Dimension Engine (P0-1 priority)
+- `metric-definition-design.md` - Full system design document
+- `docs/INDEX.md` - Documentation navigation
+
+---
+
 ## 📁 Project Structure
 
 **Backend (Spring Boot 2.7.17, Java 1.8):**
@@ -760,38 +858,45 @@ open http://localhost:5173/system/architecture
 
 ## 📚 Related Documentation
 
-| Document | Purpose |
-|----------|---------|
-| **README.md** | Project overview |
-| **QUICK_START.md** | Detailed startup and testing |
-| **PROGRESS.md** | Implementation status |
-| **metric-definition-design.md** | Complete system design (v2.10.0) |
-| **scripts/loan-metric-demo/README.md** | Complete workflow demo |
+| Document | Purpose | Status |
+|----------|---------|--------|
+| **README.md** | Project overview | ✅ Updated (2026-03-06) |
+| **QUICK_START.md** | Detailed startup and testing | ✅ Updated (2026-03-06) |
+| **PROGRESS.md** | Implementation status | ✅ Updated (2026-03-06) |
+| **TODO.md** | Detailed task breakdown | ✅ Created (2026-03-06) - **SEE THIS FIRST** |
+| **metric-definition-design.md** | Complete system design (v2.10.0) | ✅ Latest |
+| **docs/INDEX.md** | Documentation navigation | ✅ Created (2026-03-06) |
+| **设计文档与实现对比分析报告-2026-03-06.md** | Gap analysis (83% complete) | ✅ Created (2026-03-06) |
 
 ---
 
-## 📊 Implementation Status (2026-03-05)
+## 📊 Implementation Status (2026-03-06)
+
+**Overall Completion: 83% (48/58 features)**
 
 - **Backend**: ✅ 100% (17 controllers)
-- **Frontend**: 🚧 ~64% (9/14 modules)
+- **Frontend**: 🚧 83% (48/58 features)
 - **Database**: ✅ 100%
 - **Architecture Scanner**: ✅ 100%
-- **Testing Infrastructure**: 🚧 In Progress
+- **Testing Infrastructure**: ✅ 70%
   - ✅ Automated API testing script (`scripts/test-all-apis.sh`)
   - ✅ Controller integration tests (3 test classes)
   - ✅ Swagger/Knife4j API documentation
   - 🚧 Unit test coverage (needs expansion)
 
 **Completed Modules:** M1-M8 (DataSource → MetricMarket), System Architecture
-**Remaining:** Calculation Results, Version Management, Audit Log, Data Quality, Cache Management
 
-**Recent Additions (2026-02-25):**
-- Swagger/Knife4j API documentation configuration
-- MetricDimensionController for dimension management APIs
-- Request/Response DTO pattern implementation
-- Controller integration test suite
+**Remaining Tasks:**
+- **P0-1**: Dimension Configuration & SQL Generation Engine (3 person-days) ⭐ **NEXT PRIORITY**
+- **P0-2**: Core Features - Metric Market Query, Drill-down, Multi-metric Reports (14 person-days)
+- **P1**: Important Features - Version Management, Data Export (6 person-days)
+- **P2+P3**: Enhancement Features - Data Quality, Cache Stats (4 person-days)
 
-See `PROGRESS.md` for detailed tracking.
+**Recent Bug Fixes (2026-03-06):**
+- ✅ Fixed batch execution SQL generation (removed non-existent `metric_id` field)
+- ✅ Fixed compound metric editing (field name mapping: snake_case → camelCase)
+
+**See `TODO.md` for complete task breakdown and `PROGRESS.md` for detailed tracking.**
 
 <!-- gitnexus:start -->
 # GitNexus MCP
