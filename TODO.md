@@ -12,11 +12,12 @@
 | 优先级 | 功能数量 | 预计工时 | 目标完成日期 |
 |--------|----------|----------|--------------|
 | **P0 - 核心功能** | 5个 | 15人日 | 2026-03-15 |
+| **P0 - 代码重构** | 1个 | 1.5人日 | 2026-03-07 |
 | **P1 - 重要功能** | 3个 | 6人日 | 2026-03-20 |
 | **P2 - 增强功能** | 1个 | 3人日 | 2026-03-25 |
 | **P3 - 辅助功能** | 1个 | 1人日 | 2026-03-30 |
 
-**总计**: 10个功能，25人日
+**总计**: 11个功能（10个新功能 + 1个重构），26.5人日
 
 ---
 
@@ -705,15 +706,208 @@ private DimensionSpineService spineService;
 
 ---
 
+## 🔄 代码重构任务（优先级：P0）
+
+### R1: 指标选择器组件重构（统一复合指标和指标超市）
+
+**问题描述**：
+- 复合指标定义和指标超市都使用指标选择功能
+- 当前实现重复：MetricSelectorDialog vs Query.vue中的选择逻辑
+- 差异只在：单选vs多选，配置需求不同
+
+**重构收益**：
+- ✅ 代码复用，减少重复
+- ✅ 统一交互体验
+- ✅ 便于维护和扩展
+
+**重构方案**：
+
+#### 创建通用MetricSelector组件
+
+##### 后端任务（0人日）
+- 无需修改后端
+
+##### 前端任务（1.5人日）
+
+- [ ] **R1-F1**: 创建通用指标选择器组件
+  - 组件：`MetricSelector.vue`（通用版本）
+  - 功能：
+    - 支持两种模式：`mode="single"` | `mode="multiple"`
+    - 单选模式：对话框形式，选择后返回单个指标
+    - 多选模式：侧边栏形式，支持批量选择、拖拽排序
+    - 搜索、过滤、分页（复用现有逻辑）
+    - 排除已选指标（excludeCodes prop）
+  - 文件：`frontend/metric-app/src/components/Metric/MetricSelector.vue`
+
+- [ ] **R1-F2**: 创建指标配置组件（仅复合指标使用）
+  - 组件：`MetricConfig.vue`
+  - 功能：
+    - 别名编辑
+    - 时间偏移配置
+    - 币种折算配置
+    - 仅在复合指标定义时显示
+  - 文件：`frontend/metric-app/src/components/Metric/MetricConfig.vue`
+
+- [ ] **R1-F3**: 重构复合指标定义页面
+  - 使用新的通用MetricSelector（单选模式）
+  - 使用MetricConfig组件
+  - 删除旧的MetricSelectorDialog
+  - 文件：`frontend/metric-app/src/views/Metric/Compound/FormEnhanced.vue`
+
+- [ ] **R1-F4**: 重构指标超市页面
+  - 单指标：使用通用MetricSelector（单选模式）
+  - 多指标宽表：使用通用MetricSelector（多选模式）
+  - 删除重复的选择逻辑
+  - 文件：`frontend/metric-app/src/views/MetricMarket/Query.vue`
+
+##### 组件API设计
+
+```vue
+<!-- MetricSelector.vue 通用组件 -->
+<template>
+  <!-- 单选模式：对话框 -->
+  <el-dialog v-if="mode === 'single'" v-model="visible">
+    <!-- 搜索、表格、分页 -->
+  </el-dialog>
+
+  <!-- 多选模式：侧边栏 -->
+  <el-drawer v-else-if="mode === 'multiple'" v-model="visible">
+    <!-- 搜索、指标列表、已选区域、拖拽排序 -->
+  </el-drawer>
+</template>
+
+<script setup>
+const props = defineProps({
+  mode: {
+    type: String,
+    default: 'single', // 'single' | 'multiple'
+    validator: (val) => ['single', 'multiple'].includes(val)
+  },
+  excludeCodes: Array,
+  maxSelect: {
+    type: Number,
+    default: Infinity // 多选模式下的最大选择数量
+  }
+})
+
+const emit = defineEmits(['select', 'update:modelValue'])
+</script>
+```
+
+**使用示例**：
+
+```vue
+<!-- 复合指标定义（单选 + 配置） -->
+<MetricSelector
+  v-model="selectorVisible"
+  mode="single"
+  :exclude-codes="excludeCodes"
+  @select="handleMetricSelect"
+/>
+
+<MetricConfig
+  v-if="selectedMetric"
+  v-model="metricConfig"
+  :metric="selectedMetric"
+/>
+
+<!-- 指标超市单指标（单选，无配置） -->
+<MetricSelector
+  v-model="selectorVisible"
+  mode="single"
+  @select="handleMetricSelect"
+/>
+
+<!-- 指标超市多指标宽表（多选，无配置） -->
+<MetricSelector
+  v-model="selectorVisible"
+  mode="multiple"
+  :max-select="10"
+  @select="handleMetricsSelect"
+/>
+```
+
+##### SQL生成差异（不在这个重构中处理）
+
+**复合指标定义**（在F2中处理）：
+```sql
+-- DELETE + INSERT模式
+DELETE FROM metric_calc_result WHERE metric_code = 'COMPOUND_METRIC_1';
+INSERT INTO metric_calc_result (...)
+SELECT
+  DIM.customer_no,
+  (M1.metric_value / M2.metric_value) * 100 AS metric_value  -- 公式计算
+FROM (维度脊柱) DIM
+LEFT JOIN (...) M1 ON ...
+LEFT JOIN (...) M2 ON ...;
+```
+
+**指标超市宽表**（在F3中处理）：
+```sql
+-- SELECT查询模式
+SELECT
+  DIM.customer_no,
+  DIM.data_date,
+  M1.metric_value AS LOAN_BALANCE,     -- 直接作为字段
+  M2.metric_value AS DEPOSIT_AMOUNT,
+  M3.metric_value AS INTEREST_AMOUNT
+FROM (维度脊柱) DIM
+LEFT JOIN (...) M1 ON ...
+LEFT JOIN (...) M2 ON ...
+LEFT JOIN (...) M3 ON ...;
+```
+
+##### 测试要点
+- [ ] 单选模式：选择、取消、排除已选
+- [ ] 多选模式：批量选择、拖拽排序、最大数量限制
+- [ ] 搜索功能：编码、名称搜索
+- [ ] 分页功能
+- [ ] 配置组件：别名、时间偏移、币种折算
+
+##### 依赖关系
+- 依赖：无
+- 被依赖：
+  - F2（指标下钻分析）- 可复用
+  - F3（多指标报表生成）- 可复用
+
+##### 重构前后对比
+
+**重构前**：
+```
+MetricSelectorDialog.vue  (仅复合指标用)
+Query.vue 选择逻辑         (仅指标超市用)
+→ 重复代码，不统一
+```
+
+**重构后**：
+```
+MetricSelector.vue         (通用，单选/多选)
+  ├─ 单选模式：对话框
+  └─ 多选模式：侧边栏
+
+MetricConfig.vue           (复合指标配置)
+  ├─ 别名编辑
+  ├─ 时间偏移
+  └─ 币种折算
+
+复合指标定义 → MetricSelector(single) + MetricConfig
+指标超市单指标 → MetricSelector(single)
+指标超市多指标 → MetricSelector(multiple)
+→ 代码复用，统一体验
+```
+
+---
+
 ## 📅 开发计划
 
 ### Sprint 1: P0核心功能（2026-03-07 ~ 2026-03-15，9个工作日）
 
-**目标**: 完成F1-F5，核心业务闭环
+**目标**: 完成F1-F5 + R1，核心业务闭环
 
 | 日期 | 功能 | 负责人 | 产出 |
 |------|------|--------|------|
-| 03-07 ~ 03-09 | F1: 指标市场查询 | 后端 | API、DTO、Service、Controller |
+| 03-07 | **R1: 指标选择器组件重构** | 前端 | 通用组件、复用代码 |
+| 03-08 ~ 03-09 | F1: 指标市场查询 | 后端 | API、DTO、Service、Controller |
 | 03-10 ~ 03-12 | F2: 指标下钻分析 | 前后端 | API、下钻组件 |
 | 03-13 ~ 03-14 | F3: 多指标报表生成 | 前后端 | API、报表配置组件 |
 | 03-15 | F4 + F5 | 后端 | 维度脊柱、版本回滚 |
@@ -749,20 +943,21 @@ private DimensionSpineService spineService;
 ## 🔗 依赖关系图
 
 ```
-F1 (指标市场查询)
-  ├─→ F2 (下钻分析)
-  │     └─→ F3 (多指标报表)
-  └─→ F4 (维度脊柱)
+R1 (指标选择器组件重构) ← 第一优先级
+  ├─→ F1 (指标市场查询)
+  │     ├─→ F2 (下钻分析)
+  │     │     └─→ F3 (多指标报表)
+  │     └─→ F4 (维度脊柱)
+  │
+  F5 (版本回滚)
+    ├─→ F7 (版本更新)
+    └─→ F8 (版本对比)
 
-F5 (版本回滚)
-  └─→ F7 (版本更新)
-  └─→ F8 (版本对比)
+  F6 (数据导出)
+    └─→ 依赖 F1
 
-F6 (数据导出)
-  └─→ 依赖 F1
-
-F9 (数据质量检查) - 独立
-F10 (缓存统计) - 独立
+  F9 (数据质量检查) - 独立
+  F10 (缓存统计) - 独立
 ```
 
 ---
