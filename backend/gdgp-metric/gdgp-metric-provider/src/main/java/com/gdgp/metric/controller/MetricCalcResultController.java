@@ -21,7 +21,10 @@ public class MetricCalcResultController {
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,
             @RequestParam(required = false) String metricCode,
-            @RequestParam(required = false) String metricName) {
+            @RequestParam(required = false) String metricName,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate) {
         Page<MetricCalcResult> page = new Page<>(current, size);
         // TODO: 根据metricCode或metricName查询结果
         return metricCalcResultService.page(page);
@@ -30,8 +33,8 @@ public class MetricCalcResultController {
     @PostMapping("/calculate")
     public boolean calculate(
             @RequestParam String metricCode,
-            @RequestParam(required = false) String etl_date) {
-        return metricCalcResultService.calculate(metricCode, etl_date);
+            @RequestParam(required = false) String etlDate) {
+        return metricCalcResultService.calculate(metricCode, etlDate);
     }
 
     @PostMapping("/batch-calculate")

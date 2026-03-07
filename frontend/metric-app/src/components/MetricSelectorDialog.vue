@@ -4,6 +4,7 @@
     title="选择子指标"
     width="70%"
     :close-on-click-modal="false"
+    @open="handleOpen"
   >
     <el-form :inline="true" :model="searchForm" class="search-form">
       <el-form-item label="指标编码">

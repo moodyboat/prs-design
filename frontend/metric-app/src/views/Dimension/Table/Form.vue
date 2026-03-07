@@ -49,6 +49,7 @@ import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
 import { getDimTable, createDimTable, updateDimTable } from '@/api/dimension.js'
 import { listDataSources } from '@/api/datasource.js'
+import { SELECTOR_SIZE } from '@/constants/pagination'
 
 const route = useRoute()
 const formRef = ref(null)
@@ -83,7 +84,7 @@ const formRules = {
 
 const loadDataSources = async () => {
   try {
-    const res = await listDataSources({ current: 1, size: 1000 })
+    const res = await listDataSources({ current: 1, size: SELECTOR_SIZE })
     dataSourceList.value = res.records || []
   } catch (error) {
     console.error('加载数据源列表失败:', error)

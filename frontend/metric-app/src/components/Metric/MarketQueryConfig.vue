@@ -141,6 +141,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { Filter, Search, RefreshLeft, Download, Plus } from '@element-plus/icons-vue'
 import { listMetricsForSelector, queryMarket, exportQueryResult } from '@/api/metric-market'
+import { SELECTOR_SIZE } from '@/constants/pagination'
 
 const props = defineProps({
   modelValue: Object,
@@ -182,7 +183,7 @@ const dimensionFilterCount = computed(() => {
 // 加载可用指标列表
 const loadAvailableMetrics = async () => {
   try {
-    const res = await listMetricsForSelector({ current: 1, size: 1000 })
+    const res = await listMetricsForSelector({ current: 1, size: SELECTOR_SIZE })
     availableMetrics.value = res.records || []
   } catch (error) {
     console.error('加载指标列表失败', error)

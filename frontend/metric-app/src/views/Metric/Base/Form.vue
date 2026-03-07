@@ -336,6 +336,7 @@ import {
 } from '@/api/metric-base'
 import { listFactTables, listFactFields } from '@/api/factTable'
 import { useConfigStore } from '@/stores/config'
+import { SELECTOR_SIZE } from '@/constants/pagination'
 
 const route = useRoute()
 const router = useRouter()
@@ -421,7 +422,7 @@ const handleFactTableChange = async (tableCode) => {
     const res = await listFactFields({
       tableCode,
       current: 1,
-      size: 1000
+      size: SELECTOR_SIZE
     })
 
     // 只显示度量类型的字段
@@ -461,7 +462,7 @@ const handleCurrencyConversionChange = (val) => {
 
 const loadFactTables = async () => {
   try {
-    const res = await listFactTables({ current: 1, size: 1000 })
+    const res = await listFactTables({ current: 1, size: SELECTOR_SIZE })
     factTableList.value = res.records || []
   } catch (error) {
     console.error('加载事实表失败:', error)
@@ -481,7 +482,7 @@ const loadFormData = async () => {
       const res = await listFactFields({
         tableCode: formData.factTableCode,
         current: 1,
-        size: 1000
+        size: SELECTOR_SIZE
       })
       metricFieldList.value = (res.records || []).filter(
         field => field.fieldUsage === 'METRIC' || field.fieldUsage === 'DIMENSION_AND_METRIC'

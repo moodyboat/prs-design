@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gdgp.metric.entity.MetricBaseInfo;
 import com.gdgp.metric.entity.MetricDimension;
 import com.gdgp.metric.entity.MetricScript;
+import com.gdgp.metric.enums.MetricType;
 import com.gdgp.metric.mapper.MetricBaseInfoMapper;
 import com.gdgp.metric.service.FieldMappingCacheService;
 import com.gdgp.metric.service.MetricBaseInfoService;
@@ -66,7 +67,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         }
 
         // 自动生成SQL
-        if (result && "BASE".equals(metricBaseInfo.getMetricType())) {
+        if (result && MetricType.BASE.getCode().equals(metricBaseInfo.getMetricType())) {
             try {
                 generateMetricSql(metricBaseInfo.getMetricCode());
             } catch (Exception e) {
@@ -145,7 +146,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         }
 
         // 重新生成SQL
-        if (result && "BASE".equals(existing.getMetricType())) {
+        if (result && MetricType.BASE.getCode().equals(existing.getMetricType())) {
             try {
                 generateMetricSql(existing.getMetricCode());
             } catch (Exception e) {
@@ -163,28 +164,29 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
 
     @Override
     public String generateMetricSql(String metricCode) {
-        System.out.println("\n========================================");
-        System.out.println("🚀 开始生成SQL: " + metricCode);
-        System.out.println("========================================\n");
+        log.info("\n========================================");
+        log.info("🚀 开始生成SQL: {}", metricCode);
+        log.info("========================================\n");
 
         try {
             // 1. 获取指标定义
-            System.out.println("步骤1: 获取指标定义...");
+            log.info("步骤1: 获取指标定义...");
             MetricBaseInfo metric = getOne(new LambdaQueryWrapper<MetricBaseInfo>()
                     .eq(MetricBaseInfo::getMetricCode, metricCode)
                     .eq(MetricBaseInfo::getIsDeleted, 0));
             if (metric == null) {
-                System.err.println("❌ 指标不存在: " + metricCode);
+                log.error("❌ 指标不存在: {}", metricCode);
                 throw new RuntimeException("指标不存在: " + metricCode);
             }
-            System.out.println("✅ 指标信息:");
-            System.out.println("   - 指标代码: " + metric.getMetricCode());
-            System.out.println("   - 指标名称: " + metric.getMetricName());
-            System.out.println("   - 指标类型: " + metric.getMetricType());
-            System.out.println("   - 事实表: " + metric.getFactTableCode());
+            log.info("✅ 指标信息:");
+            log.info("   - 指标代码: {}", metric.getMetricCode());
+            log.info("   - 指标名称: {}", metric.getMetricName());
+            log.info("   - 指标类型: {}", metric.getMetricType());
+            log.info("   - 事实表: {}", metric.getFactTableCode());
 
         // 2. 根据指标类型选择不同的SQL生成逻辑
-        if ("COMPOUND".equals(metric.getMetricType()) || "DERIVED".equals(metric.getMetricType())) {
+        if (MetricType.COMPOUND.getCode().equals(metric.getMetricType()) ||
+            MetricType.DERIVED.getCode().equals(metric.getMetricType())) {
             // 复合指标使用专门的生成器
             return compoundMetricSqlGenerator.generateCompoundMetricSql(metric);
         }
@@ -193,11 +195,11 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         // 获取字段映射
         Map<String, String> fieldMappings = cacheService.getFieldMappings(metric.getFactTableCode());
         if (fieldMappings == null || fieldMappings.isEmpty()) {
-            System.err.println("❌ 字段映射缓存为空: " + metric.getFactTableCode());
+            log.error("❌ 字段映射缓存为空: {}", metric.getFactTableCode());
             throw new RuntimeException("字段映射缓存为空，请先定义字段: " + metric.getFactTableCode());
         }
-        System.out.println("✅ 字段映射数量: " + fieldMappings.size());
-        System.out.println("   示例映射: " + fieldMappings.entrySet().stream().limit(5).toList());
+        log.info("✅ 字段映射数量: {}", fieldMappings.size());
+        log.info("   示例映射: {}", fieldMappings.entrySet().stream().limit(5).toList());
 
         // 3.5 查找日期字段（支持多种命名：balance_date优先，因为实际表常用此名）
         String dateFieldCode = null;
@@ -215,15 +217,15 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         }
 
         if (dateColumnName == null) {
-            System.err.println("❌ 未找到日期字段: " + metric.getFactTableCode());
-            System.err.println("   需要以下字段之一: " + String.join(", ", dateFieldPriorities));
-            System.err.println("   当前字段映射: " + fieldMappings.keySet());
+            log.error("❌ 未找到日期字段: {}", metric.getFactTableCode());
+            log.error("   需要以下字段之一: {}", String.join(", ", dateFieldPriorities));
+            log.error("   当前字段映射: {}", fieldMappings.keySet());
             throw new RuntimeException("未找到日期字段: " + metric.getFactTableCode() +
                     "，需要以下字段之一: " + String.join(", ", dateFieldPriorities));
         }
-        System.out.println("✅ 日期字段: " + dateFieldCode + " -> " + dateColumnName);
+        log.info("✅ 日期字段: {} -> {}", dateFieldCode, dateColumnName);
 
-        System.out.println("使用日期字段: " + dateFieldCode + " -> " + dateColumnName);
+        log.info("使用日期字段: {} -> {}", dateFieldCode, dateColumnName);
 
         // 4. 获取度量字段列表
         List<String> measureFields = new ArrayList<>();
@@ -252,13 +254,13 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
 
         // 4. 获取维度绑定
         List<MetricDimension> dimensions = dimensionService.listByMetricCode(metricCode);
-        System.out.println("✅ 维度数量: " + dimensions.size());
+        log.info("✅ 维度数量: {}", dimensions.size());
         if (!dimensions.isEmpty()) {
-            dimensions.forEach(dim -> System.out.println("   - " + dim.getDimTableCode() + "." + dim.getDimFieldCode()));
+            dimensions.forEach(dim -> log.info("   - {}.{}", dim.getDimTableCode(), dim.getDimFieldCode()));
         }
 
         // 5. 构建SQL脚本
-        System.out.println("🔨 开始构建SQL...");
+        log.info("🔨 开始构建SQL...");
         StringBuilder sql = new StringBuilder();
 
         // 5.1 添加注释头
@@ -450,10 +452,10 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         if (sqlStr.endsWith(";")) {
             sqlStr = sqlStr.substring(0, sqlStr.length() - 1).trim();  // Remove trailing semicolon
         }
-        System.out.println("✅ SQL生成成功，长度: " + sqlStr.length());
-        System.out.println("=== SQL预览（前500字符）===");
-        System.out.println(sqlStr.substring(0, Math.min(500, sqlStr.length())));
-        System.out.println("======================================");
+        log.info("✅ SQL生成成功，长度: {}", sqlStr.length());
+        log.info("=== SQL预览（前500字符）===");
+        log.info("{}", sqlStr.substring(0, Math.min(500, sqlStr.length())));
+        log.info("======================================");
 
         // 6. 保存SQL到metric_script表
         try {
@@ -468,25 +470,24 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
             script.setCreatedTime(LocalDateTime.now());
             script.setIsDeleted(0);
             scriptService.save(script);
-            System.out.println("✅ SQL已保存到metric_script表");
+            log.info("✅ SQL已保存到metric_script表");
         } catch (Exception e) {
-            System.err.println("⚠️  保存SQL到数据库失败（不影响SQL生成）: " + e.getMessage());
+            log.warn("⚠️  保存SQL到数据库失败（不影响SQL生成）: {}", e.getMessage());
         }
 
-        System.out.println("\n========================================");
-        System.out.println("✅ SQL生成成功: " + metricCode);
-        System.out.println("========================================\n");
+        log.info("\n========================================");
+        log.info("✅ SQL生成成功: {}", metricCode);
+        log.info("========================================\n");
         return sqlStr;
 
         } catch (Exception e) {
-            System.err.println("\n========================================");
-            System.err.println("❌ SQL生成失败: " + metricCode);
-            System.err.println("========================================");
-            System.err.println("错误类型: " + e.getClass().getName());
-            System.err.println("错误消息: " + e.getMessage());
-            System.err.println("完整堆栈:");
-            e.printStackTrace();
-            System.err.println("========================================\n");
+            log.error("\n========================================");
+            log.error("❌ SQL生成失败: {}", metricCode);
+            log.error("========================================");
+            log.error("错误类型: {}", e.getClass().getName());
+            log.error("错误消息: {}", e.getMessage());
+            log.error("完整堆栈:", e);
+            log.error("========================================\n");
             throw new RuntimeException("SQL生成失败: " + metricCode + ", 错误: " + e.getMessage(), e);
         }
     }
@@ -521,7 +522,8 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
     @Override
     @Transactional
     public boolean createCompoundMetric(MetricBaseInfo metric) {
-        if (!"COMPOUND".equals(metric.getMetricType()) && !"DERIVED".equals(metric.getMetricType())) {
+        if (!MetricType.COMPOUND.getCode().equals(metric.getMetricType()) &&
+            !MetricType.DERIVED.getCode().equals(metric.getMetricType())) {
             throw new IllegalArgumentException("只能创建复合指标类型");
         }
 

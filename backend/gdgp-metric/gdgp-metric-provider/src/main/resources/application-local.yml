@@ -1,0 +1,32 @@
+spring:
+  profiles:
+    active: local
+
+  # 数据源配置（本地开发环境）
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/ads?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:900110}
+
+  # Redis配置（本地开发环境）
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    database: ${REDIS_DB:0}
+    password: ${REDIS_PASSWORD:}
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-wait: -1ms
+        max-idle: 8
+        min-idle: 0
+
+# 日志配置（本地开发环境）
+logging:
+  level:
+    root: INFO
+    com.gdgp.metric: DEBUG
+    org.springframework.web: DEBUG
+    org.mybatis: DEBUG

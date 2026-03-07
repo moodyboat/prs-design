@@ -158,6 +158,7 @@ import { ElMessage } from 'element-plus'
 import { listDimTables } from '@/api/dimension'
 import { listDimFields } from '@/api/dimField'
 import { getMetricDimensions } from '@/api/metric-dimension'
+import { SELECTOR_SIZE } from '@/constants/pagination'
 
 /**
  * DimensionSelector - 通用维度选择器组件
@@ -240,7 +241,7 @@ const loadData = async () => {
   loading.value = true
   try {
     // 加载维度表
-    const tableRes = await listDimTables({ current: 1, size: 1000 })
+    const tableRes = await listDimTables({ current: 1, size: SELECTOR_SIZE })
     dimensionTables.value = (tableRes.records || []).filter(
       t => !props.excludeCodes.includes(t.tableCode)
     )

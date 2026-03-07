@@ -1,5 +1,5 @@
 server:
-  port: 21050
+  port: ${SERVER_PORT:21050}
 
 spring:
   application:
@@ -12,13 +12,14 @@ spring:
       matching-strategy: ant_path_matcher
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/ads?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: root
-    password: "900110"
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/ads?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:900110}
   redis:
-    host: localhost
-    port: 6379
-    database: 0
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    database: ${REDIS_DB:0}
+    password: ${REDIS_PASSWORD:}
     timeout: 3000ms
     lettuce:
       pool:
@@ -51,6 +52,6 @@ logging:
 
 # Neo4j配置
 neo4j:
-  uri: bolt://localhost:7687
-  username: neo4j
-  password: "19900110"
+  uri: bolt://${NEO4J_HOST:localhost}:7687
+  username: ${NEO4J_USERNAME:neo4j}
+  password: ${NEO4J_PASSWORD:19900110}

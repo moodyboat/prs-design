@@ -166,6 +166,7 @@ import {
   generateMetricSql
 } from '@/api/metric-base'
 import { listFactTables } from '@/api/factTable'
+import { SELECTOR_SIZE } from '@/constants/pagination'
 
 const router = useRouter()
 
@@ -264,7 +265,7 @@ const handleCopySql = () => {
 
 const loadFactTables = async () => {
   try {
-    const res = await listFactTables({ current: 1, size: 1000 })
+    const res = await listFactTables({ current: 1, size: SELECTOR_SIZE })
     factTableList.value = res.records || []
   } catch (error) {
     console.error('加载事实表失败:', error)

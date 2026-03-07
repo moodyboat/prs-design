@@ -14,6 +14,7 @@ export const listFactTables = (params) => {
 
 /**
  * 查询事实表详情
+ * @deprecated 当前未使用，但保留用于完整的CRUD API。如需在详情页查看事实表信息时可使用。
  */
 export const getFactTable = (id) => {
   return baseInstance({
@@ -79,6 +80,7 @@ export const listFactFields = (params) => {
 
 /**
  * 查询字段详情
+ * @deprecated 当前未使用，但保留用于完整的CRUD API。如需在详情页查看字段信息时可使用。
  */
 export const getFactField = (id) => {
   return baseInstance({
@@ -123,6 +125,7 @@ export const deleteFactField = (id) => {
 
 /**
  * 查询字段用途列表
+ * @deprecated 当前未使用，但保留用于完整的API功能。如需查看字段用途配置时可使用。
  */
 export const listFieldUsage = (tableCode) => {
   return baseInstance({

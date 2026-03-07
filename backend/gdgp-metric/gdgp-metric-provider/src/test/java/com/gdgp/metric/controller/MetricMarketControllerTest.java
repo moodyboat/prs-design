@@ -3,6 +3,8 @@ package com.gdgp.metric.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gdgp.metric.dto.MetricQueryRequest;
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,6 +21,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class MetricMarketControllerTest {
+
+    private static final Logger log = LoggerFactory.getLogger(MetricMarketControllerTest.class);
 
     @Autowired
     private MockMvc mockMvc;
@@ -41,7 +45,7 @@ class MetricMarketControllerTest {
                 .andExpect(jsonPath("$.size").value(10))
                 .andReturn();
 
-        System.out.println("Response: " + result.getResponse().getContentAsString());
+        log.info("Response: {}", result.getResponse().getContentAsString());
     }
 
     @Test
@@ -58,7 +62,7 @@ class MetricMarketControllerTest {
                 .andExpect(jsonPath("$.records").isArray())
                 .andReturn();
 
-        System.out.println("Response: " + result.getResponse().getContentAsString());
+        log.info("Response: {}", result.getResponse().getContentAsString());
     }
 
     @Test

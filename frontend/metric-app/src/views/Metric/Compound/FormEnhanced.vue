@@ -122,34 +122,54 @@
                 />
               </template>
             </el-table-column>
-            <el-table-column prop="timeShiftType" label="时间偏移" width="150">
+            <el-table-column prop="timeShiftType" label="时间偏移" width="180">
               <template #default="{ row, $index }">
-                <el-button
+                <el-select
+                  v-model="row.timeShiftType"
+                  placeholder="选择时间偏移"
                   size="small"
-                  @click="handleConfigTimeOffset($index)"
+                  style="width: 160px"
+                  @change="handleTimeShiftChange($index)"
                 >
-                  {{ getTimeShiftLabel(row.timeShiftType) }}
-                </el-button>
+                  <el-option label="当期" value="CURRENT" />
+                  <el-option label="上月末" value="LAST_MONTH_END" />
+                  <el-option label="1个月前" value="MONTH_1_AGO" />
+                  <el-option label="3个月前" value="MONTH_3_AGO" />
+                  <el-option label="6个月前" value="MONTH_6_AGO" />
+                  <el-option label="12个月前" value="MONTH_12_AGO" />
+                  <el-option label="上年末" value="LAST_YEAR_END" />
+                  <el-option label="上年同期" value="YEAR_ON_YEAR" />
+                </el-select>
               </template>
             </el-table-column>
-            <el-table-column prop="currencyConversion" label="币种折算" width="120">
-              <template #default="{ row }">
-                <el-tag v-if="row.currencyConversion === 1" type="warning">
-                  {{ row.targetCurrency || '是' }}
-                </el-tag>
-                <el-tag v-else type="info">否</el-tag>
+            <el-table-column prop="currencyConversion" label="币种折算" width="220">
+              <template #default="{ row, $index }">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <el-switch
+                    v-model="row.currencyConversion"
+                    :active-value="1"
+                    :inactive-value="0"
+                    @change="handleCurrencyConversionChange($index)"
+                  />
+                  <el-select
+                    v-if="row.currencyConversion === 1"
+                    v-model="row.targetCurrency"
+                    placeholder="目标币种"
+                    size="small"
+                    style="width: 120px"
+                    @change="calculateCommonDimensions"
+                  >
+                    <el-option label="人民币" value="CNY" />
+                    <el-option label="美元" value="USD" />
+                    <el-option label="欧元" value="EUR" />
+                    <el-option label="日元" value="JPY" />
+                    <el-option label="港币" value="HKD" />
+                  </el-select>
+                </div>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="150" fixed="right">
+            <el-table-column label="操作" width="100" fixed="right">
               <template #default="{ $index }">
-                <el-button
-                  type="primary"
-                  size="small"
-                  link
-                  @click="handleEditComponent($index)"
-                >
-                  配置
-                </el-button>
                 <el-button
                   type="danger"
                   size="small"
@@ -222,24 +242,6 @@
       @select="handleMetricSelect"
     />
 
-    <!-- 子指标配置对话框 -->
-    <el-dialog
-      v-model="componentConfigVisible"
-      title="子指标详细配置"
-      width="60%"
-      :close-on-click-modal="false"
-    >
-      <TimeOffsetConfig v-model="currentComponentConfig.timeOffset" />
-      <CurrencyConversionConfig v-model="currentComponentConfig.currency" />
-
-      <template #footer>
-        <el-button @click="componentConfigVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSaveComponentConfig">
-          确定
-        </el-button>
-      </template>
-    </el-dialog>
-
     <!-- SQL预览对话框 -->
     <el-dialog
       v-model="sqlPreviewVisible"
@@ -277,8 +279,6 @@ import {
   View
 } from '@element-plus/icons-vue'
 import MetricSelectorDialog from '@/components/MetricSelectorDialog.vue'
-import TimeOffsetConfig from '@/components/TimeOffsetConfig.vue'
-import CurrencyConversionConfig from '@/components/CurrencyConversionConfig.vue'
 import FormulaEditor from '@/components/FormulaEditor.vue'
 import { createMetricBase, updateMetricBase, getMetricBase } from '@/api/metric-base'
 import { getCommonDimensions } from '@/api/metric-dimension'
@@ -289,7 +289,6 @@ const route = useRoute()
 const formRef = ref(null)
 const submitLoading = ref(false)
 const metricSelectorVisible = ref(false)
-const componentConfigVisible = ref(false)
 const sqlPreviewVisible = ref(false)
 const previewSql = ref('')
 
@@ -318,18 +317,6 @@ const formRules = {
     { required: true, message: '请输入公式表达式', trigger: 'blur' }
   ]
 }
-
-const currentComponentIndex = ref(-1)
-const currentComponentConfig = reactive({
-  timeOffset: {
-    timeShiftType: 'CURRENT_MONTH'
-  },
-  currency: {
-    currencyConversion: 0,
-    targetCurrency: '',
-    exchangeRateDateType: 'LAST_MONTH_END'
-  }
-})
 
 // 可用别名列表（从子指标中提取）
 const availableAliases = computed(() => {
@@ -372,14 +359,14 @@ const generateComponentAlias = (metricName, timeShiftType) => {
 // 获取时间偏移后缀
 const getTimeShiftSuffix = (timeShiftType) => {
   const suffixMap = {
-    'LAST_MONTH': '_上月',
-    'LAST_QUARTER': '_上季',
-    'LAST_YEAR': '_去年',
-    'CURRENT_MONTH': '',
-    'CURRENT_QUARTER': '',
-    'CURRENT_YEAR': '',
-    'YEAR_ON_YEAR': '_同比',
-    'MONTH_ON_MONTH': '_环比'
+    'CURRENT': '',
+    'LAST_MONTH_END': '_上月末',
+    'MONTH_1_AGO': '_1月前',
+    'MONTH_3_AGO': '_3月前',
+    'MONTH_6_AGO': '_6月前',
+    'MONTH_12_AGO': '_12月前',
+    'LAST_YEAR_END': '_上年末',
+    'YEAR_ON_YEAR': '_同比'
   }
   return suffixMap[timeShiftType] || ''
 }
@@ -400,66 +387,35 @@ const handleMetricSelect = (metric) => {
   const component = {
     baseMetricCode: metric.metricCode,
     baseMetricName: metric.metricName,
-    componentAlias: generateComponentAlias(metric.metricName, 'CURRENT_MONTH'),
-    timeShiftType: 'CURRENT_MONTH',
+    baseMetricLevel: metric.metricLevel, // 保存子指标的层级
+    componentAlias: generateComponentAlias(metric.metricName, 'CURRENT'),
+    timeShiftType: 'CURRENT',
     currencyConversion: 0,
     targetCurrency: '',
     exchangeRateDateType: 'LAST_MONTH_END'
   }
   formData.components.push(component)
-  ElMessage.success(`已添加子指标: ${metric.metricName}（别名: ${generateComponentAlias(metric.metricName, 'CURRENT_MONTH')}）`)
+  ElMessage.success(`已添加子指标: ${metric.metricName}`)
 
   // 自动计算公共维度（简化版）
   calculateCommonDimensions()
 }
 
-const handleEditComponent = (index) => {
-  currentComponentIndex.value = index
+// 时间偏移变更处理
+const handleTimeShiftChange = (index) => {
   const component = formData.components[index]
-
-  currentComponentConfig.timeOffset = {
-    timeShiftType: component.timeShiftType || 'CURRENT_MONTH'
+  if (component.componentAlias) {
+    const baseName = component.baseMetricName
+    const newAlias = generateComponentAlias(baseName, component.timeShiftType)
+    component.componentAlias = newAlias
+    ElMessage.info(`别名已更新为: ${newAlias}`)
   }
-  currentComponentConfig.currency = {
-    currencyConversion: component.currencyConversion || 0,
-    targetCurrency: component.targetCurrency || '',
-    exchangeRateDateType: component.exchangeRateDateType || 'LAST_MONTH_END'
-  }
-
-  // 保存原始别名和时间偏移类型，用于后续比较
-  currentComponentConfig.originalAlias = component.componentAlias
-  currentComponentConfig.originalTimeShiftType = component.timeShiftType
-
-  componentConfigVisible.value = true
+  calculateCommonDimensions()
 }
 
-const handleConfigTimeOffset = (index) => {
-  handleEditComponent(index)
-}
-
-const handleSaveComponentConfig = () => {
-  const index = currentComponentIndex.value
-  if (index >= 0 && index < formData.components.length) {
-    const component = formData.components[index]
-    const oldTimeShiftType = currentComponentConfig.originalTimeShiftType
-    const newTimeShiftType = currentComponentConfig.timeOffset.timeShiftType
-
-    component.timeShiftType = currentComponentConfig.timeOffset.timeShiftType
-    component.currencyConversion = currentComponentConfig.currency.currencyConversion
-    component.targetCurrency = currentComponentConfig.currency.targetCurrency
-    component.exchangeRateDateType = currentComponentConfig.currency.exchangeRateDateType
-
-    // 如果时间偏移类型发生变化，自动更新别名
-    if (oldTimeShiftType !== newTimeShiftType && component.componentAlias) {
-      const baseName = component.baseMetricName
-      const newAlias = generateComponentAlias(baseName, newTimeShiftType)
-      component.componentAlias = newAlias
-      ElMessage.info(`别名已自动更新为: ${newAlias}`)
-    }
-
-    ElMessage.success('配置已保存')
-    componentConfigVisible.value = false
-  }
+// 币种转换变更处理
+const handleCurrencyConversionChange = (index) => {
+  calculateCommonDimensions()
 }
 
 const handleDeleteComponent = (index) => {
@@ -483,17 +439,16 @@ const handleAliasChange = (index) => {
 
 const getTimeShiftLabel = (type) => {
   const labels = {
-    'CURRENT_MONTH': '当月',
-    'LAST_MONTH': '上月',
+    'CURRENT': '当期',
     'LAST_MONTH_END': '上月末',
-    'LAST_YEAR_END': '上年末',
     'MONTH_1_AGO': '1个月前',
     'MONTH_3_AGO': '3个月前',
+    'MONTH_6_AGO': '6个月前',
     'MONTH_12_AGO': '12个月前',
-    'YEAR_START': '年初',
-    'YEAR_END': '年末'
+    'LAST_YEAR_END': '上年末',
+    'YEAR_ON_YEAR': '上年同期'
   }
-  return labels[type] || '当月'
+  return labels[type] || '当期'
 }
 
 const calculateCommonDimensions = async () => {
@@ -562,15 +517,14 @@ const generatePreviewSql = () => {
 
 const getTimeShiftSql = (type) => {
   const expressions = {
-    'CURRENT_MONTH': "'${etl_date}'",
-    'LAST_MONTH': "DATE_ADD('${etl_date}', INTERVAL -1 MONTH)",
+    'CURRENT': "'${etl_date}'",
     'LAST_MONTH_END': "LAST_DAY(DATE_ADD('${etl_date}', INTERVAL -1 MONTH))",
-    'LAST_YEAR_END': "DATE_FORMAT(DATE_ADD('${etl_date}', INTERVAL -1 YEAR), '%Y-12-31')",
     'MONTH_1_AGO': "DATE_ADD('${etl_date}', INTERVAL -1 MONTH)",
     'MONTH_3_AGO': "DATE_ADD('${etl_date}', INTERVAL -3 MONTH)",
+    'MONTH_6_AGO': "DATE_ADD('${etl_date}', INTERVAL -6 MONTH)",
     'MONTH_12_AGO': "DATE_ADD('${etl_date}', INTERVAL -12 MONTH)",
-    'YEAR_START': "DATE_FORMAT('${etl_date}', '%Y-01-01')",
-    'YEAR_END': "DATE_FORMAT('${etl_date}', '%Y-12-31')"
+    'LAST_YEAR_END': "DATE_FORMAT(DATE_ADD('${etl_date}', INTERVAL -1 YEAR), '%Y-12-31')",
+    'YEAR_ON_YEAR': "DATE_ADD('${etl_date}', INTERVAL -1 YEAR)"
   }
   return expressions[type] || "'${etl_date}'"
 }
@@ -596,8 +550,15 @@ const handleSubmit = async () => {
 
     submitLoading.value = true
     try {
+      // 计算复合指标的层级：max(子指标层级) + 1
+      const maxChildLevel = formData.components.reduce((max, comp) => {
+        return Math.max(max, comp.baseMetricLevel || 0)
+      }, 0)
+      const calculatedMetricLevel = maxChildLevel + 1
+
       const submitData = {
         ...formData,
+        metricLevel: calculatedMetricLevel, // 使用计算出的层级
         formulaExpression: formData.formula, // 映射字段名
         components: formData.components.map((c, index) => ({
           ...c,
@@ -613,7 +574,7 @@ const handleSubmit = async () => {
         ElMessage.success('更新成功')
       } else {
         await createMetricBase(submitData)
-        ElMessage.success('创建成功')
+        ElMessage.success(`创建成功（层级: L${calculatedMetricLevel}）`)
       }
 
       router.push('/metric')

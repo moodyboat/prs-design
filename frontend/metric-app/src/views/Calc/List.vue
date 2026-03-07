@@ -9,25 +9,17 @@
 
       <!-- 查询条件 -->
       <el-form :model="queryForm" inline class="query-form">
-        <el-form-item label="指标名称">
+        <el-form-item label="脚本编码">
           <el-input
-            v-model="queryForm.metricName"
-            placeholder="请输入指标名称"
-            clearable
-            style="width: 200px"
-          />
-        </el-form-item>
-        <el-form-item label="指标编码">
-          <el-input
-            v-model="queryForm.metricCode"
-            placeholder="请输入指标编码"
+            v-model="queryForm.scriptCode"
+            placeholder="请输入脚本编码"
             clearable
             style="width: 200px"
           />
         </el-form-item>
         <el-form-item label="执行状态">
           <el-select
-            v-model="queryForm.status"
+            v-model="queryForm.execStatus"
             placeholder="请选择状态"
             clearable
             style="width: 150px"
@@ -36,17 +28,6 @@
             <el-option label="失败" value="FAILED" />
             <el-option label="执行中" value="RUNNING" />
           </el-select>
-        </el-form-item>
-        <el-form-item label="计算时间">
-          <el-date-picker
-            v-model="queryForm.dateRange"
-            type="daterange"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            value-format="YYYY-MM-DD"
-            style="width: 260px"
-          />
         </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="handleQuery">
@@ -69,21 +50,26 @@
         style="width: 100%; margin-top: 20px"
       >
         <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="metricCode" label="指标编码" width="150" />
-        <el-table-column prop="metricName" label="指标名称" width="200" />
-        <el-table-column prop="calcDate" label="计算日期" width="120" />
+        <el-table-column prop="scriptCode" label="脚本编码" width="200" />
         <el-table-column label="执行状态" width="100">
           <template #default="{ row }">
             <el-tag
-              :type="getStatusType(row.status)"
+              :type="getStatusType(row.execStatus)"
               effect="dark"
             >
-              {{ getStatusText(row.status) }}
+              {{ getStatusText(row.execStatus) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="recordCount" label="结果行数" width="100" />
-        <el-table-column prop="execTime" label="执行耗时(ms)" width="120" />
+        <el-table-column prop="execStartTime" label="开始时间" width="160" />
+        <el-table-column prop="execEndTime" label="结束时间" width="160" />
+        <el-table-column label="执行耗时(ms)" width="120">
+          <template #default="{ row }">
+            {{ calculateExecTime(row) }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="execResult" label="执行结果" width="200" show-overflow-tooltip />
+        <el-table-column prop="createdBy" label="执行人" width="120" />
         <el-table-column prop="createdTime" label="创建时间" width="160" />
         <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
@@ -254,6 +240,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
+import { SELECTOR_SIZE } from '@/constants/pagination'
 import {
   getCalcResultList,
   getCalcResultDetail,
@@ -262,9 +249,8 @@ import {
 
 // 查询表单
 const queryForm = reactive({
-  metricName: '',
-  metricCode: '',
-  status: '',
+  scriptCode: '',
+  execStatus: '',
   dateRange: []
 })
 
@@ -349,14 +335,8 @@ const handleQuery = async () => {
     const params = {
       current: pagination.current,
       size: pagination.size,
-      metricName: queryForm.metricName,
-      metricCode: queryForm.metricCode,
-      status: queryForm.status
-    }
-
-    if (queryForm.dateRange && queryForm.dateRange.length === 2) {
-      params.startDate = queryForm.dateRange[0]
-      params.endDate = queryForm.dateRange[1]
+      scriptCode: queryForm.scriptCode,
+      execStatus: queryForm.execStatus
     }
 
     const response = await getCalcResultList(params)
@@ -371,12 +351,19 @@ const handleQuery = async () => {
 
 // 重置
 const handleReset = () => {
-  queryForm.metricName = ''
-  queryForm.metricCode = ''
-  queryForm.status = ''
+  queryForm.scriptCode = ''
+  queryForm.execStatus = ''
   queryForm.dateRange = []
   pagination.current = 1
   handleQuery()
+}
+
+// 计算执行耗时
+const calculateExecTime = (row) => {
+  if (!row.execStartTime || !row.execEndTime) return '-'
+  const start = new Date(row.execStartTime).getTime()
+  const end = new Date(row.execEndTime).getTime()
+  return end - start
 }
 
 // 查看详情
@@ -428,7 +415,7 @@ const handleChart = async (row) => {
     const response = await getCalcResultDetail({
       resultId: row.id,
       current: 1,
-      size: 1000 // 获取足够多的数据用于图表
+      size: SELECTOR_SIZE // 获取足够多的数据用于图表
     })
     chartData.value = response.records || []
 

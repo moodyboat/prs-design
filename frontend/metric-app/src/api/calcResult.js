@@ -1,13 +1,13 @@
 import request from '@/utils/request'
 
 /**
- * 获取计算结果列表
+ * 获取计算结果列表（脚本执行日志）
  */
 export function getCalcResultList(params) {
   return request({
-    url: '/api/v1/metric/calc/list',
-    method: 'post',
-    params  // 使用params而不是data，因为后端用@RequestParam接收
+    url: '/v1/metric/script-exec-log/list',
+    method: 'get',
+    params
   })
 }
 
@@ -16,7 +16,7 @@ export function getCalcResultList(params) {
  */
 export function getCalcResultDetail(params) {
   return request({
-    url: '/api/v1/calc-result/detail',
+    url: '/v1/calc-result/detail',
     method: 'get',
     params
   })
@@ -27,7 +27,7 @@ export function getCalcResultDetail(params) {
  */
 export function exportCalcResult(resultId) {
   return request({
-    url: `/api/v1/calc-result/export/${resultId}`,
+    url: `/v1/calc-result/export/${resultId}`,
     method: 'get',
     responseType: 'blob'
   })
@@ -38,7 +38,7 @@ export function exportCalcResult(resultId) {
  */
 export function deleteCalcResult(resultId) {
   return request({
-    url: `/api/v1/calc-result/${resultId}`,
+    url: `/v1/calc-result/${resultId}`,
     method: 'delete'
   })
 }
@@ -48,7 +48,7 @@ export function deleteCalcResult(resultId) {
  */
 export function batchDeleteCalcResult(resultIds) {
   return request({
-    url: '/api/v1/calc-result/batch-delete',
+    url: '/v1/calc-result/batch-delete',
     method: 'post',
     data: resultIds
   })

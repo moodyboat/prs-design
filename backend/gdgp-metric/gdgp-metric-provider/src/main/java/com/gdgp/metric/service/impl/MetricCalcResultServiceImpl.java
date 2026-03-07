@@ -8,6 +8,8 @@ import com.gdgp.metric.mapper.MetricCalcResultMapper;
 import com.gdgp.metric.service.*;
 import com.gdgp.metric.util.AesEncryptUtil;
 import com.gdgp.metric.util.DataSourceUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -30,6 +32,8 @@ import java.util.Map;
 @Service
 public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMapper, MetricCalcResult>
         implements MetricCalcResultService {
+
+    private static final Logger log = LoggerFactory.getLogger(MetricCalcResultServiceImpl.class);
 
     @Autowired
     private MetricBaseInfoService metricService;
@@ -118,7 +122,7 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
                     dsConfig.getDatabaseName());
             conn = DataSourceUtil.getConnection(jdbcUrl, dsConfig.getUsername(), password);
             conn.setAutoCommit(false);  // Disable autocommit for transaction control
-            System.out.println("✅ 数据库连接建立成功，autocommit=false");
+            log.info("✅ 数据库连接建立成功，autocommit=false");
 
             // 7. 替换参数并执行SQL
             String dateStr = dataDate.toString();
@@ -127,13 +131,13 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
             sql = sql.replace("${etl_date}", dateStr);
             sql = sql.replace("${data_date}", dateStr);
 
-            System.out.println("=== Executing SQL for metric: " + metricCode + " ===");
-            System.out.println(sql);
-            System.out.println("==============================================");
+            log.info("=== Executing SQL for metric: {} ===", metricCode);
+            log.info("{}", sql);
+            log.info("==============================================");
 
             // 分割多个SQL语句（DELETE + INSERT）
             String[] sqlStatements = sql.split(";");
-            System.out.println("📊 SQL语句分割结果: " + sqlStatements.length + " 个语句");
+            log.info("📊 SQL语句分割结果: {} 个语句", sqlStatements.length);
 
             // 过滤掉空语句
             List<String> validStatements = new ArrayList<>();
@@ -142,16 +146,16 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
                 if (!sqlStmt.isEmpty()) {
                     validStatements.add(sqlStmt);
                     String stmt_preview = sqlStmt.substring(0, Math.min(50, sqlStmt.length()));
-                    System.out.println("   语句" + validStatements.size() + ": " + stmt_preview + "... (长度:" + sqlStmt.length() + ")");
+                    log.info("   语句{}: {}... (长度:{})", validStatements.size(), stmt_preview, sqlStmt.length());
                 }
             }
 
-            System.out.println("📊 有效SQL语句: " + validStatements.size() + " 个");
+            log.info("📊 有效SQL语句: {} 个", validStatements.size());
 
             // 执行前N-1个语句（DELETE等不返回结果的）
             for (int i = 0; i < validStatements.size() - 1; i++) {
                 String statement = validStatements.get(i);
-                System.out.println("🔧 执行语句" + i + ": " + statement.substring(0, Math.min(100, statement.length())) + "...");
+                log.info("🔧 执行语句{}: {}...", i, statement.substring(0, Math.min(100, statement.length())));
                 try (Statement stmt1 = conn.createStatement()) {
                     stmt1.execute(statement);
                 }
@@ -165,10 +169,10 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
 
             if (isInsertStatement) {
                 // INSERT语句使用executeUpdate
-                System.out.println("🔧 执行INSERT语句: " + lastSql.substring(0, Math.min(100, lastSql.length())) + "...");
+                log.info("🔧 执行INSERT语句: {}...", lastSql.substring(0, Math.min(100, lastSql.length())));
                 try (PreparedStatement insertStmt = conn.prepareStatement(lastSql)) {
                     int rowsInserted = insertStmt.executeUpdate();
-                    System.out.println("✅ 插入完成，影响行数: " + rowsInserted);
+                    log.info("✅ 插入完成，影响行数: {}", rowsInserted);
                 }
 
                 // INSERT后查询结果
@@ -179,7 +183,7 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
                 rs = stmt.executeQuery();
             } else {
                 // SELECT语句使用executeQuery
-                System.out.println("🔧 执行SELECT语句: " + lastSql.substring(0, Math.min(100, lastSql.length())) + "...");
+                log.info("🔧 执行SELECT语句: {}...", lastSql.substring(0, Math.min(100, lastSql.length())));
                 stmt = conn.prepareStatement(lastSql);
                 rs = stmt.executeQuery();
             }
@@ -254,9 +258,9 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
 
             // Commit the transaction
             conn.commit();
-            System.out.println("✅ 事务提交成功");
+            log.info("✅ 事务提交成功");
 
-            System.out.println("指标计算成功: " + metricCode + ", 日期: " + dataDate + ", 记录数: " + count);
+            log.info("指标计算成功: {}, 日期: {}, 记录数: {}", metricCode, dataDate, count);
             return true;
 
         } catch (Exception e) {

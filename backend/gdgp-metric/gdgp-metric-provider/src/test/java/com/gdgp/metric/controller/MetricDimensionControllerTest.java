@@ -2,6 +2,8 @@ package com.gdgp.metric.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 class MetricDimensionControllerTest {
+
+    private static final Logger log = LoggerFactory.getLogger(MetricDimensionControllerTest.class);
 
     @Autowired
     private MockMvc mockMvc;
@@ -67,7 +71,7 @@ class MetricDimensionControllerTest {
                 .andExpect(jsonPath("$.dimensions").isArray())
                 .andReturn();
 
-        System.out.println("Response: " + result.getResponse().getContentAsString());
+        log.info("Response: {}", result.getResponse().getContentAsString());
     }
 
     @Test
