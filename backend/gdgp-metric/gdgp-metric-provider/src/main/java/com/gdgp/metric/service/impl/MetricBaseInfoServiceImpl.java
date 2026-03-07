@@ -343,7 +343,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
             // 使用维度子查询
             sql.append("FROM (\n");
             sql.append("  -- 维度CROSS JOIN\n");
-            sql.append("  SELECT DISTINCT ");
+            sql.append("  SELECT ");
 
             // 第一个维度的列
             for (int i = 0; i < dimensions.size(); i++) {
@@ -372,7 +372,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
                 factTableName = metric.getFactTableCode();
             }
             sql.append("  FROM (\n");
-            sql.append("    SELECT DISTINCT ").append(dateColumnName).append(" as ").append(dateFieldCode).append(" FROM ").append(factTableName).append("\n");
+            sql.append("    SELECT ").append(dateColumnName).append(" as ").append(dateFieldCode).append(" FROM ").append(factTableName).append("\n");
             sql.append("    WHERE ").append(dateColumnName).append(" = CAST('${etl_date}' AS DATE)\n");
             sql.append("  ) date_dim\n");
 
@@ -388,7 +388,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
                     dimFieldMappings.getOrDefault(dimFieldCode, dimFieldCode) : dimFieldCode;
 
                 sql.append("  CROSS JOIN (\n");
-                sql.append("    SELECT DISTINCT ").append(dimColumnName).append(" as ").append(dimFieldCode).append("\n");
+                sql.append("    SELECT ").append(dimColumnName).append("\n");
                 sql.append("    FROM ").append(dimTableCode).append("\n");
                 sql.append("  ) d").append(i + 1).append("\n");
             }

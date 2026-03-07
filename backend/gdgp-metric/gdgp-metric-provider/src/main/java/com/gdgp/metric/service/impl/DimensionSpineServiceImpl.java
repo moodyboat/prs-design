@@ -317,7 +317,7 @@ public class DimensionSpineServiceImpl implements DimensionSpineService {
         }
 
         StringBuilder sql = new StringBuilder();
-        sql.append("SELECT DISTINCT\n");
+        sql.append("SELECT\n");
         sql.append("  ").append(String.join(",\n  ", selectFields)).append("\n");
         sql.append("FROM (\n");
 

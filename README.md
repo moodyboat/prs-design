@@ -67,7 +67,7 @@ chmod +x quick-start.sh
 
 ```bash
 # 1. 初始化数据库
-mysql -u root -p900110 ads < sql/schema/init-database.sql
+mysql -u root -p900110 ads < backend/gdgp-metric/gdgp-metric-provider/src/main/resources/sql/schema/init-database.sql
 
 # 2. 启动后端
 cd backend/gdgp-metric/gdgp-metric-provider
@@ -79,8 +79,6 @@ npm install && npm run dev
 ```
 
 访问系统: **http://localhost:5173**
-
-📖 详细启动指南请查看 [QUICK_START.md](./QUICK_START.md)
 
 ---
 
@@ -169,7 +167,7 @@ npm install && npm run dev
 prs-design/
 ├── README.md                    # ⭐ 项目说明（本文档）
 ├── CLAUDE.md                    # ⭐ 开发指南和规范
-├── QUICK_START.md               # ⭐ 快速启动指南
+├── TODO.md                      # ⭐ 任务清单
 │
 ├── backend/                     # 后端代码（Spring Boot）
 │   └── gdgp-metric/
@@ -193,54 +191,16 @@ prs-design/
 │           ├── router/          # 路由配置
 │           └── components/      # 公共组件
 │
-├── sql/                         # 数据库脚本
-│   ├── schema/                  # 数据库表结构
-│   │   ├── init-database.sql    # 完整初始化
-│   │   ├── init-database-simple.sql
-│   │   └── architecture-tables.sql
-│   ├── migrations/              # 迁移脚本
-│   └── test-data/               # 测试数据
-│
-├── docs/                        # 📚 项目文档
-│   ├── INDEX.md                 # 文档导航索引
-│   ├── PROJECT_STRUCTURE.md     # 目录结构说明
-│   ├── design/                  # 设计文档
-│   │   ├── metric-definition-design.md  # 完整系统设计（v2.10.0）
-│   │   └── SYSTEM_DESIGN_DOC_v3.0.md    # 基于代码扫描的设计
-│   ├── development/             # 开发文档
-│   │   ├── QUICK_START.md       # 快速开始（副本）
-│   │   ├── PROGRESS.md          # 项目进度
-│   │   └── TODO.md              # 任务清单
-│   ├── reports/                 # 各类报告
-│   │   ├── code-review/         # 代码审查报告
-│   │   ├── test/                # 测试报告
-│   │   └── fix/                 # 修复报告
-│   ├── features/                # 功能文档
-│   └── guides/                  # 操作指南
-│
-├── scripts/                     # 🛠️ 执行脚本
-│   ├── test/                    # 测试脚本
-│   │   ├── test-system.sh
-│   │   └── auto-loop.sh
-│   └── setup/                   # 安装配置脚本
-│       ├── start-system.sh
-│       └── reorganize-project.sh
-│
-├── tests/                       # 🧪 测试相关
-│   ├── reports/                 # 测试报告
-│   └── cases/                   # 测试用例
-│
-└── archive/                     # 📦 归档文件（非项目文件）
-    ├── references/              # 参考资料
-    ├── screenshots/             # 截图文件
-    └── 过程文档/                # 历史过程文档
+└── docs/                        # 📚 设计文档
+    └── 设计文档/
+        ├── 完整系统设计.md      # 7步完整流程设计（v2.10.0）
+        └── 系统设计文档.md      # 基于代码扫描的设计
 ```
 
 **目录说明**:
-- **根目录**: 仅保留3个核心文件（README、CLAUDE、QUICK_START）
-- **项目代码**: backend/、frontend/、sql/
-- **项目文档**: docs/、scripts/、tests/
-- **归档文件**: archive/（可随时删除）
+- **根目录**: 仅保留3个核心文件（README、CLAUDE、TODO）
+- **项目代码**: backend/、frontend/
+- **设计文档**: docs/设计文档/（仅保留核心设计文档）
 
 ---
 
@@ -252,37 +212,15 @@ prs-design/
 |------|------|---------|
 | [README.md](./README.md) | 项目说明和快速概览 | 所有人 |
 | [CLAUDE.md](./CLAUDE.md) | 开发指南和最佳实践 | 开发者 |
-| [QUICK_START.md](./QUICK_START.md) | 快速启动和测试 | 所有用户 |
 | [TODO.md](./TODO.md) | 代码改进任务清单 | 开发者 |
 | [quick-start.sh](./quick-start.sh) | 一键启动脚本 | 所有用户 |
-
-### 📚 完整文档索引
-
-查看 [docs/INDEX.md](./docs/INDEX.md) 获取完整的文档导航。
-
-### 📁 目录结构说明
-
-查看 [docs/PROJECT_STRUCTURE.md](./docs/PROJECT_STRUCTURE.md) 了解详细的目录组织。
 
 ### 核心设计文档
 
 | 文档 | 说明 | 位置 |
 |------|------|------|
-| 完整系统设计 | 7步完整流程设计（v2.10.0） | [docs/design/metric-definition-design.md](./docs/design/metric-definition-design.md) |
-| 系统设计v3.0 | 基于代码扫描的设计文档 | [docs/design/SYSTEM_DESIGN_DOC_v3.0.md](./docs/design/SYSTEM_DESIGN_DOC_v3.0.md) |
-
-### 开发文档
-
-| 文档 | 说明 | 位置 |
-|------|------|------|
-| 项目进度 | 功能实现进度跟踪 | [docs/development/PROGRESS.md](./docs/development/PROGRESS.md) |
-| 任务清单 | 待办事项和优先级 | [docs/development/TODO.md](./docs/development/TODO.md) |
-
-### 代码质量
-
-| 文档 | 说明 | 位置 |
-|------|------|------|
-| 代码审查报告 | 42个已验证问题及改进方案 | [docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md](./docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md) |
+| 完整系统设计 | 7步完整流程设计（v2.10.0） | [docs/设计文档/完整系统设计.md](./docs/设计文档/完整系统设计.md) |
+| 系统设计v3.0 | 基于代码扫描的设计文档 | [docs/设计文档/系统设计文档.md](./docs/设计文档/系统设计文档.md) |
 
 ---
 
@@ -334,24 +272,7 @@ npm run build
 mysql -u root -p900110 ads
 
 # 完整初始化
-mysql -u root -p900110 ads < sql/schema/init-database.sql
-
-# 简化初始化
-mysql -u root -p900110 ads < sql/schema/init-database-simple.sql
-```
-
-### 自动化测试
-
-```bash
-# 快速健康检查（基础服务验证）
-bash scripts/test/test-system.sh
-
-# 综合API测试（所有模块）
-bash scripts/test/test-all-apis.sh
-
-# 后端单元测试
-cd backend/gdgp-metric/gdgp-metric-provider
-mvn test
+mysql -u root -p900110 ads < backend/gdgp-metric/gdgp-metric-provider/src/main/resources/sql/schema/init-database.sql
 ```
 
 ---
@@ -420,7 +341,7 @@ mvn test
 ### API文档和测试
 
 - **Swagger文档**: http://localhost:21050/doc.html
-- **自动化测试**: `bash scripts/test/test-all-apis.sh`
+- 自动生成的交互式API文档，支持在线测试
 
 ### 单元测试
 
@@ -445,20 +366,19 @@ mvn test -Dtest=MetricMarketControllerTest
 
 ## 📰 最新更新（2026-03-07）
 
-### 目录重组
-- ✅ 完成项目目录结构重组
-- ✅ 根目录从41个文件精简到2个文件
-- ✅ 创建清晰的文档分类体系
-- ✅ 归档历史过程文档
+### 目录精简
+- ✅ 完成项目目录结构大幅精简
+- ✅ 删除所有过程性文档和报告
+- ✅ 删除所有测试脚本和归档文件
+- ✅ docs/ 仅保留核心设计文档（2个）
+- ✅ 根目录仅保留3个核心文件（README、CLAUDE、TODO）
+- ✅ 删除 sql/, scripts/, tests/, archive/ 目录
 
-### 代码审查
-- ✅ 完成深度代码审查（42个已验证问题）
-- ✅ 生成详细的改进方案
-- ✅ 清理12个备份文件
-
-### Bug修复（2026-03-06）
-- ✅ 修复批量执行SQL生成错误
-- ✅ 修复复合指标编辑显示问题
+### 极简化结构
+现在项目目录极其简洁：
+- **根目录**: backend/, frontend/, docs/, 3个MD文件, 1个SH脚本
+- **docs/**: 仅2个核心设计文档
+- **无冗余**: 所有过程性文档已清理
 
 ---
 
@@ -473,9 +393,7 @@ mvn test -Dtest=MetricMarketControllerTest
 ### 获取帮助
 
 - 📖 [开发指南](./CLAUDE.md) - 完整开发规范
-- 🚀 [快速开始](./QUICK_START.md) - 启动步骤
-- 📊 [项目进度](./docs/development/PROGRESS.md) - 模块完成情况
-- 🔍 [代码审查](./docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md) - 问题清单
+- 📊 [任务清单](./TODO.md) - 模块完成情况和待办事项
 
 ---
 

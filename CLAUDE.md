@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 # 1. Initialize database (first time only)
-mysql -u root -p900110 ads < sql/schema/init-database.sql
+mysql -u root -p900110 ads < backend/gdgp-metric/gdgp-metric-provider/src/main/resources/sql/schema/init-database.sql
 
 # 2. Start backend (port 21050)
 cd backend/gdgp-metric/gdgp-metric-provider && mvn spring-boot:run
@@ -21,9 +21,6 @@ curl http://localhost:21050/v1/dimension/table/list  # Backend health
 redis-cli ping                                         # Redis
 mysql -u root -p900110 -e "SELECT 1"                  # MySQL
 open http://localhost:21050/doc.html                  # Swagger API documentation
-
-# 5. Run automated API tests (optional)
-bash scripts/test/test-all-apis.sh
 ```
 
 ---
@@ -243,8 +240,7 @@ sql.append("WHERE metric_code = '").append(metricCode).append("'");
 
 **See Also:**
 - `TODO.md` - Complete task breakdown for Dimension Engine (P0-1 priority)
-- `metric-definition-design.md` - Full system design document
-- `docs/INDEX.md` - Documentation navigation
+- `docs/设计文档/完整系统设计.md` - Full system design document
 
 ---
 
@@ -384,42 +380,20 @@ The system automatically detects date fields with this priority:
 
 ## 📁 Project Structure
 
-> **重组日期**: 2026-03-07
-> **根目录**: 仅保留3个核心文件（README.md、CLAUDE.md、QUICK_START.md）
-
 ### 完整目录结构
 
 ```
 prs-design/
 ├── README.md                    # ⭐ 项目说明
 ├── CLAUDE.md                    # ⭐ 开发指南（本文档）
-├── QUICK_START.md               # ⭐ 快速启动
+├── TODO.md                      # ⭐ 任务清单
 │
-├── backend/                     # 后端代码
-├── frontend/                    # 前端代码
-├── sql/                         # 数据库脚本
-│
-├── docs/                        # 📚 项目文档
-│   ├── INDEX.md                 # 文档导航索引
-│   ├── PROJECT_STRUCTURE.md     # 目录结构详细说明
-│   ├── design/                  # 设计文档
-│   ├── development/             # 开发文档
-│   ├── reports/                 # 各类报告
-│   ├── features/                # 功能文档
-│   └── guides/                  # 操作指南
-│
-├── scripts/                     # 🛠️ 执行脚本
-│   ├── test/                    # 测试脚本
-│   └── setup/                   # 安装配置脚本
-│
-├── tests/                       # 🧪 测试相关
-│   ├── reports/                 # 测试报告
-│   └── cases/                   # 测试用例
-│
-└── archive/                     # 📦 归档文件（非项目）
-    ├── references/              # 参考资料
-    ├── screenshots/             # 截图文件
-    └── 过程文档/                # 历史文档
+├── backend/                     # 后端代码（Spring Boot）
+├── frontend/                    # 前端代码（Vue 3）
+└── docs/                        # 📚 设计文档
+    └── 设计文档/
+        ├── 完整系统设计.md      # 7步完整流程设计
+        └── 系统设计文档.md      # 基于代码扫描的设计
 ```
 
 ### Backend (Spring Boot 2.7.17, Java 1.8)
@@ -447,14 +421,13 @@ frontend/metric-app/src/
 
 ### Database Scripts
 
+Database schema files are located in:
 ```
-sql/
-├── schema/                      # Database schema files
+backend/gdgp-metric/gdgp-metric-provider/src/main/resources/sql/
+├── schema/
 │   ├── init-database.sql        # Complete initialization
-│   ├── init-database-simple.sql # Simplified version
-│   └── architecture-tables.sql  # Architecture scanner tables
-├── migrations/                  # Migration scripts
-└── test-data/                   # Test datasets
+│   └── init-database-simple.sql # Simplified version
+└── migrations/                  # Migration scripts
 ```
 
 ### Key Configuration
@@ -467,14 +440,10 @@ sql/
 | 文档类型 | 位置 | 说明 |
 |---------|------|------|
 | 项目说明 | `README.md` | 项目概述 |
-| 快速启动 | `QUICK_START.md` | 启动步骤 |
-| 文档索引 | `docs/INDEX.md` | 完整文档导航 |
-| 目录结构 | `docs/PROJECT_STRUCTURE.md` | 详细目录说明 |
-| 系统设计 | `docs/design/` | 设计文档 |
-| 项目进度 | `docs/development/PROGRESS.md` | 进度跟踪 |
-| 代码审查 | `docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md` | 42个问题 |
-| 测试脚本 | `scripts/test/` | 自动化测试 |
-| 归档文件 | `archive/` | 非项目文件（可删除） |
+| 开发指南 | `CLAUDE.md` | 开发规范（本文档） |
+| 任务清单 | `TODO.md` | 待办事项 |
+| 系统设计 | `docs/设计文档/完整系统设计.md` | 7步完整流程设计 |
+| 系统设计v3 | `docs/设计文档/系统设计文档.md` | 基于代码扫描的设计 |
 
 ---
 
@@ -572,27 +541,6 @@ Password: 19900110
 - Supports online testing of API endpoints
 - Auto-generated from controller annotations
 
-**Automated API Testing:**
-```bash
-# Comprehensive API health check script
-bash scripts/test/test-all-apis.sh
-```
-
-The test script checks:
-- Module 1: Data Source Management
-- Module 2: Dimension Table Management
-- Module 3: Dimension Field Management
-- Module 4: Dimension Relations
-- Module 5: Fact Table Management
-- Module 6: Fact Field Management
-- Module 7: Metric Management (Base/Compound)
-- Module 8: Script Management
-- Module 9: Metric Market
-- Module 10: Architecture Scanner
-- Module 11: Configuration Management
-- Module 12: Exchange Rate Management
-- Module 13: Metric Dimension Management
-
 **Backend Unit Tests:**
 - Located in: `backend/gdgp-metric/gdgp-metric-provider/src/test/java/`
 - Test examples:
@@ -603,6 +551,7 @@ The test script checks:
 **Test Command Pattern:**
 ```bash
 # Run all tests
+cd backend/gdgp-metric/gdgp-metric-provider
 mvn test
 
 # Run specific test class
@@ -655,23 +604,11 @@ npm run build
 **Database:**
 ```bash
 # Initialize from scratch
-mysql -u root -p900110 ads < sql/schema/init-database.sql
-
-# Architecture scanner tables
-mysql -u root -p900110 ads < sql/schema/architecture-tables.sql
-
-# Run demo scenario
-cd scripts/loan-metric-demo && ./run-all.sh
+mysql -u root -p900110 ads < backend/gdgp-metric/gdgp-metric-provider/src/main/resources/sql/schema/init-database.sql
 ```
 
 **Testing:**
 ```bash
-# Quick health check (basic service verification)
-bash scripts/test/test-system.sh
-
-# Comprehensive API health check (all modules)
-bash scripts/test/test-all-apis.sh
-
 # Run backend unit tests
 cd backend/gdgp-metric/gdgp-metric-provider
 mvn test
@@ -686,100 +623,39 @@ mvn test -Dtest=MetricBaseInfoServiceTest
 
 ## 💻 Development Conventions
 
-### 📚 Documentation Storage Rules (CRITICAL)
-
-> **重组日期**: 2026-03-07
-> **目的**: 避免文档乱放，保持项目目录清晰
+### 📚 Documentation Storage Rules
 
 #### 🎯 Core Principles
 
 **Root Directory** - Only 3 files:
 1. `README.md` - Project overview
 2. `CLAUDE.md` - Development guide (this file)
-3. `QUICK_START.md` - Quick start guide
+3. `TODO.md` - Task list
 
-**All other documents MUST go to `docs/` directory**
-
-#### 📁 Document Classification
-
-| Type | Location | Examples |
-|------|----------|----------|
-| **Design Docs** | `docs/design/` | System design, architecture |
-| **Development** | `docs/development/` | Progress, tasks, guides |
-| **Reports** | `docs/reports/{category}/` | Code review, test, fix |
-| **Features** | `docs/features/` | Feature documentation |
-| **Guides** | `docs/guides/` | How-to guides |
-| **Archive** | `archive/` | Historical docs (can delete) |
+**Design Documents** - Only in `docs/设计文档/`:
+- `完整系统设计.md` - Full system design (7-step workflow)
+- `系统设计文档.md` - System design based on code scan
 
 #### 🚫 Never Put These in Root
 
 - ❌ Test reports
 - ❌ Fix reports
 - ❌ Process documents
-- ❌ Screenshots
-- ❌ Backup files
 - ❌ Temporary files
 
 #### ✅ Document Creation Workflow
 
-**When creating a new document**:
-
-1. **Determine the type** (design/guide/report/feature)
-2. **Choose the right subdirectory**
-3. **Use standard naming**:
-   - Design: `{feature}-design.md`
-   - Report: `{TYPE}_REPORT_{DATE}.md`
-   - Guide: `{TOPIC}_GUIDE.md`
-4. **Update docs/INDEX.md** (if it's an important document)
+**When creating design documents**:
+1. Put in `docs/设计文档/`
+2. Use clear naming: `{feature}-design.md` or `{type}-design.md`
+3. Update references in `CLAUDE.md` and `README.md`
 
 **Examples**:
 ```bash
 # ✅ CORRECT
-docs/design/metric-definition-design.md
-docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md
-docs/guides/QUICK_FIX_GUIDE.md
-
-# ❌ WRONG - Don't put in root
-test-report.md
-fix-summary.md
-temporary-notes.md
+docs/设计文档/完整系统设计.md
+docs/设计文档/系统设计文档.md
 ```
-
-#### 📖 Document Maintenance
-
-**Weekly**:
-- [ ] Check `docs/INDEX.md` needs update
-- [ ] New documents in correct location
-- [ ] Archive/ needs cleanup
-
-**Monthly**:
-- [ ] Archive old test reports
-- [ ] Archive process documents
-- [ ] Archive screenshots
-
-**Release**:
-- [ ] Update design documents
-- [ ] Archive old version docs
-- [ ] Update version numbers
-
-#### 🔍 Quick Reference
-
-**Where to put...**
-
-| Want to add... | Put it in... |
-|---------------|-------------|
-| System design | `docs/design/` |
-| Test report | `docs/reports/test/` |
-| Code review | `docs/reports/code-review/` |
-| Bug fix guide | `docs/guides/` or `docs/reports/fix/` |
-| Feature spec | `docs/features/` |
-| Progress update | `docs/development/PROGRESS.md` |
-| TODO list | `TODO.md` (root) - Exception for active tasks |
-| Old reports | `archive/` |
-
-**See also**:
-- [docs/PROJECT_STRUCTURE.md](./docs/PROJECT_STRUCTURE.md) - Complete directory structure
-- [docs/INDEX.md](./docs/INDEX.md) - Document navigation
 
 ---
 
@@ -1046,19 +922,6 @@ git diff path/to/suspicious/file
 
 ## 🐛 Debugging
 
-**Quick System Health Check:**
-```bash
-# Run basic health verification
-bash scripts/test/test-system.sh
-
-# This checks:
-# - Backend service (port 21050)
-# - MySQL database connection
-# - Redis cache (optional)
-# - Frontend service (port 5173)
-# - Key API endpoints (datasource, metrics, metric-market)
-```
-
 **When Backend Won't Start:**
 ```bash
 # Check services
@@ -1127,14 +990,11 @@ Optional feature for scanning and visualizing system architecture.
 
 **Quick Start:**
 ```bash
-# 1. Initialize tables
-mysql -u root -p900110 ads < sql/schema/architecture-tables.sql
-
-# 2. Start services
+# 1. Start services
 mvn spring-boot:run  # Backend
 npm run dev          # Frontend
 
-# 3. Access visualization
+# 2. Access visualization
 open http://localhost:5173/system/architecture
 ```
 
@@ -1147,44 +1007,20 @@ open http://localhost:5173/system/architecture
 
 ## 📚 Related Documentation
 
-> **目录重组日期**: 2026-03-07
-> 所有文档已按类型分类到 `docs/` 目录
-
-### 根目录核心文档
+### 核心文档
 
 | Document | Purpose | Location |
 |----------|---------|----------|
 | **README.md** | 项目概述和快速导航 | `./README.md` |
 | **CLAUDE.md** | 开发指南（本文档） | `./CLAUDE.md` |
-| **QUICK_START.md** | 快速启动和测试步骤 | `./QUICK_START.md` |
+| **TODO.md** | 任务清单和优先级 | `./TODO.md` |
 
-### 📚 完整文档索引
-
-查看 [docs/INDEX.md](./docs/INDEX.md) 获取完整文档导航。
-
-### 📁 目录结构说明
-
-查看 [docs/PROJECT_STRUCTURE.md](./docs/PROJECT_STRUCTURE.md) 了解详细的目录组织。
-
-### 核心设计文档
+### 设计文档
 
 | Document | Purpose | Location |
 |----------|---------|----------|
-| **完整系统设计** | 7步完整流程设计（v2.10.0） | [docs/design/metric-definition-design.md](./docs/design/metric-definition-design.md) |
-| **系统设计v3.0** | 基于代码扫描的设计文档 | [docs/design/SYSTEM_DESIGN_DOC_v3.0.md](./docs/design/SYSTEM_DESIGN_DOC_v3.0.md) |
-
-### 开发文档
-
-| Document | Purpose | Location |
-|----------|---------|----------|
-| **项目进度** | 功能实现进度跟踪 | [docs/development/PROGRESS.md](./docs/development/PROGRESS.md) |
-| **任务清单** | 待办事项和优先级 | [docs/development/TODO.md](./docs/development/TODO.md) |
-
-### 代码质量
-
-| Document | Purpose | Location |
-|----------|---------|----------|
-| **代码审查报告** | 42个已验证问题及改进方案 | [docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md](./docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md) |
+| **完整系统设计** | 7步完整流程设计（v2.10.0） | [docs/设计文档/完整系统设计.md](./docs/设计文档/完整系统设计.md) |
+| **系统设计v3.0** | 基于代码扫描的设计文档 | [docs/设计文档/系统设计文档.md](./docs/设计文档/系统设计文档.md) |
 
 ---
 
@@ -1197,7 +1033,6 @@ open http://localhost:5173/system/architecture
 - **Database**: ✅ 100%
 - **Architecture Scanner**: ✅ 100%
 - **Testing Infrastructure**: ✅ 70%
-  - ✅ Automated API testing script (`scripts/test/test-all-apis.sh`)
   - ✅ Controller integration tests (3 test classes)
   - ✅ Swagger/Knife4j API documentation
   - 🚧 Unit test coverage (needs expansion)
@@ -1214,7 +1049,7 @@ open http://localhost:5173/system/architecture
 - ✅ Fixed batch execution SQL generation (removed non-existent `metric_id` field)
 - ✅ Fixed compound metric editing (field name mapping: snake_case → camelCase)
 
-**See `TODO.md` for complete task breakdown and `PROGRESS.md` for detailed tracking.**
+**See `TODO.md` for complete task breakdown.**
 
 <!-- gitnexus:start -->
 # GitNexus MCP
