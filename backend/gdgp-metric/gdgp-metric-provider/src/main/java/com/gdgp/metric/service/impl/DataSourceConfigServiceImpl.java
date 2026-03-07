@@ -5,9 +5,12 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.gdgp.metric.entity.DataSourceConfig;
+import com.gdgp.metric.entity.DataTableDef;
 import com.gdgp.metric.mapper.DataSourceConfigMapper;
 import com.gdgp.metric.service.DataSourceConfigService;
+import com.gdgp.metric.service.DataTableDefService;
 import com.gdgp.metric.util.AesEncryptUtil;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -20,6 +23,9 @@ public class DataSourceConfigServiceImpl extends ServiceImpl<DataSourceConfigMap
 
     private static final String ENCRYPTION_KEY = "12345678901234567890123456789012"; // 32字节
     private static final String ENCRYPTION_IV = "1234567890123456"; // 16字节
+
+    @Autowired
+    private DataTableDefService dataTableDefService;
 
     @Override
     public IPage<DataSourceConfig> queryPage(Page<DataSourceConfig> page, String sourceName) {
@@ -79,6 +85,21 @@ public class DataSourceConfigServiceImpl extends ServiceImpl<DataSourceConfigMap
 
     @Override
     public boolean delete(Long id) {
+        // 级联检查1: 检查事实表是否使用该数据源
+        long factTableCount = dataTableDefService.count(
+                new LambdaQueryWrapper<DataTableDef>()
+                        .eq(DataTableDef::getSourceId, id)
+        );
+
+        if (factTableCount > 0) {
+            throw new RuntimeException(
+                    "该数据源正在被 " + factTableCount + " 个事实表使用，无法删除。请先删除相关事实表或修改其数据源配置。"
+            );
+        }
+
+        // TODO: 级联检查2: 可以添加对维度表的检查（如果维度表也支持多数据源）
+        // TODO: 级联检查3: 可以添加对指标计算结果的检查
+
         return removeById(id);
     }
 }

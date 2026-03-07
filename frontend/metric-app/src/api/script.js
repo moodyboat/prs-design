@@ -6,7 +6,7 @@ import { baseInstance } from '@/utils/request'
 export const listScripts = (params) => {
   return baseInstance({
     url: '/v1/metric/script/list',
-    method: 'post',
+    method: 'get',
     params
   })
 }
@@ -79,7 +79,7 @@ export const executeScript = (scriptCode) => {
 export const listScriptExecLogs = (params) => {
   return baseInstance({
     url: '/v1/metric/script-exec-log/list',
-    method: 'post',
+    method: 'get',
     params
   })
 }

@@ -4,7 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gdgp.metric.entity.*;
 import com.gdgp.metric.service.*;
 import com.gdgp.metric.util.TimeOffsetSqlBuilder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -14,8 +17,10 @@ import java.util.stream.Collectors;
 /**
  * 复合指标SQL生成服务（L1+复合指标）
  *
+ * 重构后使用统一的 DimensionSpineService 生成维度脊柱SQL
+ *
  * 正确结构（参考metric_calc_result实现）：
- * 1. 维度脊柱：FROM (SELECT dim fields FROM dim tables CROSS JOIN...) DIM
+ * 1. 维度脊柱：FROM (SELECT dim fields FROM dim tables CROSS JOIN...) DIM（由DimensionSpineService生成）
  * 2. LEFT JOIN子指标：LEFT JOIN (从metric_calc_result聚合) M1
  * 3. 公式计算：((M1.metric_value / M2.metric_value) * 100)
  * 4. 结果存储：INSERT INTO metric_calc_result
@@ -23,9 +28,12 @@ import java.util.stream.Collectors;
 @Service
 public class CompoundMetricSqlGenerator {
 
+    private static final Logger logger = LoggerFactory.getLogger(CompoundMetricSqlGenerator.class);
+
     @Resource
     private MetricComponentService componentService;
 
+    @Lazy
     @Resource
     private MetricBaseInfoService metricBaseInfoService;
 
@@ -34,6 +42,12 @@ public class CompoundMetricSqlGenerator {
 
     @Resource
     private JdbcTemplate jdbcTemplate;
+
+    /**
+     * 新增：注入公共的维度脊柱生成服务
+     */
+    @Resource
+    private DimensionSpineService dimensionSpineService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -77,7 +91,7 @@ public class CompoundMetricSqlGenerator {
     }
 
     /**
-     * 内部SQL生成方法
+     * 内部SQL生成方法（重构版）
      */
     private String generateCompoundMetricSqlInternal(
         MetricBaseInfo compoundMetric,
@@ -130,10 +144,27 @@ public class CompoundMetricSqlGenerator {
         sql.append("  ").append(formulaSql).append(" as metric_value,\n");
         sql.append("  CAST('${etl_date}' AS DATE) as etl_date\n");
 
-        // FROM 维度脊柱
+        // FROM 维度脊柱（重构：使用公共Service生成）
         sql.append("FROM (\n");
-        sql.append("  ").append(buildDimensionSpine(dimensionsList)).append("\n");
-        sql.append(") DIM\n");
+
+        // 提取维度编码列表
+        List<String> dimensionCodes = extractDimensionCodes(dimensionsList);
+        Map<String, Object> filters = buildFilters(dimensionsList);
+
+        logger.debug("Using DimensionSpineService to generate spine SQL for dimensions: {}", dimensionCodes);
+
+        // 调用公共Service生成维度脊柱SQL
+        String spineSql = dimensionSpineService.generateSpineSql(dimensionCodes, filters);
+
+        // 将生成的SQL格式化并缩进
+        String[] spineLines = spineSql.split("\n");
+        for (int i = 0; i < spineLines.length; i++) {
+            sql.append("  ").append(spineLines[i]);
+            if (i < spineLines.length - 1) {
+                sql.append("\n");
+            }
+        }
+        sql.append("\n) DIM\n");
 
         // LEFT JOIN 子指标
         for (int i = 0; i < components.size(); i++) {
@@ -157,31 +188,21 @@ public class CompoundMetricSqlGenerator {
     }
 
     /**
-     * 构建维度脊柱（CROSS JOIN）
+     * 新增：提取维度编码列表
      */
-    private String buildDimensionSpine(List<Map<String, Object>> dimensionsList) {
-        StringBuilder spine = new StringBuilder();
-        spine.append("SELECT ");
+    private List<String> extractDimensionCodes(List<Map<String, Object>> dimensionsList) {
+        return dimensionsList.stream()
+                .map(d -> (String) d.get("dim_field_code"))
+                .collect(Collectors.toList());
+    }
 
-        // 添加维度字段
-        List<String> dimSelects = new ArrayList<>();
-        List<String> dimTables = new ArrayList<>();
-
-        for (Map<String, Object> dimMap : dimensionsList) {
-            String dimFieldCode = (String) dimMap.get("dim_field_code");
-            String dimTableCode = inferDimTableCode(dimFieldCode);
-
-            dimSelects.add(dimTableCode + "." + dimFieldCode);
-            dimTables.add(dimTableCode);
-        }
-
-        spine.append(String.join(",\n         ", dimSelects));
-        spine.append("\n  FROM ");
-
-        // CROSS JOIN
-        spine.append(String.join("\n    CROSS JOIN ", dimTables));
-
-        return spine.toString();
+    /**
+     * 新增：构建过滤条件Map
+     */
+    private Map<String, Object> buildFilters(List<Map<String, Object>> dimensionsList) {
+        // 可以从 dimensionsList 中提取过滤条件
+        // 当前版本暂不支持过滤，返回空Map
+        return new HashMap<>();
     }
 
     /**

@@ -6,7 +6,7 @@ import { baseInstance } from '@/utils/request'
 export const listDataSources = (params) => {
   return baseInstance({
     url: '/v1/datasource/list',
-    method: 'post',
+    method: 'get',
     params
   })
 }

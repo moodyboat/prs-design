@@ -20,7 +20,7 @@ public class DataSourceConfigController {
     /**
      * 分页查询
      */
-    @PostMapping("/list")
+    @GetMapping("/list")
     public IPage<DataSourceConfig> list(
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,

@@ -23,7 +23,7 @@ mysql -u root -p900110 -e "SELECT 1"                  # MySQL
 open http://localhost:21050/doc.html                  # Swagger API documentation
 
 # 5. Run automated API tests (optional)
-bash scripts/test-all-apis.sh
+bash scripts/test/test-all-apis.sh
 ```
 
 ---
@@ -248,9 +248,182 @@ sql.append("WHERE metric_code = '").append(metricCode).append("'");
 
 ---
 
+## 🔄 Metric Calculation Flow & SQL Generation
+
+**End-to-End Flow (CRITICAL for debugging):**
+
+```
+1. API Call: POST /v1/metric/calc/calculate?metricCode=X&etl_date=YYYY-MM-DD
+   ↓
+2. MetricCalcResultServiceImpl.calculate()
+   - Fetches metric definition
+   - Generates SQL via ScriptGenerationService
+   ↓
+3. ScriptGenerationService.generateMetricSql()
+   - Routes to MetricBaseInfoServiceImpl (BASE metrics)
+   - Or CompoundMetricSqlGenerator (COMPOUND metrics)
+   ↓
+4. MetricBaseInfoServiceImpl.generateMetricSql() [L0 BASE metrics]
+   - Loads field mappings from cache
+   - Detects date field dynamically (balance_date > biz_date > trans_date > ...)
+   - Generates DELETE + INSERT SQL
+   - Returns SQL string
+   ↓
+5. MetricCalcResultServiceImpl (execution)
+   - Replaces ${etl_date} placeholders
+   - Splits SQL by semicolons
+   - Executes DELETE statement
+   - Executes INSERT statement (via executeUpdate)
+   - Commits transaction
+   ↓
+6. Result saved to metric_calc_result table
+```
+
+**Critical Implementation Details:**
+
+### 1. SQL Statement Splitting & Execution
+```java
+// SQL is split by semicolons into multiple statements
+String[] sqlStatements = sql.split(";");
+
+// First N-1 statements: DELETE (use execute())
+for (int i = 0; i < sqlStatements.length - 1; i++) {
+    stmt.execute(sqlStatements[i].trim());
+}
+
+// Last statement: INSERT (use executeUpdate for INSERT, executeQuery for SELECT)
+if (lastSql.startsWith("INSERT")) {
+    stmt.executeUpdate(lastSql);  // ✅ CORRECT
+    // stmt.executeQuery(lastSql);  // ❌ WRONG - throws exception
+}
+```
+
+### 2. Transaction Management (CRITICAL)
+```java
+// ❌ WRONG - Conflicts with manual JDBC transaction control
+@Transactional
+public boolean calculate(String metricCode, String etlDate) {
+    conn.setAutoCommit(false);
+    conn.commit();  // Spring may roll this back!
+}
+
+// ✅ CORRECT - Manual transaction control without @Transactional
+public boolean calculate(String metricCode, String etlDate) {
+    conn.setAutoCommit(false);
+    try {
+        // Execute SQL
+        conn.commit();  // This will persist
+    } catch (Exception e) {
+        conn.rollback();
+        throw e;
+    }
+}
+```
+
+**Rule:** When using raw JDBC with manual commit/rollback, **NEVER** add `@Transactional` annotation.
+
+### 3. Required Fields in Generated SQL
+```sql
+-- ❌ WRONG - Missing is_deleted, record will be filtered out by WHERE is_deleted=0
+INSERT INTO metric_calc_result (metric_code, metric_name, metric_value)
+SELECT 'METRIC_1', 'Name', SUM(amount) FROM fact_table;
+
+-- ✅ CORRECT - Include is_deleted=0
+INSERT INTO metric_calc_result (metric_code, metric_name, metric_value, is_deleted)
+SELECT 'METRIC_1', 'Name', SUM(amount), 0 FROM fact_table;
+```
+
+### 4. Date Field Detection Priority
+The system automatically detects date fields with this priority:
+1. `balance_date` (highest priority - commonly used in fact tables)
+2. `biz_date`
+3. `trans_date`
+4. `data_date`
+5. `etl_date`
+6. `date` (lowest priority)
+
+**Rule:** Ensure at least one of these fields exists in `data_field_def` table for the fact table.
+
+### 5. Field Mapping Cache Flow
+```
+1. FieldMappingCacheService.getFieldMappings(table_code)
+   - Checks Caffeine (local) cache first
+   - Falls back to Redis cache
+   - Falls back to database query
+   ↓
+2. Returns Map<field_code, column_name>
+   Example: {"balance_date" → "balance_date", "customer_id" → "customer_id"}
+   ↓
+3. Used in SQL generation:
+   String columnName = fieldMappings.getOrDefault(fieldCode, fieldCode);
+```
+
+**Cache Invalidation:**
+- Automatic: When field definitions are updated/deleted
+- Manual: `redis-cli FLUSHDB` + restart backend
+
+### 6. Common Pitfalls & Solutions
+
+**Pitfall 1: SQL String cannot be empty**
+- **Cause:** SQL generation threw exception but was swallowed
+- **Solution:** Add try-catch with detailed logging in `generateMetricSql()`
+
+**Pitfall 2: Records not appearing in queries**
+- **Cause:** INSERT missing `is_deleted` field (defaults to NULL, filtered by WHERE is_deleted=0)
+- **Solution:** Always include `is_deleted` in INSERT column list and SELECT value
+
+**Pitfall 3: Transaction rolled back despite commit()**
+- **Cause:** Method has `@Transactional` annotation conflicting with manual JDBC
+- **Solution:** Remove `@Transactional` when using raw JDBC with manual commit
+
+**Pitfall 4: Wrong parameter name**
+- **Cause:** API uses `etl_date` (underscore) not `etlDate` (camelCase)
+- **Solution:** Check Controller's `@RequestParam` annotation for exact parameter name
+
+---
+
 ## 📁 Project Structure
 
-**Backend (Spring Boot 2.7.17, Java 1.8):**
+> **重组日期**: 2026-03-07
+> **根目录**: 仅保留3个核心文件（README.md、CLAUDE.md、QUICK_START.md）
+
+### 完整目录结构
+
+```
+prs-design/
+├── README.md                    # ⭐ 项目说明
+├── CLAUDE.md                    # ⭐ 开发指南（本文档）
+├── QUICK_START.md               # ⭐ 快速启动
+│
+├── backend/                     # 后端代码
+├── frontend/                    # 前端代码
+├── sql/                         # 数据库脚本
+│
+├── docs/                        # 📚 项目文档
+│   ├── INDEX.md                 # 文档导航索引
+│   ├── PROJECT_STRUCTURE.md     # 目录结构详细说明
+│   ├── design/                  # 设计文档
+│   ├── development/             # 开发文档
+│   ├── reports/                 # 各类报告
+│   ├── features/                # 功能文档
+│   └── guides/                  # 操作指南
+│
+├── scripts/                     # 🛠️ 执行脚本
+│   ├── test/                    # 测试脚本
+│   └── setup/                   # 安装配置脚本
+│
+├── tests/                       # 🧪 测试相关
+│   ├── reports/                 # 测试报告
+│   └── cases/                   # 测试用例
+│
+└── archive/                     # 📦 归档文件（非项目）
+    ├── references/              # 参考资料
+    ├── screenshots/             # 截图文件
+    └── 过程文档/                # 历史文档
+```
+
+### Backend (Spring Boot 2.7.17, Java 1.8)
+
 ```
 backend/gdgp-metric/gdgp-metric-provider/src/main/java/com/gdgp/metric/
 ├── MetricApplication.java      # Main entry point
@@ -262,7 +435,8 @@ backend/gdgp-metric/gdgp-metric-provider/src/main/java/com/gdgp/metric/
 └── config/                      # Neo4j, Redis configs
 ```
 
-**Frontend (Vue 3.3.4, Vite 4.4.9):**
+### Frontend (Vue 3.3.4, Vite 4.4.9)
+
 ```
 frontend/metric-app/src/
 ├── views/          # Page components (9 main modules)
@@ -271,7 +445,8 @@ frontend/metric-app/src/
 └── stores/         # Pinia state management
 ```
 
-**Database Scripts:**
+### Database Scripts
+
 ```
 sql/
 ├── schema/                      # Database schema files
@@ -282,9 +457,24 @@ sql/
 └── test-data/                   # Test datasets
 ```
 
-**Key Configuration:**
-- Backend: `backend/.../application.yml` (port 21050, MySQL, Redis, Neo4j)
-- Frontend: `frontend/metric-app/vite.config.js` (port 5173, API proxy)
+### Key Configuration
+
+- **Backend**: `backend/.../application.yml` (port 21050, MySQL, Redis, Neo4j)
+- **Frontend**: `frontend/metric-app/vite.config.js` (port 5173, API proxy)
+
+### 📖 重要文档位置
+
+| 文档类型 | 位置 | 说明 |
+|---------|------|------|
+| 项目说明 | `README.md` | 项目概述 |
+| 快速启动 | `QUICK_START.md` | 启动步骤 |
+| 文档索引 | `docs/INDEX.md` | 完整文档导航 |
+| 目录结构 | `docs/PROJECT_STRUCTURE.md` | 详细目录说明 |
+| 系统设计 | `docs/design/` | 设计文档 |
+| 项目进度 | `docs/development/PROGRESS.md` | 进度跟踪 |
+| 代码审查 | `docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md` | 42个问题 |
+| 测试脚本 | `scripts/test/` | 自动化测试 |
+| 归档文件 | `archive/` | 非项目文件（可删除） |
 
 ---
 
@@ -385,7 +575,7 @@ Password: 19900110
 **Automated API Testing:**
 ```bash
 # Comprehensive API health check script
-bash scripts/test-all-apis.sh
+bash scripts/test/test-all-apis.sh
 ```
 
 The test script checks:
@@ -477,10 +667,10 @@ cd scripts/loan-metric-demo && ./run-all.sh
 **Testing:**
 ```bash
 # Quick health check (basic service verification)
-bash scripts/health-check.sh
+bash scripts/test/test-system.sh
 
 # Comprehensive API health check (all modules)
-bash scripts/test-all-apis.sh
+bash scripts/test/test-all-apis.sh
 
 # Run backend unit tests
 cd backend/gdgp-metric/gdgp-metric-provider
@@ -495,6 +685,103 @@ mvn test -Dtest=MetricBaseInfoServiceTest
 ---
 
 ## 💻 Development Conventions
+
+### 📚 Documentation Storage Rules (CRITICAL)
+
+> **重组日期**: 2026-03-07
+> **目的**: 避免文档乱放，保持项目目录清晰
+
+#### 🎯 Core Principles
+
+**Root Directory** - Only 3 files:
+1. `README.md` - Project overview
+2. `CLAUDE.md` - Development guide (this file)
+3. `QUICK_START.md` - Quick start guide
+
+**All other documents MUST go to `docs/` directory**
+
+#### 📁 Document Classification
+
+| Type | Location | Examples |
+|------|----------|----------|
+| **Design Docs** | `docs/design/` | System design, architecture |
+| **Development** | `docs/development/` | Progress, tasks, guides |
+| **Reports** | `docs/reports/{category}/` | Code review, test, fix |
+| **Features** | `docs/features/` | Feature documentation |
+| **Guides** | `docs/guides/` | How-to guides |
+| **Archive** | `archive/` | Historical docs (can delete) |
+
+#### 🚫 Never Put These in Root
+
+- ❌ Test reports
+- ❌ Fix reports
+- ❌ Process documents
+- ❌ Screenshots
+- ❌ Backup files
+- ❌ Temporary files
+
+#### ✅ Document Creation Workflow
+
+**When creating a new document**:
+
+1. **Determine the type** (design/guide/report/feature)
+2. **Choose the right subdirectory**
+3. **Use standard naming**:
+   - Design: `{feature}-design.md`
+   - Report: `{TYPE}_REPORT_{DATE}.md`
+   - Guide: `{TOPIC}_GUIDE.md`
+4. **Update docs/INDEX.md** (if it's an important document)
+
+**Examples**:
+```bash
+# ✅ CORRECT
+docs/design/metric-definition-design.md
+docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md
+docs/guides/QUICK_FIX_GUIDE.md
+
+# ❌ WRONG - Don't put in root
+test-report.md
+fix-summary.md
+temporary-notes.md
+```
+
+#### 📖 Document Maintenance
+
+**Weekly**:
+- [ ] Check `docs/INDEX.md` needs update
+- [ ] New documents in correct location
+- [ ] Archive/ needs cleanup
+
+**Monthly**:
+- [ ] Archive old test reports
+- [ ] Archive process documents
+- [ ] Archive screenshots
+
+**Release**:
+- [ ] Update design documents
+- [ ] Archive old version docs
+- [ ] Update version numbers
+
+#### 🔍 Quick Reference
+
+**Where to put...**
+
+| Want to add... | Put it in... |
+|---------------|-------------|
+| System design | `docs/design/` |
+| Test report | `docs/reports/test/` |
+| Code review | `docs/reports/code-review/` |
+| Bug fix guide | `docs/guides/` or `docs/reports/fix/` |
+| Feature spec | `docs/features/` |
+| Progress update | `docs/development/PROGRESS.md` |
+| TODO list | `TODO.md` (root) - Exception for active tasks |
+| Old reports | `archive/` |
+
+**See also**:
+- [docs/PROJECT_STRUCTURE.md](./docs/PROJECT_STRUCTURE.md) - Complete directory structure
+- [docs/INDEX.md](./docs/INDEX.md) - Document navigation
+
+---
 
 ### Adding a Backend Feature
 
@@ -762,7 +1049,7 @@ git diff path/to/suspicious/file
 **Quick System Health Check:**
 ```bash
 # Run basic health verification
-bash scripts/health-check.sh
+bash scripts/test/test-system.sh
 
 # This checks:
 # - Backend service (port 21050)
@@ -790,12 +1077,14 @@ cd backend/gdgp-metric/gdgp-metric-provider && mvn compile
 2. Look for `StackOverflowError` (infinite recursion in ServiceImpl)
 3. Verify entity has ALL database fields: `createdTime`, `updatedTime`, `isDeleted`
 4. Test query directly in MySQL
+5. **For metric calculation errors:** Check "Metric Calculation Flow & SQL Generation" section above for common pitfalls
 
 **When API Returns Empty Results:**
 1. Check Network tab (F12) for API response
 2. Verify query params aren't null in backend
 3. Add null checks before `.like()` calls
 4. Test with curl
+5. **For metric queries:** Verify `is_deleted=0` in INSERT statements (see "Metric Calculation Flow" section)
 
 **When Frontend Can't Reach Backend:**
 1. Confirm backend running: `curl http://localhost:21050/v1/dimension/table/list`
@@ -858,19 +1147,48 @@ open http://localhost:5173/system/architecture
 
 ## 📚 Related Documentation
 
-| Document | Purpose | Status |
-|----------|---------|--------|
-| **README.md** | Project overview | ✅ Updated (2026-03-06) |
-| **QUICK_START.md** | Detailed startup and testing | ✅ Updated (2026-03-06) |
-| **PROGRESS.md** | Implementation status | ✅ Updated (2026-03-06) |
-| **TODO.md** | Detailed task breakdown | ✅ Created (2026-03-06) - **SEE THIS FIRST** |
-| **metric-definition-design.md** | Complete system design (v2.10.0) | ✅ Latest |
-| **docs/INDEX.md** | Documentation navigation | ✅ Created (2026-03-06) |
-| **设计文档与实现对比分析报告-2026-03-06.md** | Gap analysis (83% complete) | ✅ Created (2026-03-06) |
+> **目录重组日期**: 2026-03-07
+> 所有文档已按类型分类到 `docs/` 目录
+
+### 根目录核心文档
+
+| Document | Purpose | Location |
+|----------|---------|----------|
+| **README.md** | 项目概述和快速导航 | `./README.md` |
+| **CLAUDE.md** | 开发指南（本文档） | `./CLAUDE.md` |
+| **QUICK_START.md** | 快速启动和测试步骤 | `./QUICK_START.md` |
+
+### 📚 完整文档索引
+
+查看 [docs/INDEX.md](./docs/INDEX.md) 获取完整文档导航。
+
+### 📁 目录结构说明
+
+查看 [docs/PROJECT_STRUCTURE.md](./docs/PROJECT_STRUCTURE.md) 了解详细的目录组织。
+
+### 核心设计文档
+
+| Document | Purpose | Location |
+|----------|---------|----------|
+| **完整系统设计** | 7步完整流程设计（v2.10.0） | [docs/design/metric-definition-design.md](./docs/design/metric-definition-design.md) |
+| **系统设计v3.0** | 基于代码扫描的设计文档 | [docs/design/SYSTEM_DESIGN_DOC_v3.0.md](./docs/design/SYSTEM_DESIGN_DOC_v3.0.md) |
+
+### 开发文档
+
+| Document | Purpose | Location |
+|----------|---------|----------|
+| **项目进度** | 功能实现进度跟踪 | [docs/development/PROGRESS.md](./docs/development/PROGRESS.md) |
+| **任务清单** | 待办事项和优先级 | [docs/development/TODO.md](./docs/development/TODO.md) |
+
+### 代码质量
+
+| Document | Purpose | Location |
+|----------|---------|----------|
+| **代码审查报告** | 42个已验证问题及改进方案 | [docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md](./docs/reports/code-review/CODE_REVIEW_REPORT_FINAL.md) |
 
 ---
 
-## 📊 Implementation Status (2026-03-06)
+## 📊 Implementation Status (2026-03-07)
 
 **Overall Completion: 83% (48/58 features)**
 
@@ -879,7 +1197,7 @@ open http://localhost:5173/system/architecture
 - **Database**: ✅ 100%
 - **Architecture Scanner**: ✅ 100%
 - **Testing Infrastructure**: ✅ 70%
-  - ✅ Automated API testing script (`scripts/test-all-apis.sh`)
+  - ✅ Automated API testing script (`scripts/test/test-all-apis.sh`)
   - ✅ Controller integration tests (3 test classes)
   - ✅ Swagger/Knife4j API documentation
   - 🚧 Unit test coverage (needs expansion)

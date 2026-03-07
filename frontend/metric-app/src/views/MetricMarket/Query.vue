@@ -347,6 +347,148 @@
             />
           </div>
         </el-tab-pane>
+
+        <!-- 复杂条件查询（新增） -->
+        <el-tab-pane label="复杂条件查询" name="advanced">
+          <!-- 查询配置组件 -->
+          <MarketQueryConfig
+            ref="queryConfigRef"
+            v-model="advancedQuery"
+            :loading="advancedLoading"
+            :statistics="advancedStatistics"
+            @query="handleAdvancedQuery"
+            @reset="handleAdvancedReset"
+            @export="handleAdvancedExport"
+          />
+
+          <!-- 查询结果 -->
+          <div v-if="advancedResult.length > 0">
+            <el-divider content-position="left">
+              <el-icon><DataAnalysis /></el-icon>
+              查询结果 (共 {{ advancedPagination.total }} 条记录)
+            </el-divider>
+
+            <!-- 数据表格 -->
+            <el-table
+              :data="advancedResult"
+              border
+              max-height="500"
+              stripe
+              style="width: 100%"
+            >
+              <el-table-column prop="metricCode" label="指标编码" width="150" fixed />
+              <el-table-column prop="metricName" label="指标名称" width="200" />
+              <el-table-column prop="dataDate" label="数据日期" width="120" />
+              <el-table-column
+                v-for="col in advancedColumns"
+                :key="col.code"
+                :prop="col.code"
+                :label="col.name"
+                :width="col.width"
+              />
+              <el-table-column prop="metricValue" label="指标值" width="150" align="right" fixed="right">
+                <template #default="{ row }">
+                  <el-tag type="success">{{ formatNumber(row.metricValue) }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="etlDate" label="ETL日期" width="120" />
+            </el-table>
+
+            <!-- 分页 -->
+            <el-pagination
+              v-model:current-page="advancedPagination.page"
+              v-model:page-size="advancedPagination.pageSize"
+              :page-sizes="[10, 20, 50, 100]"
+              :total="advancedPagination.total"
+              layout="total, sizes, prev, pager, next, jumper"
+              style="margin-top: 20px; display: flex; justify-content: flex-end"
+              @size-change="handleAdvancedSizeChange"
+              @current-change="handleAdvancedPageChange"
+            />
+          </div>
+        </el-tab-pane>
+
+        <!-- 下钻分析（新增） -->
+        <el-tab-pane label="下钻分析" name="drilldown">
+          <el-form :model="drillDownQuery" label-width="120px" style="max-width: 1000px">
+            <el-form-item label="选择指标" required>
+              <el-select
+                v-model="drillDownQuery.metricCode"
+                filterable
+                placeholder="请选择指标"
+                style="width: 100%"
+              >
+                <el-option
+                  v-for="metric in metricList"
+                  :key="metric.metricCode"
+                  :label="`${metric.metricName} (${metric.metricCode})`"
+                  :value="metric.metricCode"
+                />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item label="时间范围">
+              <el-date-picker
+                v-model="drillDownQuery.dateRange"
+                type="daterange"
+                range-separator="至"
+                start-placeholder="开始日期"
+                end-placeholder="结束日期"
+                value-format="YYYY-MM-DD"
+                style="width: 100%"
+              />
+            </el-form-item>
+
+            <el-form-item label="聚合类型">
+              <el-select v-model="drillDownQuery.aggregationType" placeholder="选择聚合类型" style="width: 200px">
+                <el-option label="求和 (SUM)" value="SUM" />
+                <el-option label="平均 (AVG)" value="AVG" />
+                <el-option label="计数 (COUNT)" value="COUNT" />
+                <el-option label="最大值 (MAX)" value="MAX" />
+                <el-option label="最小值 (MIN)" value="MIN" />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item>
+              <el-button type="primary" @click="startDrillDown" :disabled="!drillDownQuery.metricCode">
+                <el-icon><DataAnalysis /></el-icon>
+                开始下钻
+              </el-button>
+              <el-button @click="resetDrillDown">
+                <el-icon><RefreshLeft /></el-icon>
+                重置
+              </el-button>
+            </el-form-item>
+          </el-form>
+
+          <!-- 下钻树组件 -->
+          <div v-if="isDrillDownActive" style="margin-top: 20px">
+            <el-divider content-position="left">
+              <el-icon><DataAnalysis /></el-icon>
+              下钻分析结果
+            </el-divider>
+            <DrillDownTree
+              ref="drillDownTreeRef"
+              :metric-code="drillDownQuery.metricCode"
+              :drill-path="drillDownPath"
+              :parent-filters="drillDownFilters"
+              :date-range="drillDownQuery.dateRange"
+              :aggregation-type="drillDownQuery.aggregationType"
+              @drill-down="handleDrillDownEvent"
+              @level-change="handleLevelChangeEvent"
+            />
+          </div>
+        </el-tab-pane>
+
+        <!-- 多指标报表（新增） -->
+        <el-tab-pane label="多指标报表" name="report">
+          <ReportViewer
+            ref="reportViewerRef"
+            :initial-metrics="[]"
+            :initial-dimensions="[]"
+            @report-generated="handleReportGenerated"
+          />
+        </el-tab-pane>
       </el-tabs>
     </el-card>
   </div>
@@ -372,8 +514,13 @@ import {
   queryWideTable,
   getMetricDimensions,
   exportQueryResult,
-  getMetricTrend
+  getMetricTrend,
+  queryMarket,
+  drillDown
 } from '@/api/metric-market'
+import MarketQueryConfig from '@/components/Metric/MarketQueryConfig.vue'
+import DrillDownTree from '@/components/Metric/DrillDownTree.vue'
+import ReportViewer from '@/components/Metric/ReportViewer.vue'
 
 // 数据定义
 const activeMode = ref('single')
@@ -413,6 +560,33 @@ const widePagination = reactive({
   pageSize: 20,
   total: 0
 })
+
+// 复杂条件查询（新增）
+const queryConfigRef = ref(null)
+const advancedQuery = ref({})
+const advancedLoading = ref(false)
+const advancedResult = ref([])
+const advancedColumns = ref([])
+const advancedStatistics = ref(null)
+const advancedPagination = reactive({
+  page: 1,
+  pageSize: 20,
+  total: 0
+})
+
+// 下钻分析（新增）
+const drillDownTreeRef = ref(null)
+const isDrillDownActive = ref(false)
+const drillDownQuery = reactive({
+  metricCode: '',
+  dateRange: [],
+  aggregationType: 'SUM'
+})
+const drillDownPath = ref([])
+const drillDownFilters = ref({})
+
+// 多指标报表（新增）
+const reportViewerRef = ref(null)
 
 // 维度数据
 const dimensionTree = ref([
@@ -742,6 +916,115 @@ const handleMouseOver = (event) => {
 
 const handleMouseOut = (event) => {
   event.currentTarget.style.background = '#f5f7fa'
+}
+
+// 复杂条件查询方法（新增）
+const handleAdvancedQuery = async (params) => {
+  advancedLoading.value = true
+
+  try {
+    const request = {
+      ...params,
+      current: advancedPagination.page,
+      size: advancedPagination.pageSize
+    }
+
+    const res = await queryMarket(request)
+    advancedResult.value = res.records || []
+    advancedColumns.value = res.columns || []
+    advancedStatistics.value = res.statistics
+    advancedPagination.total = res.total || 0
+
+    if (queryConfigRef.value) {
+      queryConfigRef.setHasData(true)
+    }
+
+    ElMessage.success(`查询成功，共找到 ${res.total || 0} 条记录`)
+  } catch (error) {
+    console.error('查询失败:', error)
+    ElMessage.error('查询失败：' + (error.message || '未知错误'))
+    advancedResult.value = []
+    advancedColumns.value = []
+    advancedPagination.total = 0
+  } finally {
+    advancedLoading.value = false
+  }
+}
+
+const handleAdvancedReset = () => {
+  advancedResult.value = []
+  advancedColumns.value = []
+  advancedStatistics.value = null
+  advancedPagination.total = 0
+  advancedPagination.page = 1
+}
+
+const handleAdvancedExport = async (params) => {
+  try {
+    const res = await exportQueryResult({
+      metricCodes: params.metricCodes,
+      dimensionFilters: params.dimensionFilters
+    })
+    downloadFile(res, `复杂查询结果_${Date.now()}.xlsx`)
+    ElMessage.success('导出成功')
+  } catch (error) {
+    console.error('导出失败:', error)
+    ElMessage.error('导出失败')
+  }
+}
+
+const handleAdvancedSizeChange = () => {
+  if (queryConfigRef.value) {
+    handleAdvancedQuery(queryConfigRef.getQueryForm())
+  }
+}
+
+const handleAdvancedPageChange = () => {
+  if (queryConfigRef.value) {
+    handleAdvancedQuery(queryConfigRef.getQueryForm())
+  }
+}
+
+
+// 下钻分析方法（新增）
+const startDrillDown = () => {
+  if (!drillDownQuery.metricCode) {
+    ElMessage.warning('请选择指标')
+    return
+  }
+
+  isDrillDownActive.value = true
+  drillDownPath.value = []
+  drillDownFilters.value = {}
+
+  ElMessage.success('开始下钻分析')
+}
+
+const resetDrillDown = () => {
+  drillDownQuery.metricCode = ''
+  drillDownQuery.dateRange = []
+  drillDownQuery.aggregationType = 'SUM'
+  drillDownPath.value = []
+  drillDownFilters.value = {}
+  isDrillDownActive.value = false
+}
+
+const handleDrillDownEvent = (data) => {
+  console.log('下钻事件:', data)
+  drillDownPath.value.push({
+    label: data.dimensionValue,
+    level: data.level
+  })
+  drillDownFilters.value = data.filters
+}
+
+const handleLevelChangeEvent = (data) => {
+  console.log('层级变化:', data)
+}
+
+// 多指标报表处理方法（新增）
+const handleReportGenerated = (reportData) => {
+  console.log('报表生成成功:', reportData)
 }
 
 // 生命周期

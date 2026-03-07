@@ -48,10 +48,12 @@ public class MetricDimensionServiceImpl implements MetricDimensionService {
         List<Map<String, Object>> dimensionsList = new ArrayList<>();
         if (dimTableCodes != null && !dimTableCodes.isEmpty()) {
             int priority = 1;
-            for (String dimTableCode : dimTableCodes) {
+            for (String dimFieldCode : dimTableCodes) {
                 Map<String, Object> dim = new HashMap<>();
                 dim.put("dimension_type", "customized");
-                dim.put("dim_table_code", dimTableCode);
+                // 根据字段编码推断维度表编码
+                dim.put("dim_table_code", inferDimTableCode(dimFieldCode));
+                dim.put("dim_field_code", dimFieldCode);  // ✅ 添加dim_field_code字段
                 dim.put("priority", priority++);
                 dim.put("dim_source", "MANUAL");
                 dimensionsList.add(dim);

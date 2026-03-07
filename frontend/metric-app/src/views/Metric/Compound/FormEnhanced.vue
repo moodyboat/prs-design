@@ -343,6 +343,47 @@ const excludeMetricCodes = computed(() => {
   return formData.components.map(c => c.baseMetricCode)
 })
 
+// 生成组件别名（基于中文名，自动去重）
+const generateComponentAlias = (metricName, timeShiftType) => {
+  // 1. 从中文名生成基础别名（取前2-4个字，或全名）
+  let baseAlias = metricName.length > 4 ? metricName.substring(0, 4) : metricName
+
+  // 2. 如果有时间偏移，添加标识
+  if (timeShiftType) {
+    const shiftSuffix = getTimeShiftSuffix(timeShiftType)
+    if (shiftSuffix) {
+      baseAlias = baseAlias + shiftSuffix
+    }
+  }
+
+  // 3. 检查是否重复，自动编号
+  const existingAliases = formData.components.map(c => c.componentAlias)
+  let finalAlias = baseAlias
+  let counter = 2
+
+  while (existingAliases.includes(finalAlias)) {
+    finalAlias = baseAlias + counter
+    counter++
+  }
+
+  return finalAlias
+}
+
+// 获取时间偏移后缀
+const getTimeShiftSuffix = (timeShiftType) => {
+  const suffixMap = {
+    'LAST_MONTH': '_上月',
+    'LAST_QUARTER': '_上季',
+    'LAST_YEAR': '_去年',
+    'CURRENT_MONTH': '',
+    'CURRENT_QUARTER': '',
+    'CURRENT_YEAR': '',
+    'YEAR_ON_YEAR': '_同比',
+    'MONTH_ON_MONTH': '_环比'
+  }
+  return suffixMap[timeShiftType] || ''
+}
+
 // 公共维度（简化版，实际需要从后端计算）
 const commonDimensions = ref([])
 
@@ -359,14 +400,14 @@ const handleMetricSelect = (metric) => {
   const component = {
     baseMetricCode: metric.metricCode,
     baseMetricName: metric.metricName,
-    componentAlias: metric.metricName, // 默认使用指标名称作为别名
+    componentAlias: generateComponentAlias(metric.metricName, 'CURRENT_MONTH'),
     timeShiftType: 'CURRENT_MONTH',
     currencyConversion: 0,
     targetCurrency: '',
     exchangeRateDateType: 'LAST_MONTH_END'
   }
   formData.components.push(component)
-  ElMessage.success(`已添加子指标: ${metric.metricName}`)
+  ElMessage.success(`已添加子指标: ${metric.metricName}（别名: ${generateComponentAlias(metric.metricName, 'CURRENT_MONTH')}）`)
 
   // 自动计算公共维度（简化版）
   calculateCommonDimensions()
@@ -385,6 +426,10 @@ const handleEditComponent = (index) => {
     exchangeRateDateType: component.exchangeRateDateType || 'LAST_MONTH_END'
   }
 
+  // 保存原始别名和时间偏移类型，用于后续比较
+  currentComponentConfig.originalAlias = component.componentAlias
+  currentComponentConfig.originalTimeShiftType = component.timeShiftType
+
   componentConfigVisible.value = true
 }
 
@@ -396,10 +441,21 @@ const handleSaveComponentConfig = () => {
   const index = currentComponentIndex.value
   if (index >= 0 && index < formData.components.length) {
     const component = formData.components[index]
+    const oldTimeShiftType = currentComponentConfig.originalTimeShiftType
+    const newTimeShiftType = currentComponentConfig.timeOffset.timeShiftType
+
     component.timeShiftType = currentComponentConfig.timeOffset.timeShiftType
     component.currencyConversion = currentComponentConfig.currency.currencyConversion
     component.targetCurrency = currentComponentConfig.currency.targetCurrency
     component.exchangeRateDateType = currentComponentConfig.currency.exchangeRateDateType
+
+    // 如果时间偏移类型发生变化，自动更新别名
+    if (oldTimeShiftType !== newTimeShiftType && component.componentAlias) {
+      const baseName = component.baseMetricName
+      const newAlias = generateComponentAlias(baseName, newTimeShiftType)
+      component.componentAlias = newAlias
+      ElMessage.info(`别名已自动更新为: ${newAlias}`)
+    }
 
     ElMessage.success('配置已保存')
     componentConfigVisible.value = false

@@ -17,6 +17,7 @@ import com.gdgp.metric.service.MetricScriptService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -42,6 +43,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
     @Autowired
     private MetricDimensionService dimensionService;
 
+    @Lazy
     @Autowired
     private MetricScriptService scriptService;
 
@@ -161,13 +163,25 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
 
     @Override
     public String generateMetricSql(String metricCode) {
-        // 1. 获取指标定义
-        MetricBaseInfo metric = getOne(new LambdaQueryWrapper<MetricBaseInfo>()
-                .eq(MetricBaseInfo::getMetricCode, metricCode)
-                .eq(MetricBaseInfo::getIsDeleted, 0));
-        if (metric == null) {
-            throw new RuntimeException("指标不存在: " + metricCode);
-        }
+        System.out.println("\n========================================");
+        System.out.println("🚀 开始生成SQL: " + metricCode);
+        System.out.println("========================================\n");
+
+        try {
+            // 1. 获取指标定义
+            System.out.println("步骤1: 获取指标定义...");
+            MetricBaseInfo metric = getOne(new LambdaQueryWrapper<MetricBaseInfo>()
+                    .eq(MetricBaseInfo::getMetricCode, metricCode)
+                    .eq(MetricBaseInfo::getIsDeleted, 0));
+            if (metric == null) {
+                System.err.println("❌ 指标不存在: " + metricCode);
+                throw new RuntimeException("指标不存在: " + metricCode);
+            }
+            System.out.println("✅ 指标信息:");
+            System.out.println("   - 指标代码: " + metric.getMetricCode());
+            System.out.println("   - 指标名称: " + metric.getMetricName());
+            System.out.println("   - 指标类型: " + metric.getMetricType());
+            System.out.println("   - 事实表: " + metric.getFactTableCode());
 
         // 2. 根据指标类型选择不同的SQL生成逻辑
         if ("COMPOUND".equals(metric.getMetricType()) || "DERIVED".equals(metric.getMetricType())) {
@@ -179,8 +193,37 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         // 获取字段映射
         Map<String, String> fieldMappings = cacheService.getFieldMappings(metric.getFactTableCode());
         if (fieldMappings == null || fieldMappings.isEmpty()) {
+            System.err.println("❌ 字段映射缓存为空: " + metric.getFactTableCode());
             throw new RuntimeException("字段映射缓存为空，请先定义字段: " + metric.getFactTableCode());
         }
+        System.out.println("✅ 字段映射数量: " + fieldMappings.size());
+        System.out.println("   示例映射: " + fieldMappings.entrySet().stream().limit(5).toList());
+
+        // 3.5 查找日期字段（支持多种命名：balance_date优先，因为实际表常用此名）
+        String dateFieldCode = null;
+        String dateColumnName = null;
+
+        // 优先级顺序的日期字段 - balance_date优先（事实表常用）
+        String[] dateFieldPriorities = {"balance_date", "biz_date", "trans_date", "data_date", "etl_date", "date"};
+
+        for (String fieldCode : dateFieldPriorities) {
+            if (fieldMappings.containsKey(fieldCode)) {
+                dateFieldCode = fieldCode;
+                dateColumnName = fieldMappings.get(fieldCode);
+                break;
+            }
+        }
+
+        if (dateColumnName == null) {
+            System.err.println("❌ 未找到日期字段: " + metric.getFactTableCode());
+            System.err.println("   需要以下字段之一: " + String.join(", ", dateFieldPriorities));
+            System.err.println("   当前字段映射: " + fieldMappings.keySet());
+            throw new RuntimeException("未找到日期字段: " + metric.getFactTableCode() +
+                    "，需要以下字段之一: " + String.join(", ", dateFieldPriorities));
+        }
+        System.out.println("✅ 日期字段: " + dateFieldCode + " -> " + dateColumnName);
+
+        System.out.println("使用日期字段: " + dateFieldCode + " -> " + dateColumnName);
 
         // 4. 获取度量字段列表
         List<String> measureFields = new ArrayList<>();
@@ -209,8 +252,13 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
 
         // 4. 获取维度绑定
         List<MetricDimension> dimensions = dimensionService.listByMetricCode(metricCode);
+        System.out.println("✅ 维度数量: " + dimensions.size());
+        if (!dimensions.isEmpty()) {
+            dimensions.forEach(dim -> System.out.println("   - " + dim.getDimTableCode() + "." + dim.getDimFieldCode()));
+        }
 
         // 5. 构建SQL脚本
+        System.out.println("🔨 开始构建SQL...");
         StringBuilder sql = new StringBuilder();
 
         // 5.1 添加注释头
@@ -237,8 +285,8 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         // 5.3 添加INSERT语句
         sql.append("INSERT INTO metric_calc_result (\n");
         sql.append("  metric_code, metric_name, metric_level, metric_type,\n");
-        sql.append("  formula_expression, component_metric_ids, data_date,\n");
-        sql.append("  dimension_values, dimension_hash, metric_value, etl_date\n");
+        sql.append("  formula_expression, component_metric_ids, etl_date,\n");
+        sql.append("  dimension_values, dimension_hash, metric_value, is_deleted\n");
         sql.append(")\n");
 
         // 5.4 生成SELECT子句
@@ -253,7 +301,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         // 5.5 构建维度子查询（CROSS JOIN）
         if (!dimensions.isEmpty()) {
             // 生成维度CROSS JOIN子查询
-            sql.append("  DIM.data_date,\n");
+            sql.append("  CAST('${etl_date}' AS DATE) as etl_date,\n");
             sql.append("  JSON_OBJECT(");
             for (int i = 0; i < dimensions.size(); i++) {
                 MetricDimension dim = dimensions.get(i);
@@ -278,7 +326,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
             sql.append(")) as dimension_hash,\n");
         } else {
             // 无维度情况
-            sql.append("  F.data_date,\n");
+            sql.append("  CAST('${etl_date}' AS DATE) as etl_date,\n");
             sql.append("  NULL as dimension_values,\n");
             sql.append("  NULL as dimension_hash,\n");
         }
@@ -288,7 +336,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         String columnName = fieldMappings.getOrDefault(measureFieldCode, measureFieldCode);
         sql.append("  ").append(metric.getAggregationType())
            .append("(F.").append(columnName).append(") as metric_value,\n");
-        sql.append("  CAST('${etl_date}' AS DATE) as etl_date\n");
+        sql.append("  0 as is_deleted\n");  // Ensure is_deleted is set to 0
 
         // 5.7 生成FROM子句
         if (!dimensions.isEmpty()) {
@@ -301,7 +349,12 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
             for (int i = 0; i < dimensions.size(); i++) {
                 MetricDimension dim = dimensions.get(i);
                 String dimFieldCode = dim.getDimFieldCode();
-                String dimColumnName = fieldMappings.getOrDefault(dimFieldCode, dimFieldCode);
+                String dimTableCode = dim.getDimTableCode();
+
+                // 加载维度表的字段映射
+                Map<String, String> dimFieldMappings = cacheService.getFieldMappings(dimTableCode);
+                String dimColumnName = dimFieldMappings != null ?
+                    dimFieldMappings.getOrDefault(dimFieldCode, dimFieldCode) : dimFieldCode;
 
                 if (i == 0) {
                     sql.append("d").append(i + 1).append(".").append(dimColumnName).append(" as ").append(dimFieldCode);
@@ -310,8 +363,8 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
                 }
             }
 
-            // 添加data_date
-            sql.append(", date_dim.data_date\n");
+            // 添加日期字段（使用dateFieldCode作为别名）
+            sql.append(", date_dim.").append(dateFieldCode).append("\n");
 
             // 维度表JOIN
             String factTableName = fieldMappings.get("table_name");
@@ -319,8 +372,8 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
                 factTableName = metric.getFactTableCode();
             }
             sql.append("  FROM (\n");
-            sql.append("    SELECT DISTINCT data_date FROM ").append(factTableName).append("\n");
-            sql.append("    WHERE data_date = CAST('${etl_date}' AS DATE)\n");
+            sql.append("    SELECT DISTINCT ").append(dateColumnName).append(" as ").append(dateFieldCode).append(" FROM ").append(factTableName).append("\n");
+            sql.append("    WHERE ").append(dateColumnName).append(" = CAST('${etl_date}' AS DATE)\n");
             sql.append("  ) date_dim\n");
 
             // CROSS JOIN每个维度表
@@ -328,15 +381,19 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
                 MetricDimension dim = dimensions.get(i);
                 String dimTableCode = dim.getDimTableCode();
                 String dimFieldCode = dim.getDimFieldCode();
-                String dimColumnName = fieldMappings.getOrDefault(dimFieldCode, dimFieldCode);
+
+                // 加载维度表的字段映射
+                Map<String, String> dimFieldMappings = cacheService.getFieldMappings(dimTableCode);
+                String dimColumnName = dimFieldMappings != null ?
+                    dimFieldMappings.getOrDefault(dimFieldCode, dimFieldCode) : dimFieldCode;
 
                 sql.append("  CROSS JOIN (\n");
-                sql.append("    SELECT DISTINCT ").append(dimColumnName).append("\n");
+                sql.append("    SELECT DISTINCT ").append(dimColumnName).append(" as ").append(dimFieldCode).append("\n");
                 sql.append("    FROM ").append(dimTableCode).append("\n");
                 sql.append("  ) d").append(i + 1).append("\n");
             }
 
-            sql.append("  WHERE date_dim.data_date = CAST('${etl_date}' AS DATE)\n");
+            sql.append("  WHERE date_dim.").append(dateFieldCode).append(" = CAST('${etl_date}' AS DATE)\n");
             sql.append(") DIM\n");
 
             // LEFT JOIN事实表
@@ -354,7 +411,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
                 }
                 sql.append("DIM.").append(dimFieldCode).append(" = F.").append(dimColumnName);
             }
-            sql.append("\n  AND DIM.data_date = F.data_date\n");
+            sql.append("  AND DIM.").append(dateFieldCode).append(" = F.").append(dateColumnName).append("\n");
 
         } else {
             // 无维度情况，直接查询事实表
@@ -366,11 +423,11 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         }
 
         // 5.8 生成WHERE子句
-        sql.append("WHERE ");
+        sql.append("\nWHERE ");
         if (!dimensions.isEmpty()) {
-            sql.append("DIM.data_date = CAST('${etl_date}' AS DATE)\n");
+            sql.append("DIM.").append(dateFieldCode).append(" = CAST('${etl_date}' AS DATE)\n");
         } else {
-            sql.append("F.data_date = CAST('${etl_date}' AS DATE)\n");
+            sql.append("F.").append(dateColumnName).append(" = CAST('${etl_date}' AS DATE)\n");
         }
 
         // 5.9 生成GROUP BY子句
@@ -384,27 +441,52 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
                 }
                 sql.append("DIM.").append(dimFieldCode);
             }
-            sql.append(", DIM.data_date;\n");
-        } else {
-            sql.append(";\n");
+            sql.append(", DIM.").append(dateFieldCode).append("\n");
         }
 
-        String sqlStr = sql.toString();
+        String sqlStr = sql.toString().trim();  // Remove trailing whitespace/newlines
+        if (sqlStr.endsWith(";")) {
+            sqlStr = sqlStr.substring(0, sqlStr.length() - 1).trim();  // Remove trailing semicolon
+        }
+        System.out.println("✅ SQL生成成功，长度: " + sqlStr.length());
+        System.out.println("=== SQL预览（前500字符）===");
+        System.out.println(sqlStr.substring(0, Math.min(500, sqlStr.length())));
+        System.out.println("======================================");
 
         // 6. 保存SQL到metric_script表
-        MetricScript script = new MetricScript();
-        script.setScriptCode("SCRIPT_" + metricCode + "_" + System.currentTimeMillis());
-        script.setScriptName("指标-" + metric.getMetricName());
-        script.setMetricCode(metricCode);
-        script.setScriptContent(sqlStr);
-        script.setScriptType("AUTO");
-        script.setIsActive(1);
-        script.setCreatedBy("system");
-        script.setCreatedTime(LocalDateTime.now());
-        script.setIsDeleted(0);
-        scriptService.save(script);
+        try {
+            MetricScript script = new MetricScript();
+            script.setScriptCode("SCRIPT_" + metricCode + "_" + System.currentTimeMillis());
+            script.setScriptName("指标-" + metric.getMetricName());
+            script.setMetricCode(metricCode);
+            script.setScriptContent(sqlStr);
+            script.setScriptType("AUTO");
+            script.setIsActive(1);
+            script.setCreatedBy("system");
+            script.setCreatedTime(LocalDateTime.now());
+            script.setIsDeleted(0);
+            scriptService.save(script);
+            System.out.println("✅ SQL已保存到metric_script表");
+        } catch (Exception e) {
+            System.err.println("⚠️  保存SQL到数据库失败（不影响SQL生成）: " + e.getMessage());
+        }
 
+        System.out.println("\n========================================");
+        System.out.println("✅ SQL生成成功: " + metricCode);
+        System.out.println("========================================\n");
         return sqlStr;
+
+        } catch (Exception e) {
+            System.err.println("\n========================================");
+            System.err.println("❌ SQL生成失败: " + metricCode);
+            System.err.println("========================================");
+            System.err.println("错误类型: " + e.getClass().getName());
+            System.err.println("错误消息: " + e.getMessage());
+            System.err.println("完整堆栈:");
+            e.printStackTrace();
+            System.err.println("========================================\n");
+            throw new RuntimeException("SQL生成失败: " + metricCode + ", 错误: " + e.getMessage(), e);
+        }
     }
 
     /**
@@ -541,9 +623,22 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         }
 
         try {
-            List<String> dimensions = objectMapper.readValue(metric.getDimensions(), new TypeReference<List<String>>() {});
-            log.debug("Loaded {} dimensions for metric: {}", dimensions.size(), metricCode);
-            return dimensions;
+            // 标准格式：对象数组 [{"dim_field_code":"data_date","priority":1}]
+            List<Map<String, Object>> dimensionsList = objectMapper.readValue(
+                metric.getDimensions(),
+                new TypeReference<List<Map<String, Object>>>() {}
+            );
+
+            List<String> dimFieldCodes = new ArrayList<>();
+            for (Map<String, Object> dimMap : dimensionsList) {
+                String fieldCode = (String) dimMap.get("dim_field_code");
+                if (fieldCode != null) {
+                    dimFieldCodes.add(fieldCode);
+                }
+            }
+
+            log.debug("Loaded {} dimensions for metric: {}", dimFieldCodes.size(), metricCode);
+            return dimFieldCodes;
         } catch (Exception e) {
             log.error("Failed to parse dimensions JSON for metric: " + metricCode, e);
             return Collections.emptyList();

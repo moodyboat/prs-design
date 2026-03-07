@@ -22,7 +22,7 @@ public class MetricScriptExecLogController {
     /**
      * 分页查询脚本执行日志
      */
-    @PostMapping("/list")
+    @GetMapping("/list")
     public IPage<MetricScriptExecLog> list(
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,

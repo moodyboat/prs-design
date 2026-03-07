@@ -6,7 +6,7 @@ import { baseInstance } from '@/utils/request'
 export const listDimTables = (params) => {
   return baseInstance({
     url: '/v1/dimension/table/list',
-    method: 'post',
+    method: 'get',
     params
   })
 }

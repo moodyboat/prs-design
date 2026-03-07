@@ -11,8 +11,45 @@
         </div>
       </template>
 
+      <!-- 脚本分类选项卡 -->
+      <el-tabs v-model="activeTab" @tab-change="handleTabChange" class="script-tabs">
+        <el-tab-pane label="指标脚本" name="metric">
+          <template #label>
+            <el-icon><Aim /></el-icon>
+            <span>指标脚本</span>
+          </template>
+        </el-tab-pane>
+        <el-tab-pane label="数据质量检核" name="quality" disabled>
+          <template #label>
+            <el-icon><CircleCheck /></el-icon>
+            <span>数据质量检核</span>
+          </template>
+        </el-tab-pane>
+        <el-tab-pane label="预警脚本" name="warning" disabled>
+          <template #label>
+            <el-icon><Warning /></el-icon>
+            <span>预警脚本</span>
+          </template>
+        </el-tab-pane>
+      </el-tabs>
+
       <!-- 搜索表单 -->
       <el-form :model="queryParams" inline class="search-form">
+        <el-form-item label="脚本编码">
+          <el-input v-model="queryParams.scriptCode" placeholder="请输入脚本编码" clearable style="width: 200px" />
+        </el-form-item>
+        <el-form-item label="脚本名称">
+          <el-input v-model="queryParams.scriptName" placeholder="请输入脚本名称" clearable style="width: 200px" />
+        </el-form-item>
+        <el-form-item label="指标层级">
+          <el-select v-model="queryParams.metricLevel" placeholder="全部层级" clearable style="width: 150px">
+            <el-option label="全部层级" :value="null" />
+            <el-option label="L0 - 基础指标" :value="0" />
+            <el-option label="L1 - 一级复合" :value="1" />
+            <el-option label="L2 - 二级复合" :value="2" />
+            <el-option label="L3 - 三级复合" :value="3" />
+          </el-select>
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="handleQuery">
             <el-icon><Search /></el-icon>
@@ -38,8 +75,8 @@
         <el-table-column prop="metricCode" label="关联指标" width="180" />
         <el-table-column prop="scriptType" label="脚本类型" width="120" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.scriptType === 'METRIC' ? 'primary' : 'warning'">
-              {{ row.scriptType === 'METRIC' ? '指标脚本' : '预警脚本' }}
+            <el-tag :type="getScriptTagType(row)">
+              {{ getScriptTypeLabel(row) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -94,8 +131,8 @@
         <el-descriptions-item label="脚本名称">{{ currentScript.scriptName }}</el-descriptions-item>
         <el-descriptions-item label="关联指标">{{ currentScript.metricCode }}</el-descriptions-item>
         <el-descriptions-item label="脚本类型">
-          <el-tag :type="currentScript.scriptType === 'METRIC' ? 'primary' : 'warning'">
-            {{ currentScript.scriptType === 'METRIC' ? '指标脚本' : '预警脚本' }}
+          <el-tag :type="getScriptTagType(currentScript)">
+            {{ getScriptTypeLabel(currentScript) }}
           </el-tag>
         </el-descriptions-item>
         <el-descriptions-item label="状态">
@@ -135,7 +172,10 @@ import {
   View,
   VideoPlay,
   Delete,
-  CopyDocument
+  CopyDocument,
+  Aim,
+  CircleCheck,
+  Warning
 } from '@element-plus/icons-vue'
 import {
   listScripts,
@@ -151,10 +191,14 @@ const tableData = ref([])
 const total = ref(0)
 const detailDialogVisible = ref(false)
 const currentScript = ref(null)
+const activeTab = ref('metric')
 
 const queryParams = reactive({
   current: 1,
-  size: 10
+  size: 10,
+  scriptCode: '',
+  scriptName: '',
+  metricLevel: null
 })
 
 // 方法
@@ -173,7 +217,32 @@ const handleQuery = async () => {
 
 const handleReset = () => {
   queryParams.current = 1
+  queryParams.scriptCode = ''
+  queryParams.scriptName = ''
+  queryParams.metricLevel = null
   handleQuery()
+}
+
+const handleTabChange = (tabName) => {
+  activeTab.value = tabName
+  queryParams.current = 1
+  handleQuery()
+}
+
+// 获取脚本标签类型（根据层级）
+const getScriptTagType = (row) => {
+  const level = row.metricLevel || 0
+  if (level === 0) return ''  // L0 - 默认颜色
+  if (level === 1) return 'success'  // L1 - 绿色
+  if (level === 2) return 'warning'  // L2 - 橙色
+  if (level >= 3) return 'danger'  // L3+ - 红色
+  return 'info'
+}
+
+// 获取脚本类型显示文本
+const getScriptTypeLabel = (row) => {
+  const level = row.metricLevel || 0
+  return `L${level}`
 }
 
 const handleCreate = () => {
@@ -247,12 +316,29 @@ onMounted(() => {
 <style scoped>
 .script-list {
   height: 100%;
+  overflow-y: auto;
+}
+
+.script-list :deep(.el-card) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.script-list :deep(.el-card__body) {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.script-tabs {
+  margin-bottom: 16px;
 }
 
 .search-form {
@@ -269,5 +355,14 @@ onMounted(() => {
 
 :deep(.el-pagination) {
   display: flex;
+  margin-top: 16px;
+}
+
+:deep(.el-tabs__item) {
+  font-size: 14px;
+}
+
+:deep(.el-tabs__item.is-active) {
+  font-weight: 600;
 }
 </style>

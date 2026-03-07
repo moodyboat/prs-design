@@ -28,8 +28,10 @@ public class MetricCalcResultController {
     }
 
     @PostMapping("/calculate")
-    public boolean calculate(@RequestParam String metricCode) {
-        return metricCalcResultService.calculate(metricCode);
+    public boolean calculate(
+            @RequestParam String metricCode,
+            @RequestParam(required = false) String etl_date) {
+        return metricCalcResultService.calculate(metricCode, etl_date);
     }
 
     @PostMapping("/batch-calculate")

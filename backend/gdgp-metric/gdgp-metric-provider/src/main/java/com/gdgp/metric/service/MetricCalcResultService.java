@@ -13,6 +13,8 @@ public interface MetricCalcResultService extends IService<MetricCalcResult> {
 
     /**
      * 单个指标计算
+     * @param metricCode 指标编码
+     * @param etlDate ETL日期（可选，格式：yyyy-MM-dd，默认为当天）
      */
-    boolean calculate(String metricCode);
+    boolean calculate(String metricCode, String etlDate);
 }

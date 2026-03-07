@@ -8,11 +8,16 @@ CREATE TABLE IF NOT EXISTS metric_base_info (
     metric_type VARCHAR(20) NOT NULL,
     fact_table_code VARCHAR(100),
     aggregation_type VARCHAR(50),
-    metric_field_codes TEXT,
+    aggregation_params TEXT,
+    time_range_config TEXT,
     formula_expression TEXT,
     components TEXT,
     dimensions TEXT,
+    metric_unit VARCHAR(50),
+    data_date_type VARCHAR(50),
     description TEXT,
+    metric_field_code VARCHAR(100),
+    metric_comment TEXT,
     is_active INT DEFAULT 1,
     created_by VARCHAR(50),
     created_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -21,7 +26,8 @@ CREATE TABLE IF NOT EXISTS metric_base_info (
     is_deleted INT DEFAULT 0
 );
 
--- Insert test data
+-- Insert test data (clean first to avoid conflicts)
+DELETE FROM metric_base_info WHERE metric_code IN ('M_LOAN_BALANCE', 'M_DEPOSIT_BALANCE', 'M_NPL_RATIO');
 INSERT INTO metric_base_info (metric_code, metric_name, metric_level, metric_type, fact_table_code, aggregation_type, dimensions, is_active, is_deleted)
 VALUES
 ('M_LOAN_BALANCE', '贷款余额', 0, 'BASE', 'fact_loan', 'SUM', '["dim_org","dim_date"]', 1, 0),

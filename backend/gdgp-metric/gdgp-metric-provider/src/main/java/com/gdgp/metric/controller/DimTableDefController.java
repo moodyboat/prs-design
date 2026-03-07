@@ -14,7 +14,7 @@ public class DimTableDefController {
     @Autowired
     private DimTableDefService dimTableDefService;
 
-    @PostMapping("/list")
+    @GetMapping("/list")
     public IPage<DimTableDef> list(
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size) {

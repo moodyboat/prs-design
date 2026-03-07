@@ -104,8 +104,26 @@ const routes = [
   {
     path: '/version',
     name: 'VersionList',
-    component: () => import('@/views/Version/List.vue'),
-    meta: { title: '版本历史' }
+    component: () => import('@/views/Metric/Version/List.vue'),
+    meta: { title: '版本管理' }
+  },
+  {
+    path: '/version/compare',
+    name: 'VersionCompare',
+    component: () => import('@/views/Metric/Version/Compare.vue'),
+    meta: { title: '版本对比' }
+  },
+  {
+    path: '/data-quality',
+    name: 'DataQualityCheck',
+    component: () => import('@/views/DataQuality/Check.vue'),
+    meta: { title: '数据质量检查' }
+  },
+  {
+    path: '/cache/stats',
+    name: 'CacheStats',
+    component: () => import('@/views/Cache/Stats.vue'),
+    meta: { title: '缓存统计' }
   },
   {
     path: '/system/architecture',
