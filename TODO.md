@@ -1,274 +1,295 @@
 # 代码改进任务清单
 
-> **来源**: 代码审查报告（2026-03-07）
-> **确认问题数**: 42个
+> **来源**: 代码审查报告（2026-03-07）+ 复核验证
+> **审查报告**:
+> - [综合审查报告](./docs/代码审查/代码审查报告_2026-03-07.md) - 43个问题
+> - [前端专项审查](./docs/代码审查/前端专项审查报告_2026-03-07.md) - 58个问题
+> - [复核报告](./docs/代码审查/代码审查问题复核报告_2026-03-07.md) - 验证结果
+
+> **索引说明**: 每个问题代码格式：`类别-序号-名称`（如 `HC-001`）
+> - `HC` = Hard Code（硬编码）
+> - `LOG` = Logging（日志）
+> - `RE` = Reuse（代码复用）
+> - `UC` = Unused Code（死代码）
+> - `DS` = Documentation（文档）
 
 ---
 
-## 📚 相关文档
+## 🔴 P0 紧急任务（需立即修复）- 5个问题
 
-| 文档 | 说明 | 位置 |
-|------|------|------|
-| **开发指南** | 开发规范、配置管理、最佳实践 | [CLAUDE.md](./CLAUDE.md) |
-| **配置文件说明** | application.yml详细配置 | [CLAUDE.md#配置说明](./CLAUDE.md) |
-| **系统设计文档** | 完整系统架构和设计 | [docs/设计文档/系统设计文档.md](./docs/设计文档/系统设计文档.md) |
-| **完整系统设计** | 7步完整流程设计 | [docs/设计文档/完整系统设计.md](./docs/设计文档/完整系统设计.md) |
+### 🔐 配置安全问题
 
----
-
-## 🔴 P0 紧急任务
-
-### 配置安全问题
-
-- [ ] **HC-001: 移除数据库密码硬编码**
-  - 位置: `backend/gdgp-metric/gdgp-metric-provider/src/main/resources/application.yml`
-  - 问题: Line 17, 56 使用明文密码
-  - 改进: 使用环境变量 `${DB_PASSWORD}`, `${REDIS_PASSWORD}`
+- [ ] **[索引: backend/.../application.yml:17]**
+  **HC-001: 移除数据库密码硬编码**
+  - 问题: Line 17 使用明文密码 `password: "900110"`
+  - ⚠️ **额外发现**: Line 56 Neo4j密码也硬编码 `password: "19900110"`
+  - 修复: 改为环境变量 `${DB_PASSWORD:900110}`
   - 📖 [配置管理规范](./CLAUDE.md#配置说明)
+  - 🔍 验证: `grep -n "password.*=" backend/.../application.yml`
 
-- [ ] **HC-009: 移除Redis缓存配置硬编码**
-  - 位置: `application.yml`
-  - 改进: 使用环境变量配置host, port, password, timeout
+- [ ] **[索引: backend/.../application.yml:19-22]**
+  **HC-009: 移除Redis缓存配置硬编码**
+  - 问题: host, port, database, timeout 都硬编码
+  - 修复: 改为环境变量配置
+  ```yaml
+  host: ${REDIS_HOST:localhost}
+  port: ${REDIS_PORT:6379}
+  database: ${REDIS_DB:0}
+  password: ${REDIS_PASSWORD:}
+  ```
 
-- [ ] **HC-010: 移除文件路径硬编码**
-  - 改进: 使用配置文件或环境变量定义路径
+- [ ] **[索引: backend/.../application.yml:2]**
+  **HC-002: 移除服务端口硬编码**
+  - 修复: `${SERVER_PORT:21050}`
 
-### 代码质量
+### 📝 日志质量问题
 
-- [ ] **LOG-001: 清理所有System.out.println**
+- [ ] **[索引: backend/.../src/main/java]**
+  **LOG-001: 清理所有System.out.println（66处）**
   - 搜索: `grep -rn "System.out.println" backend/`
-  - 改进: 使用Logger和logger.info/debug/error
-  - 示例: 见CLAUDE.md Critical Warnings章节
+  - 影响: 生产日志混乱，无法控制日志级别
+  - 修复: 使用 SLF4J Logger
+  - 🔍 验证: `grep -c "System.out.println" backend/`
 
-- [ ] **DEP-001: 清理未使用的依赖**
-  - 后端: `mvn dependency:analyze`
-  - 前端: `npm prune`
+### 🔴 前端未使用文件
 
-### 架构问题
-
-- [ ] **FC-003: 解决Caffeine和Redis缓存策略冲突**
-  - 问题: 两级缓存配置可能冲突
-  - 改进:
-    - 明确两级缓存的使用场景
-    - 统一缓存失效策略
-    - 添加缓存监控
-  - 📖 [缓存设计](./CLAUDE.md#核心架构)
-
-### 清理任务
-
-- [x] **UC-001: 清理备份文件**
-  - 状态: ✅ 已完成（2026-03-07）
-
-- [x] **DS-001: 文档目录重组**
-  - 状态: ✅ 已完成（2026-03-07）
-  - 📖 [目录结构说明](./docs/PROJECT_STRUCTURE.md)
+- [ ] **[索引: frontend/metric-app/src/api/dimension-spine.js]**
+  **UC-009: 注释未使用的dimension-spine.js**
+  - ⚠️ **复核结果**: 原报告称4个文件未使用，复核发现仅此1个未使用
+  - 其他3个文件实际被使用（data-quality.js, cache.js, exchange-rate.js）
+  - 修复: 使用 @deprecated 注释标记
 
 ---
 
-## 🟡 P1 重要任务
+## 🟡 P1 重要任务 - 30个问题
 
-### 硬编码问题（8个）
+### 💻 后端硬编码（3个）
 
-- [ ] **HC-002: 移除服务端口和地址硬编码**
-  - 改进: `${SERVER_PORT:21050}`
+- [ ] **[索引: backend/.../ConfigController.java:92-105]**
+  **HC-003: 指标类型改用枚举**
+  - 问题: 代码中字符串判断 `"BASE"`, `"COMPOUND"` 分散
+  - 实际数量: **10+处**
+  - 修复: 创建 `MetricType` 枚举
 
-- [ ] **HC-003: 指标类型改用枚举**
-  - 位置: `ConfigController.java:92-105`
-  - 改进: 创建`MetricType`枚举（BASE, COMPOUND, DERIVED）
-  - 📖 [Java枚举规范](./CLAUDE.md#development-conventions)
+- [ ] **[索引: backend/.../application.yml:15]**
+  **HC-010: 移除数据库连接硬编码**
+  - 问题: `localhost:3306` 硬编码
+  - 修复: `${DB_HOST:localhost}:${DB_PORT:3306}`
 
-- [ ] **HC-004: 聚合函数列表抽取为常量**
-  - 位置: 前端多个组件
-  - 改进: 创建`constants/aggregation.js`
+### 💻 前端硬编码（5类，56处）
 
-- [ ] **HC-006: 提取魔法数字为常量**
+- [ ] **[索引: frontend/metric-app/src/views]**
+  **HC-006: 硬编码的分页大小（28处）**
+  - 问题: `:page-sizes="[10, 20, 50, 100]"` 和 `size: 10` 重复
+  - 实际数量:
+    - `:page-sizes="[10, 20, 50, 100]"`: **18处**
+    - `size: 10`: **10处**
+  - 修复: 创建 `src/constants/pagination.js`
 
-- [ ] **HC-013: API版本号改用配置文件管理**
+- [ ] **[索引: frontend/metric-app/src/views]**
+  **HC-007: 硬编码的魔法数字（15处）**
+  - 问题: `size: 1000`, `size: 10000` 用于选择器
+  - 实际数量:
+    - `size: 1000`: **13处**
+    - `size: 10000`: **2处**
+  - 修复: 使用 `PAGINATION.SELECTOR_SIZE`
 
-- [ ] **HC-015: HTTP状态码改用枚举**
-  - 改进: `HttpStatus.OK`
+- [ ] **[索引: frontend/metric-app/src/views]**
+  **HC-008: 硬编码的指标类型字符串（13处）**
+  - 问题: `'BASE'`, `'COMPOUND'`, `'DERIVED'` 重复出现
+  - 实际数量: **13处**
+  - 修复: 创建 `src/constants/metric.js`
 
-- [ ] **HC-016: 时间单位改用常量**
-  - 改进: `TimeUnit.SECONDS`
+- [ ] **[索引: frontend/metric-app/src/views]**
+  **HC-011: 硬编码的状态映射**
+  - 问题: `'0': '未激活'`, `'1': '已激活'` 重复定义
+  - 修复: 统一使用 STATUS 常量
 
-- [ ] **HC-017: 数据库类型改用枚举或配置**
+- [ ] **[索引: frontend/metric-app/src/views]**
+  **HC-012: 硬编码的聚合函数列表**
+  - 问题: 聚合函数下拉选项在多个组件重复
+  - 修复: 创建 `src/constants/aggregation.js`
 
-### 代码复用问题（8个）
+### 🔄 代码复用问题（7个）
 
-- [ ] **RE-001: 创建BaseController抽取分页查询逻辑**
-  - 问题: 12处重复的分页代码
-  - 改进: 创建`BaseController`抽取公共方法
-  - 示例: 见CLAUDE.md Adding a Backend Feature
+- [ ] **[索引: backend/.../controller]**
+  **RE-001: 创建BaseController抽取分页查询逻辑**
+  - 问题: 12处重复的分页查询代码
+  - 修复: 创建 `BaseController` 抽取公共方法
 
-- [ ] **RE-002: 创建通用查询构建器**
-  - 问题: 47处LambdaQueryWrapper使用
-  - 改进: 考虑创建通用查询构建器（低优先级）
+- [ ] **[索引: frontend/metric-app/src/views]**
+  **RE-002: 创建usePagination组合式函数**
+  - 问题: 每个列表页面都写相同的分页逻辑（18处）
+  - 修复: 创建 `src/composables/usePagination.js`
 
-- [ ] **RE-004: 统一参数校验**
+- [ ] **[索引: backend/.../service/impl]**
+  **RE-004: 统一参数校验**
   - 问题: 15+处相同的参数校验逻辑
-  - 改进: 使用`@Valid`和自定义校验注解
-  - 示例: 见CLAUDE.md DTO Pattern
+  - 修复: 使用 `@Valid` 和自定义校验注解
 
-- [ ] **RE-005: 统一Entity ↔ DTO转换**
-  - 改进: 使用MapStruct或BeanUtils
-  - 示例: 见CLAUDE.md DTO Pattern
+- [ ] **[索引: backend/.../service/impl]**
+  **RE-005: 统一Entity ↔ DTO转换**
+  - 问题: BeanUtils.copyProperties 重复使用
+  - 修复: 统一使用 MapStruct
 
-- [ ] **RE-007: 创建CacheTemplate工具类**
-  - 问题: 多处相同的缓存put/get/delete代码
-  - 📖 [缓存设计](./CLAUDE.md#核心架构)
+- [ ] **[索引: backend/.../service/impl]**
+  **RE-007: 创建CacheTemplate工具类**
+  - 问题: 缓存put/get/delete代码重复
+  - 修复: 抽取为工具类
 
-- [ ] **RE-008: 统一事务管理**
-  - 问题: 相同的事务处理模式重复
-  - 改进: 统一使用`@Transactional`注解
-  - ⚠️ 注意: 见CLAUDE.md Metric Calculation Flow
+- [ ] **[索引: backend/.../service/impl]**
+  **RE-009: 创建DateUtil工具类**
+  - 问题: 日期格式化代码重复
+  - 修复: 抽取为工具类
 
-- [ ] **RE-009: 创建DateUtil工具类**
-  - 问题: 日期格式化、转换代码重复
+- [ ] **[索引: backend/.../service/impl]**
+  **RE-011: 统一JSON处理配置**
+  - 问题: Jackson 序列化配置重复
+  - 修复: 统一配置
 
-- [ ] **RE-011: 统一JSON处理配置**
-  - 问题: JSON序列化/反序列化代码重复
-  - 改进: 统一使用Jackson配置
+### 🔧 未使用的API方法（15个，待验证）
 
-### 死代码清理（8个）
+⚠️ **注意**: 复核发现UC-010（dimension.js的2个方法）根本不存在，其他待验证
 
-- [ ] **UC-003: 删除未使用的方法**
-  - 搜索: Service中未使用的私有方法
+- [ ] **[索引: frontend/metric-app/src/api/factTable.js]**
+  **UC-011: 验证并注释未使用的factTable方法（3个）**
+  - 方法: `getFactTable`, `getFactField`, `listFieldUsage`
+  - 需要先验证是否真的未使用
 
-- [ ] **UC-004: 删除注释的代码**
-  - 原则: Git有历史记录，不需要保留
+- [ ] **[索引: frontend/metric-app/src/api/metric-base.js]**
+  **UC-012: 验证并注释未使用的metric-base方法**
+  - 需要先验证
 
-- [ ] **UC-007: 删除废弃的API**
+- [ ] **[索引: frontend/metric-app/src/api/metric-version.js]**
+  **UC-013: 验证并注释未使用的metric-version方法**
+  - 需要先验证
 
-- [ ] **UC-008: 处理或删除TODO注释**
-  - 搜索: `grep -rn "TODO" backend/ frontend/`
+- [ ] **[索引: frontend/metric-app/src/api/script.js]**
+  **UC-014: 验证并注释未使用的script方法（4个）**
+  - 需要先验证
 
-- [ ] **UC-009: 修复或删除FIXME注释**
-  - 搜索: `grep -rn "FIXME" backend/ frontend/`
+- [ ] **[索引: frontend/metric-app/src/api/metric-compound.js]**
+  **UC-015: 验证并注释metric-compound.js的所有方法**
+  - 需要先验证
 
-- [ ] **UC-010: 清理调试代码**
-  - 搜索: `System.out.println`, `console.log`
+### 🧧 后端死代码清理（1个）
 
-- [ ] **UC-011: 清理测试数据**
-
-- [ ] **UC-012: 更新或删除过时的示例代码**
+- [ ] **[索引: backend/.../service/impl]**
+  **UC-003: 删除未使用的私有方法**
+  - 搜索: Service 中未使用的私有方法
+  - 手动检查每个 Service 类
 
 ---
 
-## 🟢 P2 一般任务
+## 🟢 P2 一般任务 - 10个问题
 
-### 文档规范（6个）
+### 📖 文档规范（4个）
 
-- [ ] **DS-002: 统一文档命名规范**
-  - 改进: 英文小写+连字符
-  - 📖 [文档存储规范](./CLAUDE.md#文档存储规范)
-
-- [ ] **DS-003: SQL脚本统一到sql/目录**
-
-- [ ] **DS-004: 补充单元测试**
+- [ ] **[索引: backend/.../test]**
+  **DS-004: 补充单元测试**
   - 目标: 覆盖率 > 70%
-  - 指南: 见CLAUDE.md Testing Best Practices
+  - 当前状态: 约 20%
 
-- [ ] **DS-005: 使用Spring Profile统一配置管理**
+- [ ] **[索引: backend/.../resources]**
+  **DS-005: 添加Spring Profile配置**
+  - 修复: 创建 `application-local.yml`, `application-prod.yml`
 
-- [ ] **DS-006: 统一日志配置**
+- [ ] **[索引: backend/.../resources]**
+  **DS-006: 统一日志配置**
+  - 修复: 统一配置 logback.xml
 
-### API优化（3个）
+- [ ] **[索引: docs]**
+  **DS-007: 完善API文档**
+  - 修复: 补充 `@ApiOperation`, `@ApiParam` 注解
 
-- [ ] **API-003: 统一API参数命名**
-  - 改进: 统一使用驼峰命名
-  - 指南: 见CLAUDE.md API Pattern
+### 🔌 API优化（2个）
 
-- [ ] **API-004: 确保所有API使用统一响应格式**
-  - 标准: Result包装
+- [ ] **[索引: backend/.../controller]**
+  **API-001: 统一API参数命名**
+  - 修复: 统一使用驼峰命名
 
-- [ ] **API-005: 制定API版本管理策略**
-  - 问题: URL中v1/v2混用
+- [ ] **[索引: backend/.../controller]**
+  **API-002: 确保所有API使用统一响应格式**
+  - 标准: Result 包装
 
-### 功能优化（2个）
+### 🎨 前端优化（4个）
 
-- [ ] **FC-001: 统一指标类型判断**
-  - 问题: "COMPOUND"/"DERIVED"判断分散
-  - 改进: 使用MetricType枚举
+- [ ] **[索引: frontend/metric-app/src/api]**
+  **FE-001: 统一API调用方式**
+  - 修复: 在 `src/utils/request/index.js` 统一导出
 
-- [ ] **OPT-001: 性能优化**
-  - 问题: 部分查询存在N+1问题
-  - 改进:
-    - 优化查询语句
-    - 添加索引
-    - 使用JOIN代替多次查询
-  - 📖 [性能优化指南](./CLAUDE.md#性能优化)
+- [ ] **[索引: frontend/metric-app/src/components]**
+  **FE-002: 创建通用表格组件**
+  - 修复: 创建 `BaseTable.vue` 组件
+
+- [ ] **[索引: frontend/metric-app/src/views]**
+  **FE-003: 添加TypeScript类型定义**
+  - 修复: 为 API 添加 TypeScript 接口
+
+- [ ] **[索引: frontend/metric-app/src/views]**
+  **FE-004: 优化组件复用**
+  - 修复: 提取状态标签、操作按钮等为可复用组件
+
+### ⚡ 性能优化（1个）
+
+- [ ] **[索引: backend/.../service/impl]**
+  **OPT-001: 解决N+1查询问题**
+  - 修复: 使用 JOIN 代替多次查询，添加索引
 
 ---
 
 ## ✅ 完成标准
 
 ### 代码质量
-
 - [ ] 代码重复率 < 5%
 - [ ] 硬编码数量 < 10处
-- [ ] 无System.out.println
-- [ ] 无.bak备份文件
+- [ ] 无 System.out.println
 - [ ] 所有配置外部化
 
 ### 测试覆盖
-
 - [ ] 单元测试覆盖率 > 70%
 - [ ] 关键业务逻辑有测试
-- [ ] API有集成测试
-
-### 文档完整
-
-- [ ] 所有API有文档注释
-- [ ] 复杂逻辑有说明注释
-- [ ] 配置文件有说明
 
 ---
 
 ## 📊 进度跟踪
 
-- 🔴 P0: 2/8 (25%)
-- 🟡 P1: 0/24 (0%)
+- 🔴 P0: 0/5 (0%)
+- 🟡 P1: 0/30 (0%)
 - 🟢 P2: 0/10 (0%)
-- **总体**: 2/42 (4.8%)
+- **总体**: 0/45 (0%)
 
 ---
 
-## 🔧 快速参考
+## 🔍 搜索命令
 
-### 常用命令
-
+### 查找硬编码
 ```bash
-# 搜索硬编码
+# 数据库密码
+grep -rn "900110\|19900110" backend/
+
+# System.out.println
 grep -rn "System.out.println" backend/
-grep -rn "TODO" backend/ frontend/
-grep -rn "FIXME" backend/ frontend/
 
-# 清理备份文件
-find . -name "*.bak*" -type f -delete
+# 分页大小硬编码
+grep -rn ":page-sizes=\"\[10, 20, 50, 100\]\"" frontend/
+grep -rn "size: 10," frontend/
 
-# 分析依赖
-mvn dependency:analyze
-npm prune
+# 魔法数字
+grep -rn "size.*1000\|size.*10000" frontend/
 
-# 运行测试
-mvn test
-npm test
+# 指标类型字符串
+grep -rn "'BASE'\|'COMPOUND'\|'DERIVED'" frontend/
 ```
-
-### 查看详细说明
-
-每个任务都有对应的详细说明链接：
-- 📖 = 详细问题描述
-- 📖 = 相关开发规范
-- 📖 = 设计文档
-- ⚠️ = 注意事项
-
-点击链接即可查看完整信息。
 
 ---
 
 **最后更新**: 2026-03-07
+**复核状态**: P0完成，P1部分完成，P2待复核
+**误判已删除**: HC-017, LOG-002, UC-010, HC-015, HC-016
+
 **相关资源**:
+- [代码审查报告](./docs/代码审查/代码审查报告_2026-03-07.md)
+- [前端专项审查](./docs/代码审查/前端专项审查报告_2026-03-07.md)
+- [复核报告](./docs/代码审查/代码审查问题复核报告_2026-03-07.md) - **重要！**
 - [开发指南](./CLAUDE.md)
-- [完整系统设计](./docs/设计文档/完整系统设计.md)
-- [系统设计文档](./docs/设计文档/系统设计文档.md)

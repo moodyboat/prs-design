@@ -5,8 +5,10 @@ import com.gdgp.metric.entity.MetricDimension;
 import com.gdgp.metric.service.FieldMappingCacheService;
 import com.gdgp.metric.service.MetricComponentService;
 import com.gdgp.metric.service.MetricDimensionService;
+import com.gdgp.metric.service.ScriptGenerationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,15 +31,18 @@ public class TempInitController {
     private final FieldMappingCacheService fieldMappingCacheService;
     private final MetricComponentService metricComponentService;
     private final MetricDimensionService metricDimensionService;
+    private final ScriptGenerationService scriptGenerationService;
 
     public TempInitController(JdbcTemplate jdbcTemplate,
                               FieldMappingCacheService fieldMappingCacheService,
                               MetricComponentService metricComponentService,
-                              MetricDimensionService metricDimensionService) {
+                              MetricDimensionService metricDimensionService,
+                              @Autowired(required = false) ScriptGenerationService scriptGenerationService) {
         this.jdbcTemplate = jdbcTemplate;
         this.fieldMappingCacheService = fieldMappingCacheService;
         this.metricComponentService = metricComponentService;
         this.metricDimensionService = metricDimensionService;
+        this.scriptGenerationService = scriptGenerationService;
     }
 
     /**
@@ -892,5 +897,425 @@ public class TempInitController {
         double currentValue = 180000.00; // 2026-03-06
         double lastValue = 150000.00;     // 2026-02-06
         return ((currentValue - lastValue) / lastValue) * 100;
+    }
+
+    /**
+     * 创建dimension_relation表（修复L1脚本生成）
+     * POST /api/v1/temp/create-dimension-relation-table
+     */
+    @PostMapping("/create-dimension-relation-table")
+    public Map<String, Object> createDimensionRelationTable() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 检查表是否已存在
+            Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'ads' AND table_name = 'dimension_relation'",
+                Integer.class
+            );
+
+            if (count != null && count > 0) {
+                result.put("success", true);
+                result.put("message", "dimension_relation表已存在");
+                return result;
+            }
+
+            // 创建表
+            String createTableSql =
+                "CREATE TABLE dimension_relation (" +
+                "  id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID'," +
+                "  fact_table_code VARCHAR(100) COMMENT '事实表编码'," +
+                "  dim_table_code VARCHAR(100) COMMENT '维度表编码'," +
+                "  join_type VARCHAR(20) COMMENT 'JOIN类型(left, inner, cross)'," +
+                "  join_condition TEXT COMMENT 'JOIN条件'," +
+                "  join_order INT COMMENT 'JOIN顺序'," +
+                "  created_by VARCHAR(50) COMMENT '创建人'," +
+                "  updated_by VARCHAR(50) COMMENT '更新人'," +
+                "  created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间'," +
+                "  updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间'," +
+                "  is_deleted INT DEFAULT 0 COMMENT '逻辑删除(0:否 1:是)'," +
+                "  INDEX idx_dim_table (dim_table_code)," +
+                "  INDEX idx_is_deleted (is_deleted)" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='维度关联关系'";
+
+            jdbcTemplate.execute(createTableSql);
+
+            // 插入基础数据（dim_date表的关联）
+            String insertDataSql =
+                "INSERT INTO dimension_relation (fact_table_code, dim_table_code, join_type, join_order, created_by) VALUES " +
+                "('fact_daily_balance', 'dim_date', 'CROSS', 1, 'system')," +
+                "('fact_daily_balance', 'dim_customer', 'LEFT', 2, 'system')," +
+                "('fact_daily_balance', 'dim_product', 'LEFT', 3, 'system')," +
+                "('fact_daily_balance', 'dim_org', 'LEFT', 4, 'system')";
+
+            jdbcTemplate.execute(insertDataSql);
+
+            result.put("success", true);
+            result.put("message", "dimension_relation表创建成功");
+            result.put("recordsInserted", 4);
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "创建表失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+        }
+
+        return result;
+    }
+
+    /**
+     * 查询指标信息（调试用）
+     * POST /api/v1/temp/check-metric/{metricCode}
+     */
+    @PostMapping("/check-metric/{metricCode}")
+    public Map<String, Object> checkMetric(@PathVariable String metricCode) {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            String querySql =
+                "SELECT metric_code, metric_name, metric_level, metric_type " +
+                "FROM metric_base_info " +
+                "WHERE metric_code = ? AND is_deleted = 0";
+
+            List<Map<String, Object>> metrics = jdbcTemplate.queryForList(querySql, metricCode);
+
+            if (metrics.isEmpty()) {
+                result.put("found", false);
+                result.put("message", "指标不存在: " + metricCode);
+            } else {
+                Map<String, Object> metric = metrics.get(0);
+                result.put("found", true);
+                result.put("metric", metric);
+            }
+
+        } catch (Exception e) {
+            result.put("error", e.getMessage());
+        }
+
+        return result;
+    }
+
+    /**
+     * 创建L1脚本记录（测试用）
+     * POST /api/v1/temp/create-l1-script
+     */
+    @PostMapping("/create-l1-script")
+    public Map<String, Object> createL1Script() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 生成NPL_RATIO的SQL
+            String sql = scriptGenerationService.generateMetricSql("NPL_RATIO");
+
+            // 插入脚本记录
+            String insertSql =
+                "INSERT INTO metric_script " +
+                "(script_code, script_name, metric_code, metric_level, script_content, script_type, is_active, created_by, created_time, is_deleted) " +
+                "VALUES " +
+                "('SCRIPT_NPL_RATIO_TEST', '测试L1脚本-不良贷款率', 'NPL_RATIO', 1, ?, 'AUTO', 1, 'system', NOW(), 0)";
+
+            jdbcTemplate.update(insertSql, sql);
+
+            result.put("success", true);
+            result.put("message", "L1脚本创建成功");
+            result.put("sqlLength", sql.length());
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "创建失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+        }
+
+        return result;
+    }
+
+    /**
+     * 修复L1脚本Level问题
+     * POST /api/v1/temp/fix-l1-scripts
+     */
+    @PostMapping("/fix-l1-scripts")
+    public Map<String, Object> fixL1Scripts() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            String[] l1Metrics = {
+                "DEPOSIT_YOY_GROWTH", "LOAN_YOY_GROWTH", "NET_INTEREST_INCOME",
+                "INTEREST_SPREAD", "LOAN_STRUCT_RATIO", "FEE_INCOME_RATIO",
+                "NPL_RATIO", "LOAN_DEPOSIT_RATIO", "TOTAL_YIELD_RATIO",
+                "DEPOSIT_STRUCT_RATIO"
+            };
+
+            int fixed = 0;
+            for (String metricCode : l1Metrics) {
+                // 删除旧的Level=0脚本
+                String deleteSql = "DELETE FROM metric_script WHERE metric_code = ? AND metric_level = 0";
+                int deleted = jdbcTemplate.update(deleteSql, metricCode);
+
+                // 生成新的SQL并创建Level=1脚本
+                String sql = scriptGenerationService.generateMetricSql(metricCode);
+                String insertSql =
+                    "INSERT INTO metric_script " +
+                    "(script_code, script_name, metric_code, metric_level, script_content, script_type, is_active, created_by, created_time, is_deleted) " +
+                    "VALUES " +
+                    "('SCRIPT_" + metricCode + "_" + System.currentTimeMillis() + "', " +
+                    "'指标-L1-" + metricCode + "', " +
+                    "'" + metricCode + "', " +
+                    "1, ?, 'AUTO', 1, 'system', NOW(), 0)";
+
+                jdbcTemplate.update(insertSql, sql);
+                fixed++;
+            }
+
+            result.put("success", true);
+            result.put("message", "修复完成");
+            result.put("fixed", fixed);
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "修复失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+        }
+
+        return result;
+    }
+
+    /**
+     * 插入事实表测试数据
+     * POST /api/v1/temp/insert-fact-test-data
+     */
+    @PostMapping("/insert-fact-test-data")
+    public Map<String, Object> insertFactTestData() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 1. 清空现有测试数据
+            jdbcTemplate.update("DELETE FROM fact_daily_balance WHERE balance_date >= '2024-01-01'");
+
+            // 2. 插入测试数据（模拟银行存款和贷款业务）
+            // 测试日期：2024-01-01 到 2024-01-05
+            String[] dates = {"2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"};
+
+            int totalInserted = 0;
+
+            for (String date : dates) {
+                // 模拟多个客户、多个产品的存款和贷款数据
+                // 客户：1-5号客户
+                // 产品：1-3号产品（1=活期存款，2=定期存款，3=贷款）
+                // 机构：1-2号机构
+
+                for (int customerId = 1; customerId <= 5; customerId++) {
+                    for (int productId = 1; productId <= 3; productId++) {
+                        for (int orgId = 1; orgId <= 2; orgId++) {
+                            // account_type: 1=存款，2=贷款
+                            for (int accountType = 1; accountType <= 2; accountType++) {
+                                // 生成随机余额数据
+                                double balance = 0;
+
+                                if (accountType == 1) {  // 存款
+                                    // 活期存款(product_id=1): 10万-50万
+                                    // 定期存款(product_id=2): 50万-200万
+                                    if (productId == 1) {
+                                        balance = 100000 + Math.random() * 400000;
+                                    } else if (productId == 2) {
+                                        balance = 500000 + Math.random() * 1500000;
+                                    }
+                                } else {  // 贷款
+                                    // 贷款(product_id=3): 100万-500万
+                                    if (productId == 3) {
+                                        balance = 1000000 + Math.random() * 4000000;
+                                    }
+                                }
+
+                                // 只有 productId 和 accountType 匹配时才有数据
+                                if ((accountType == 1 && productId <= 2) ||
+                                    (accountType == 2 && productId == 3)) {
+
+                                    String insertSql = String.format(
+                                        "INSERT INTO fact_daily_balance " +
+                                        "(customer_id, product_id, org_id, account_type, balance, balance_date) " +
+                                        "VALUES (%d, %d, %d, %d, %.2f, '%s')",
+                                        customerId, productId, orgId, accountType, balance, date
+                                    );
+
+                                    jdbcTemplate.update(insertSql);
+                                    totalInserted++;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            result.put("success", true);
+            result.put("message", "测试数据插入成功");
+            result.put("totalInserted", totalInserted);
+
+            // 3. 查询并返回数据摘要
+            Map<String, Object> summary = jdbcTemplate.queryForMap(
+                "SELECT " +
+                "  COUNT(*) as total_records, " +
+                "  COUNT(DISTINCT balance_date) as date_count, " +
+                "  COUNT(DISTINCT customer_id) as customer_count, " +
+                "  SUM(CASE WHEN account_type = 1 THEN balance ELSE 0 END) as total_deposit, " +
+                "  SUM(CASE WHEN account_type = 2 THEN balance ELSE 0 END) as total_loan " +
+                "FROM fact_daily_balance " +
+                "WHERE balance_date >= '2024-01-01'"
+            );
+
+            result.put("summary", summary);
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "插入失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 插入事实表测试数据（简化版）
+     * POST /api/v1/temp/insert-test-data-simple
+     */
+    @PostMapping("/insert-test-data-simple")
+    public Map<String, Object> insertTestDataSimple() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 1. 清空现有测试数据
+            int deleted = jdbcTemplate.update("DELETE FROM fact_daily_balance WHERE balance_date >= '2024-01-01'");
+
+            // 2. 插入存款数据（account_type=1）
+            String[][] depositData = {
+                {"1", "1", "1", "150000.00", "2024-01-01"},
+                {"1", "2", "1", "800000.00", "2024-01-01"},
+                {"2", "1", "1", "200000.00", "2024-01-01"},
+                {"2", "2", "1", "1200000.00", "2024-01-01"},
+                {"3", "1", "1", "180000.00", "2024-01-01"},
+                {"3", "2", "1", "900000.00", "2024-01-01"},
+                {"4", "1", "2", "250000.00", "2024-01-01"},
+                {"4", "2", "2", "1500000.00", "2024-01-01"},
+                {"5", "1", "2", "300000.00", "2024-01-01"},
+                {"5", "2", "2", "1000000.00", "2024-01-01"},
+                {"1", "1", "1", "155000.00", "2024-01-02"},
+                {"1", "2", "1", "810000.00", "2024-01-02"},
+                {"2", "1", "1", "205000.00", "2024-01-02"},
+                {"2", "2", "1", "1210000.00", "2024-01-02"},
+                {"3", "1", "1", "185000.00", "2024-01-02"},
+                {"3", "2", "1", "910000.00", "2024-01-02"},
+                {"4", "1", "2", "255000.00", "2024-01-02"},
+                {"4", "2", "2", "1510000.00", "2024-01-02"},
+                {"5", "1", "2", "305000.00", "2024-01-02"},
+                {"5", "2", "2", "1010000.00", "2024-01-02"},
+                {"1", "1", "1", "160000.00", "2024-01-03"},
+                {"1", "2", "1", "820000.00", "2024-01-03"},
+                {"2", "1", "1", "210000.00", "2024-01-03"},
+                {"2", "2", "1", "1220000.00", "2024-01-03"},
+                {"3", "1", "1", "190000.00", "2024-01-03"},
+                {"3", "2", "1", "920000.00", "2024-01-03"},
+                {"4", "1", "2", "260000.00", "2024-01-03"},
+                {"4", "2", "2", "1520000.00", "2024-01-03"},
+                {"5", "1", "2", "310000.00", "2024-01-03"},
+                {"5", "2", "2", "1020000.00", "2024-01-03"}
+            };
+
+            int depositInserted = 0;
+            for (String[] data : depositData) {
+                String sql = String.format(
+                    "INSERT INTO fact_daily_balance (customer_id, product_id, org_id, account_type, balance, balance_date) VALUES (%s, %s, %s, 1, %s, '%s')",
+                    data[0], data[1], data[2], data[3], data[4]
+                );
+                jdbcTemplate.update(sql);
+                depositInserted++;
+            }
+
+            // 3. 插入正常贷款数据（account_type=2, product_id=3）
+            String[][] normalLoanData = {
+                {"1", "3", "1", "2000000.00", "2024-01-01"},
+                {"2", "3", "1", "2500000.00", "2024-01-01"},
+                {"3", "3", "1", "1800000.00", "2024-01-01"},
+                {"1", "3", "1", "2050000.00", "2024-01-02"},
+                {"2", "3", "1", "2550000.00", "2024-01-02"},
+                {"3", "3", "1", "1850000.00", "2024-01-02"},
+                {"1", "3", "1", "2100000.00", "2024-01-03"},
+                {"2", "3", "1", "2600000.00", "2024-01-03"},
+                {"3", "3", "1", "1900000.00", "2024-01-03"},
+                {"4", "3", "2", "3000000.00", "2024-01-01"},
+                {"5", "3", "2", "3500000.00", "2024-01-01"},
+                {"4", "3", "2", "3050000.00", "2024-01-02"},
+                {"5", "3", "2", "3550000.00", "2024-01-02"},
+                {"4", "3", "2", "3100000.00", "2024-01-03"},
+                {"5", "3", "2", "3600000.00", "2024-01-03"}
+            };
+
+            int loanInserted = 0;
+            for (String[] data : normalLoanData) {
+                String sql = String.format(
+                    "INSERT INTO fact_daily_balance (customer_id, product_id, org_id, account_type, balance, balance_date) VALUES (%s, %s, %s, 2, %s, '%s')",
+                    data[0], data[1], data[2], data[3], data[4]
+                );
+                jdbcTemplate.update(sql);
+                loanInserted++;
+            }
+
+            // 4. 插入不良贷款数据（客户6-10）
+            String[][] nplLoanData = {
+                {"6", "3", "1", "500000.00", "2024-01-01"},
+                {"7", "3", "1", "800000.00", "2024-01-01"},
+                {"8", "3", "2", "600000.00", "2024-01-01"},
+                {"6", "3", "1", "510000.00", "2024-01-02"},
+                {"7", "3", "1", "810000.00", "2024-01-02"},
+                {"8", "3", "2", "610000.00", "2024-01-02"},
+                {"6", "3", "1", "520000.00", "2024-01-03"},
+                {"7", "3", "1", "820000.00", "2024-01-03"},
+                {"8", "3", "2", "620000.00", "2024-01-03"},
+                {"9", "3", "2", "400000.00", "2024-01-01"},
+                {"10", "3", "2", "700000.00", "2024-01-01"},
+                {"9", "3", "2", "410000.00", "2024-01-02"},
+                {"10", "3", "2", "710000.00", "2024-01-02"},
+                {"9", "3", "2", "420000.00", "2024-01-03"},
+                {"10", "3", "2", "720000.00", "2024-01-03"}
+            };
+
+            int nplInserted = 0;
+            for (String[] data : nplLoanData) {
+                String sql = String.format(
+                    "INSERT INTO fact_daily_balance (customer_id, product_id, org_id, account_type, balance, balance_date) VALUES (%s, %s, %s, 2, %s, '%s')",
+                    data[0], data[1], data[2], data[3], data[4]
+                );
+                jdbcTemplate.update(sql);
+                nplInserted++;
+            }
+
+            // 5. 查询并返回数据摘要
+            Map<String, Object> summary = jdbcTemplate.queryForMap(
+                "SELECT " +
+                "  COUNT(*) as total_records, " +
+                "  COUNT(DISTINCT balance_date) as date_count, " +
+                "  COUNT(DISTINCT customer_id) as customer_count, " +
+                "  SUM(CASE WHEN account_type = 1 THEN balance ELSE 0 END) as total_deposit, " +
+                "  SUM(CASE WHEN account_type = 2 THEN balance ELSE 0 END) as total_loan, " +
+                "  SUM(CASE WHEN customer_id IN (6,7,8,9,10) AND account_type = 2 THEN balance ELSE 0 END) as npl_balance " +
+                "FROM fact_daily_balance " +
+                "WHERE balance_date >= '2024-01-01'"
+            );
+
+            result.put("success", true);
+            result.put("message", "测试数据插入成功");
+            result.put("deleted", deleted);
+            result.put("depositInserted", depositInserted);
+            result.put("loanInserted", loanInserted);
+            result.put("nplInserted", nplInserted);
+            result.put("summary", summary);
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "插入失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+            e.printStackTrace();
+        }
+
+        return result;
     }
 }
