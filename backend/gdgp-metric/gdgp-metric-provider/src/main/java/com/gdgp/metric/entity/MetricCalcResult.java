@@ -18,10 +18,18 @@ public class MetricCalcResult {
     private String formulaExpression;
     private String componentMetricIds;
 
-    @TableField("etl_date")
+    // 数据日期（业务日期，单独字段因为极其常用）
+    @TableField("data_date")
     private LocalDate dataDate;
 
+    // ETL日期（数据处理日期）
+    @TableField("etl_date")
+    private LocalDate etlDate;
+
+    // 维度值（JSON格式存储所有维度，如：{"customer_no": "C001", "product_id": "P001"}）
     private String dimensionValues;
+
+    // 维度哈希值（MD5，用于去重）
     @TableField("dimension_hash")
     private String dimensionHash;
     private BigDecimal metricValue;
@@ -52,6 +60,8 @@ public class MetricCalcResult {
     public void setComponentMetricIds(String componentMetricIds) { this.componentMetricIds = componentMetricIds; }
     public LocalDate getDataDate() { return dataDate; }
     public void setDataDate(LocalDate dataDate) { this.dataDate = dataDate; }
+    public LocalDate getEtlDate() { return etlDate; }
+    public void setEtlDate(LocalDate etlDate) { this.etlDate = etlDate; }
     public String getDimensionValues() { return dimensionValues; }
     public void setDimensionValues(String dimensionValues) { this.dimensionValues = dimensionValues; }
     public String getDimensionHash() { return dimensionHash; }

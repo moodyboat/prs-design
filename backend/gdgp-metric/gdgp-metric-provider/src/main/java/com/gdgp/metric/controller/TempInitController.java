@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -126,6 +127,100 @@ public class TempInitController {
         } catch (Exception e) {
             result.put("success", false);
             result.put("error", e.getMessage());
+        }
+
+        return result;
+    }
+
+    /**
+     * 初始化维度表的测试数据
+     * 插入dim_date, dim_customer, dim_product, dim_organization的实际数据
+     */
+    @PostMapping("/init-dimension-data")
+    public Map<String, Object> initDimensionData() {
+        Map<String, Object> result = new HashMap<>();
+        int totalInserted = 0;
+        Map<String, Integer> tableStats = new HashMap<>();
+
+        try {
+            // 1. 初始化dim_date日期维度数据（2024-01-01到2024-01-03）
+            String[] dateData = {
+                "INSERT INTO dim_date (date_id, date_value, year, month) VALUES (1, '2024-01-01', 2024, 1)",
+                "INSERT INTO dim_date (date_id, date_value, year, month) VALUES (2, '2024-01-02', 2024, 1)",
+                "INSERT INTO dim_date (date_id, date_value, year, month) VALUES (3, '2024-01-03', 2024, 1)"
+            };
+
+            for (String sql : dateData) {
+                try {
+                    int count = jdbcTemplate.update(sql);
+                    totalInserted += count;
+                } catch (Exception e) {
+                    // 忽略重复数据错误
+                }
+            }
+            tableStats.put("dim_date", dateData.length);
+
+            // 2. 初始化dim_customer客户维度数据（customer_id 1-5）
+            String[] customerData = {
+                "INSERT INTO dim_customer (customer_id, customer_name, customer_type, customer_level) VALUES (1, '企业客户A', '企业', 'VIP')",
+                "INSERT INTO dim_customer (customer_id, customer_name, customer_type, customer_level) VALUES (2, '企业客户B', '企业', '普通')",
+                "INSERT INTO dim_customer (customer_id, customer_name, customer_type, customer_level) VALUES (3, '企业客户C', '企业', 'VIP')",
+                "INSERT INTO dim_customer (customer_id, customer_name, customer_type, customer_level) VALUES (4, '个人客户A', '个人', 'VIP')",
+                "INSERT INTO dim_customer (customer_id, customer_name, customer_type, customer_level) VALUES (5, '个人客户B', '个人', '普通')"
+            };
+
+            for (String sql : customerData) {
+                try {
+                    int count = jdbcTemplate.update(sql);
+                    totalInserted += count;
+                } catch (Exception e) {
+                    // 忽略重复数据错误
+                }
+            }
+            tableStats.put("dim_customer", customerData.length);
+
+            // 3. 初始化dim_product产品维度数据（product_id 1-3）
+            String[] productData = {
+                "INSERT INTO dim_product (product_id, product_name) VALUES (1, '活期存款')",
+                "INSERT INTO dim_product (product_id, product_name) VALUES (2, '定期存款')",
+                "INSERT INTO dim_product (product_id, product_name) VALUES (3, '贷款')"
+            };
+
+            for (String sql : productData) {
+                try {
+                    int count = jdbcTemplate.update(sql);
+                    totalInserted += count;
+                } catch (Exception e) {
+                    // 忽略重复数据错误
+                }
+            }
+            tableStats.put("dim_product", productData.length);
+
+            // 4. 初始化dim_organization机构维度数据（org_id 1-2）
+            String[] orgData = {
+                "INSERT INTO dim_organization (org_id, org_name, org_level) VALUES (1, '总行', '1')",
+                "INSERT INTO dim_organization (org_id, org_name, org_level) VALUES (2, '分行', '2')"
+            };
+
+            for (String sql : orgData) {
+                try {
+                    int count = jdbcTemplate.update(sql);
+                    totalInserted += count;
+                } catch (Exception e) {
+                    // 忽略重复数据错误
+                }
+            }
+            tableStats.put("dim_organization", orgData.length);
+
+            result.put("success", true);
+            result.put("totalInserted", totalInserted);
+            result.put("tableStats", tableStats);
+            result.put("message", "维度表测试数据初始化完成");
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("error", e.getMessage());
+            e.printStackTrace();
         }
 
         return result;
@@ -1223,8 +1318,8 @@ public class TempInitController {
             int depositInserted = 0;
             for (String[] data : depositData) {
                 String sql = String.format(
-                    "INSERT INTO fact_daily_balance (customer_id, product_id, org_id, account_type, balance, balance_date) VALUES (%s, %s, %s, 1, %s, '%s')",
-                    data[0], data[1], data[2], data[3], data[4]
+                    "INSERT INTO fact_daily_balance (customer_id, product_id, org_id, account_type, balance, balance_date, data_date) VALUES (%s, %s, %s, 1, %s, '%s', '%s')",
+                    data[0], data[1], data[2], data[3], data[4], data[4]
                 );
                 jdbcTemplate.update(sql);
                 depositInserted++;
@@ -1252,8 +1347,8 @@ public class TempInitController {
             int loanInserted = 0;
             for (String[] data : normalLoanData) {
                 String sql = String.format(
-                    "INSERT INTO fact_daily_balance (customer_id, product_id, org_id, account_type, balance, balance_date) VALUES (%s, %s, %s, 2, %s, '%s')",
-                    data[0], data[1], data[2], data[3], data[4]
+                    "INSERT INTO fact_daily_balance (customer_id, product_id, org_id, account_type, balance, balance_date, data_date) VALUES (%s, %s, %s, 2, %s, '%s', '%s')",
+                    data[0], data[1], data[2], data[3], data[4], data[4]
                 );
                 jdbcTemplate.update(sql);
                 loanInserted++;
@@ -1318,4 +1413,363 @@ public class TempInitController {
 
         return result;
     }
+
+    /**
+     * 修复metric_calc_result表结构
+     * 添加缺失的data_date字段和索引
+     */
+    @PostMapping("/fix-metric-calc-result-table")
+    public Map<String, Object> fixMetricCalcResultTable() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 1. 检查data_date字段是否存在
+            Integer columnExists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.columns " +
+                "WHERE table_schema = 'ads' AND table_name = 'metric_calc_result' AND column_name = 'data_date'",
+                Integer.class
+            );
+
+            if (columnExists != null && columnExists > 0) {
+                result.put("success", true);
+                result.put("message", "data_date字段已存在，无需修复");
+                return result;
+            }
+
+            // 2. 添加data_date字段
+            jdbcTemplate.update(
+                "ALTER TABLE metric_calc_result " +
+                "ADD COLUMN data_date DATE COMMENT '数据日期' AFTER dimension_values"
+            );
+
+            // 3. 添加索引
+            jdbcTemplate.update(
+                "ALTER TABLE metric_calc_result " +
+                "ADD INDEX idx_data_date (data_date)"
+            );
+
+            result.put("success", true);
+            result.put("message", "metric_calc_result表结构修复成功");
+            result.put("changes", Arrays.asList(
+                "添加data_date字段",
+                "添加idx_data_date索引"
+            ));
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "修复失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 修复fact_daily_balance事实表结构
+     * 添加缺失的data_date字段
+     */
+    @PostMapping("/fix-fact-daily-balance-table")
+    public Map<String, Object> fixFactDailyBalanceTable() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 1. 检查data_date字段是否存在
+            Integer columnExists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.columns " +
+                "WHERE table_schema = 'ads' AND table_name = 'fact_daily_balance' AND column_name = 'data_date'",
+                Integer.class
+            );
+
+            if (columnExists != null && columnExists > 0) {
+                result.put("success", true);
+                result.put("message", "data_date字段已存在，无需修复");
+                return result;
+            }
+
+            // 2. 添加data_date字段
+            jdbcTemplate.update(
+                "ALTER TABLE fact_daily_balance " +
+                "ADD COLUMN data_date DATE COMMENT '数据日期' AFTER balance_date"
+            );
+
+            // 3. 更新现有数据的data_date值（使用balance_date的值）
+            jdbcTemplate.update(
+                "UPDATE fact_daily_balance SET data_date = balance_date WHERE data_date IS NULL"
+            );
+
+            result.put("success", true);
+            result.put("message", "fact_daily_balance表结构修复成功");
+            result.put("changes", Arrays.asList(
+                "添加data_date字段",
+                "更新现有数据的data_date值"
+            ));
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "修复失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 修复fact_daily_balance事实表字段映射配置
+     * 将data_date维度字段正确映射到balance_date列
+     */
+    @PostMapping("/fix-fact-table-field-mapping")
+    public Map<String, Object> fixFactTableFieldMapping() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 1. 删除错误的data_date字段配置
+            int deleted = jdbcTemplate.update(
+                "DELETE FROM data_field_def WHERE table_code = 'fact_daily_balance' AND field_code = 'data_date'"
+            );
+
+            // 2. 检查是否已存在正确配置
+            Integer exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM data_field_def WHERE table_code = 'fact_daily_balance' AND field_code = 'data_date'",
+                Integer.class
+            );
+
+            if (exists == null || exists == 0) {
+                // 3. 插入正确的字段映射配置（不包含column_name_cn，避免字段不存在问题）
+                jdbcTemplate.update(
+                    "INSERT INTO data_field_def (table_code, field_code, column_name, data_type, is_active, created_by, created_time, is_deleted) " +
+                    "VALUES ('fact_daily_balance', 'data_date', 'balance_date', 'date', 1, 'system', NOW(), 0)"
+                );
+            }
+
+            // 4. 清除字段映射缓存
+            fieldMappingCacheService.invalidateAll();
+
+            // 5. 验证修复结果
+            Map<String, String> mappings = fieldMappingCacheService.getFieldMappings("fact_daily_balance");
+            String dataDateColumn = mappings.get("data_date");
+
+            result.put("success", true);
+            result.put("message", "字段映射配置修复成功");
+            result.put("deleted", deleted);
+            result.put("data_date_mapping", dataDateColumn);
+            result.put("all_mappings", mappings);
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "修复失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 更新 metric_calc_result 表结构到 v1.3
+     * 添加缺失字段并修正字段类型
+     */
+    @PostMapping("/update-metric-calc-result-schema")
+    public Map<String, Object> updateMetricCalcResultSchema() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 1. 添加 metric_level 字段
+            try {
+                jdbcTemplate.update(
+                    "ALTER TABLE metric_calc_result " +
+                    "ADD COLUMN metric_level INT DEFAULT 0 COMMENT '指标层级(0:L0基础, 1:L1复合, 2:L2复合)' AFTER metric_name"
+                );
+                result.put("metric_level", "已添加");
+            } catch (Exception e) {
+                result.put("metric_level", "已存在或添加失败: " + e.getMessage());
+            }
+
+            // 2. 添加 metric_type 字段
+            try {
+                jdbcTemplate.update(
+                    "ALTER TABLE metric_calc_result " +
+                    "ADD COLUMN metric_type VARCHAR(50) COMMENT '指标类型(BASE/COMPOUND)' AFTER metric_level"
+                );
+                result.put("metric_type", "已添加");
+            } catch (Exception e) {
+                result.put("metric_type", "已存在或添加失败: " + e.getMessage());
+            }
+
+            // 3. 添加 formula_expression 字段
+            try {
+                jdbcTemplate.update(
+                    "ALTER TABLE metric_calc_result " +
+                    "ADD COLUMN formula_expression TEXT COMMENT '公式表达式(复合指标)' AFTER metric_type"
+                );
+                result.put("formula_expression", "已添加");
+            } catch (Exception e) {
+                result.put("formula_expression", "已存在或添加失败: " + e.getMessage());
+            }
+
+            // 4. 添加 component_metric_ids 字段
+            try {
+                jdbcTemplate.update(
+                    "ALTER TABLE metric_calc_result " +
+                    "ADD COLUMN component_metric_ids VARCHAR(500) COMMENT '组成指标ID列表(复合指标,逗号分隔)' AFTER formula_expression"
+                );
+                result.put("component_metric_ids", "已添加");
+            } catch (Exception e) {
+                result.put("component_metric_ids", "已存在或添加失败: " + e.getMessage());
+            }
+
+            // 5. 添加 dimension_hash 字段
+            try {
+                jdbcTemplate.update(
+                    "ALTER TABLE metric_calc_result " +
+                    "ADD COLUMN dimension_hash VARCHAR(32) COMMENT '维度哈希值(MD5,用于去重)' AFTER dimension_values"
+                );
+                result.put("dimension_hash", "已添加");
+            } catch (Exception e) {
+                result.put("dimension_hash", "已存在或添加失败: " + e.getMessage());
+            }
+
+            // 6. 添加 updated_time 字段
+            try {
+                jdbcTemplate.update(
+                    "ALTER TABLE metric_calc_result " +
+                    "ADD COLUMN updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间' AFTER created_time"
+                );
+                result.put("updated_time", "已添加");
+            } catch (Exception e) {
+                result.put("updated_time", "已存在或添加失败: " + e.getMessage());
+            }
+
+            // 7. 添加索引
+            try {
+                jdbcTemplate.update("CREATE INDEX idx_dimension_hash ON metric_calc_result(dimension_hash)");
+                result.put("idx_dimension_hash", "已创建");
+            } catch (Exception e) {
+                result.put("idx_dimension_hash", "已存在或创建失败: " + e.getMessage());
+            }
+
+            try {
+                jdbcTemplate.update("CREATE INDEX idx_metric_date ON metric_calc_result(metric_code, data_date)");
+                result.put("idx_metric_date", "已创建");
+            } catch (Exception e) {
+                result.put("idx_metric_date", "已存在或创建失败: " + e.getMessage());
+            }
+
+            // 8. 验证表结构
+            List<Map<String, Object>> columns = jdbcTemplate.queryForList("DESCRIBE metric_calc_result");
+
+            result.put("success", true);
+            result.put("message", "metric_calc_result 表结构更新完成");
+            result.put("table_columns", columns);
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "更新失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 查询 metric_calc_result 表中的数据
+     * 用于验证 L0 层指标计算结果
+     */
+    @PostMapping("/query-metric-calc-results")
+    public Map<String, Object> queryMetricCalcResults() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 查询所有结果
+            List<Map<String, Object>> results = jdbcTemplate.queryForList(
+                "SELECT * FROM metric_calc_result WHERE is_deleted = 0 ORDER BY id DESC LIMIT 10"
+            );
+
+            // 统计数量
+            Integer totalCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM metric_calc_result WHERE is_deleted = 0",
+                Integer.class
+            );
+
+            // 按指标分组统计
+            List<Map<String, Object>> statsByMetric = jdbcTemplate.queryForList(
+                "SELECT metric_code, COUNT(*) as count, SUM(metric_value) as total_value " +
+                "FROM metric_calc_result WHERE is_deleted = 0 " +
+                "GROUP BY metric_code"
+            );
+
+            result.put("success", true);
+            result.put("total_count", totalCount);
+            result.put("records", results);
+            result.put("stats_by_metric", statsByMetric);
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "查询失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 统计每个指标的维度组合详情
+     */
+    @PostMapping("/metric-dimension-stats")
+    public Map<String, Object> getMetricDimensionStats() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 查询所有指标的统计信息
+            List<Map<String, Object>> stats = jdbcTemplate.queryForList(
+                "SELECT metric_code, " +
+                "  COUNT(*) as total_records, " +
+                "  COUNT(DISTINCT dimension_values) as unique_dimensions, " +
+                "  COUNT(DISTINCT data_date) as unique_dates, " +
+                "  SUM(CASE WHEN metric_value IS NOT NULL THEN 1 ELSE 0 END) as has_value_count, " +
+                "  MIN(data_date) as min_date, " +
+                "  MAX(data_date) as max_date " +
+                "FROM metric_calc_result " +
+                "WHERE is_deleted = 0 " +
+                "GROUP BY metric_code " +
+                "ORDER BY total_records DESC"
+            );
+
+            // 为每个指标获取维度示例
+            for (Map<String, Object> stat : stats) {
+                String metricCode = (String) stat.get("metric_code");
+
+                // 查询前3个维度组合示例
+                List<Map<String, Object>> examples = jdbcTemplate.queryForList(
+                    "SELECT dimension_values, COUNT(*) as count " +
+                    "FROM metric_calc_result " +
+                    "WHERE metric_code = ? AND is_deleted = 0 " +
+                    "GROUP BY dimension_values " +
+                    "ORDER BY count DESC " +
+                    "LIMIT 3",
+                    metricCode
+                );
+
+                stat.put("dimension_examples", examples);
+            }
+
+            result.put("success", true);
+            result.put("stats", stats);
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("message", "查询失败: " + e.getMessage());
+            result.put("error", e.getClass().getSimpleName());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 修复事实表字段映射 - 将balance_date列关联到data_date维度字段
+     */
 }

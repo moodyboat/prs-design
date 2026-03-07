@@ -285,7 +285,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         // 5.3 添加INSERT语句
         sql.append("INSERT INTO metric_calc_result (\n");
         sql.append("  metric_code, metric_name, metric_level, metric_type,\n");
-        sql.append("  formula_expression, component_metric_ids, etl_date,\n");
+        sql.append("  formula_expression, component_metric_ids, data_date, etl_date,\n");
         sql.append("  dimension_values, dimension_hash, metric_value, is_deleted\n");
         sql.append(")\n");
 
@@ -301,6 +301,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
         // 5.5 构建维度子查询（CROSS JOIN）
         if (!dimensions.isEmpty()) {
             // 生成维度CROSS JOIN子查询
+            sql.append("  CAST('${etl_date}' AS DATE) as data_date,\n");
             sql.append("  CAST('${etl_date}' AS DATE) as etl_date,\n");
             sql.append("  JSON_OBJECT(");
             for (int i = 0; i < dimensions.size(); i++) {
@@ -326,6 +327,7 @@ public class MetricBaseInfoServiceImpl extends ServiceImpl<MetricBaseInfoMapper,
             sql.append(")) as dimension_hash,\n");
         } else {
             // 无维度情况
+            sql.append("  CAST('${etl_date}' AS DATE) as data_date,\n");
             sql.append("  CAST('${etl_date}' AS DATE) as etl_date,\n");
             sql.append("  NULL as dimension_values,\n");
             sql.append("  NULL as dimension_hash,\n");

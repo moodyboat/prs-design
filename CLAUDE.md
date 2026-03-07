@@ -147,6 +147,380 @@ git diff --name-only
 
 ---
 
+### 5. 📏 Pre-Calculation Validation Checklist
+**Symptom:** Metric calculation returns true but "影响行数: 0"
+
+**MANDATORY checks BEFORE calculating metrics:**
+
+**A. Dimension Data Validation:**
+```bash
+# 1. Check ALL required dimension tables have data
+echo "Checking dimension data..."
+curl -s "http://localhost:21050/v1/dimension/table/list" | python3 -m json.tool | grep -E "table_code|tableName"
+
+# 2. For each dimension in metric, verify data exists
+# Example: metric uses data_date dimension
+mysql -u root -p900110 ads -e "SELECT COUNT(*) FROM dim_date WHERE date_value >= '2024-01-01';"
+
+# Expected: COUNT(*) > 0
+```
+
+**B. Field Mapping Validation:**
+```bash
+# 1. Test field mapping for fact table
+curl -X POST "http://localhost:21050/api/v1/temp/test-field-mapping" \
+  -H "Content-Type: application/json" \
+  -d '{"tableCode": "fact_daily_balance"}'
+
+# 2. Verify required dimension fields exist
+# Expected output should include:
+# "data_date": "balance_date"  (or appropriate column name)
+```
+
+**C. Fact Table Data Validation:**
+```bash
+# 1. Check fact table has data for target date
+mysql -u root -p900110 ads -e "SELECT COUNT(*) FROM fact_daily_balance WHERE balance_date >= '2024-01-01';"
+
+# 2. Verify required columns exist
+DESCRIBE fact_daily_balance;
+# Should show: customer_id, product_id, org_id, balance, balance_date, data_date
+```
+
+**D. Configuration Completeness Check:**
+```bash
+# Complete validation script
+echo "=== Metric Calculation Pre-Check ==="
+
+echo "1. Dimension data:"
+for dim in "dim_date" "dim_customer" "dim_product" "dim_organization"; do
+  count=$(mysql -u root -p900110 ads -sN -e "SELECT COUNT(*) FROM $dim" 2>/dev/null)
+  echo "  $dim: $count records"
+  if [ "$count" -eq 0 ]; then
+    echo "  ❌ ERROR: $dim is empty! Run: curl -X POST http://localhost:21050/api/v1/temp/init-dimension-data"
+  fi
+done
+
+echo ""
+echo "2. Field mappings:"
+curl -s -X POST "http://localhost:21050/api/v1/temp/test-field-mapping" \
+  -H "Content-Type: application/json" \
+  -d '{"tableCode": "fact_daily_balance"}' | python3 -m json.tool | grep -E "data_date|balance_date"
+
+echo ""
+echo "3. Fact table data:"
+count=$(mysql -u root -p900110 ads -sN -e "SELECT COUNT(*) FROM fact_daily_balance WHERE balance_date >= '2024-01-01'" 2>/dev/null)
+echo "  fact_daily_balance records: $count"
+
+if [ "$count" -eq 0 ]; then
+  echo "  ❌ ERROR: No fact data! Run: curl -X POST http://localhost:21050/api/v1/temp/insert-test-data-simple"
+fi
+
+echo ""
+echo "=== Pre-Check Complete ==="
+```
+
+**Rule:**
+- NEVER calculate metrics without completing validation checklist
+- "影响行数: 0" means SQL logic problem, NOT INSERT problem
+- Use validation checklist BEFORE investigating code issues
+
+---
+
+### 6. 🗂️ metric_calc_result Table Structure Design (CRITICAL)
+
+**Symptom:** Incorrectly adding individual dimension fields to metric_calc_result table
+
+**Core Design Principle:**
+
+```
+metric_calc_result 表结构设计原则：
+
+✅ data_date - 单独字段（因为极其常用）
+✅ dimension_values - JSON格式字段（存储所有其他维度）
+❌ 其他维度 - 禁止单独存储为独立字段
+```
+
+**Table Structure:**
+```sql
+CREATE TABLE metric_calc_result (
+  id BIGINT PRIMARY KEY,
+  metric_code VARCHAR(100),
+  metric_name VARCHAR(200),
+
+  -- 唯一单独存储的维度字段（因为极其常用）
+  data_date DATE,
+
+  -- 所有其他维度存储在JSON中
+  dimension_values JSON,        -- 格式: {"customer_no": "C001", "product_id": "P001"}
+  dimension_hash VARCHAR(32),   -- MD5 hash of dimension_values
+
+  etl_date DATE,
+  metric_value DECIMAL(20, 4),
+  is_deleted INT DEFAULT 0,
+  created_time DATETIME,
+  updated_time DATETIME
+);
+```
+
+**Correct SQL Generation Pattern:**
+```sql
+-- ✅ CORRECT - data_date单独存储，其他维度在JSON中
+INSERT INTO metric_calc_result (
+  metric_code, metric_name, data_date, etl_date,
+  dimension_values, dimension_hash, metric_value, is_deleted
+)
+SELECT
+  'METRIC_1' as metric_code,
+  '日均余额' as metric_name,
+  CAST('${etl_date}' AS DATE) as data_date,      -- ✅ 单独字段
+  CAST('${etl_date}' AS DATE) as etl_date,
+  JSON_OBJECT(
+    'customer_no', DIM.customer_no,              -- ✅ JSON中存储
+    'product_id', DIM.product_id,                -- ✅ JSON中存储
+    'org_id', DIM.org_id                         -- ✅ JSON中存储
+  ) as dimension_values,
+  MD5(JSON_OBJECT(
+    'customer_no', DIM.customer_no,
+    'product_id', DIM.product_id,
+    'org_id', DIM.org_id
+  )) as dimension_hash,
+  SUM(F.balance) as metric_value,
+  0 as is_deleted
+FROM ({dimension spine SQL}) DIM
+LEFT JOIN fact_daily_balance F ON ...;
+```
+
+**❌ WRONG - Adding individual dimension fields:**
+```sql
+-- ❌ 禁止这样做！
+ALTER TABLE metric_calc_result ADD COLUMN customer_no VARCHAR(50);
+ALTER TABLE metric_calc_result ADD COLUMN product_id BIGINT;
+ALTER TABLE metric_calc_result ADD COLUMN org_id BIGINT;
+
+-- ❌ 禁止在INSERT中单独插入这些字段
+INSERT INTO metric_calc_result (
+  metric_code, customer_no, product_id, org_id, metric_value  -- ❌ WRONG!
+)
+```
+
+**Why This Design?**
+
+1. **data_date单独存储** - 95%以上的查询都按日期过滤，单独字段性能最优
+2. **其他维度JSON存储** - 维度组合灵活多变，JSON格式支持任意维度组合
+3. **禁止单独字段** - 避免表结构频繁变更，避免NULL值泛滥
+
+**Examples:**
+
+✅ **查询特定日期的指标值**（使用data_date字段）:
+```sql
+SELECT metric_code, metric_value
+FROM metric_calc_result
+WHERE data_date = '2024-01-01'
+  AND is_deleted = 0;
+```
+
+✅ **查询特定维度的指标值**（使用JSON查询）:
+```sql
+SELECT metric_code, metric_value
+FROM metric_calc_result
+WHERE data_date = '2024-01-01'
+  AND JSON_EXTRACT(dimension_values, '$.customer_no') = 'C001'
+  AND is_deleted = 0;
+```
+
+✅ **查询多维度组合**（使用JSON查询）:
+```sql
+SELECT metric_code, metric_value
+FROM metric_calc_result
+WHERE data_date = '2024-01-01'
+  AND JSON_EXTRACT(dimension_values, '$.customer_no') = 'C001'
+  AND JSON_EXTRACT(dimension_values, '$.product_id') = 'P001'
+  AND is_deleted = 0;
+```
+
+**Rule:**
+- **ONLY data_date** can have a separate field in metric_calc_result
+- **ALL other dimensions** MUST be stored in dimension_values JSON field
+- **NEVER add** individual dimension fields (customer_no, product_id, org_id, etc.)
+- **ALWAYS use** JSON_EXTRACT() for querying non-date dimensions
+- **Design principle**: Flexibility over normalization for changing dimension combinations
+
+---
+
+### 7. 🔥 Configuration-Driven Design (CORE PRINCIPLE)
+**Symptom:** Feature doesn't work, data not showing up, SQL errors
+
+**System Philosophy:** This is a **configuration-driven SQL generation engine**. All metadata comes from configuration tables, NOT hardcoding.
+
+**Configuration Tables Priority:**
+```
+1. dim_table_def (Dimension Table Definitions)
+2. dim_field_def (Dimension Field Definitions)
+3. data_field_def (Fact Table Field Mappings)
+4. dimension_relation (Dimension JOIN Relationships)
+5. metric_dimension (Metric-Dimension Bindings)
+```
+
+**❌ WRONG - Hardcoded fixes:**
+```java
+// Creating temporary fix APIs
+@PostMapping("/fix-table-structure")
+public Map<String, Object> fixTable() {
+    jdbcTemplate.update("ALTER TABLE ...");  // ❌ Hardcoded
+}
+
+// Hardcoded field mappings in SQL
+sql.append("F.data_date");  // ❌ Assumes column exists
+```
+
+**✅ CORRECT - Configuration-driven:**
+```java
+// Use existing configuration APIs
+POST /v1/data-table/field  // Create field mapping
+DELETE /v1/data-table/field/{id}  // Delete field mapping
+
+// SQL generation reads from cache
+String columnName = fieldMappings.get("data_date");  // Returns "balance_date"
+sql.append("F.").append(columnName);  // ✅ Uses configured mapping
+```
+
+**Rule:**
+- ALWAYS use existing configuration APIs to fix mapping issues
+- NEVER hardcode table structures or column names in code
+- ALL fixes must be done through configuration tables
+
+### 8. 📊 Data Initialization Order (CRITICAL)
+**Symptom:** "影响行数: 0", CROSS JOIN returns empty results
+
+**Root Cause:** Incomplete dimension table data causes JOIN failures
+
+**Correct Initialization Order:**
+```
+Step 1: Initialize dimension TABLES (create tables)
+   ↓
+Step 2: Initialize dimension FIELD DEFINITIONS (dim_field_def)
+   ↓
+Step 3: Initialize dimension DATA (insert actual records)
+   ↓
+Step 4: Configure fact table FIELD MAPPINGS (data_field_def)
+   field_code → column_name mappings
+   ↓
+Step 5: Initialize fact table DATA (insert actual records)
+   ↓
+Step 6: Execute metric calculation
+```
+
+**❌ WRONG - Skipping steps:**
+```bash
+# Jumping to step 5 without steps 1-3
+insertTestData();  # ❌ Will fail - dimension tables empty!
+calculateMetric();  # ❌ Returns 0 rows!
+```
+
+**✅ CORRECT - Complete initialization:**
+```bash
+# 1. Check dimension tables have data
+SELECT COUNT(*) FROM dim_date;
+SELECT COUNT(*) FROM dim_customer;
+
+# 2. If empty, initialize dimension data FIRST
+curl -X POST "http://localhost:21050/api/v1/temp/init-dimension-data"
+
+# 3. Then insert fact table data
+curl -X POST "http://localhost:21050/api/v1/temp/insert-test-data-simple"
+
+# 4. Finally calculate metrics
+curl -X POST "http://localhost:21050/v1/metric/calc/calculate?..."
+```
+
+**Rule:**
+- NEVER insert fact table data before dimension tables
+- ALWAYS verify dimension tables have data first
+- Use `init-dimension-data` API before inserting test data
+
+### 9. 🔍 Debugging Problem-Solving Flow
+**Symptom:** Metric calculation returns true but query shows 0 records
+
+**❌ WRONG - Random guessing:**
+```bash
+# Trying random fixes without understanding
+modify table structure();  # ❌ Shotgun approach
+restart backend();          # ❌ Won't fix logic errors
+```
+
+**✅ CORRECT - Systematic debugging:**
+```
+Step 1: Verify SQL execution
+  - Check backend logs for "影响行数" (affected rows)
+  - If 0 rows → SQL returns empty, not INSERT problem
+
+Step 2: Examine generated SQL
+  - Look for CROSS JOIN dimension tables
+  - Check JOIN conditions
+
+Step 3: Verify dimension data
+  - Query dimension tables: SELECT COUNT(*) FROM dim_date
+  - Check if date values match: SELECT * FROM dim_date WHERE date_value = '2024-01-01'
+
+Step 4: Verify field mappings
+  - Call test-field-mapping API
+  - Check if data_date → balance_date mapping exists
+
+Step 5: Check fact table structure
+  - DESCRIBE fact_daily_balance
+  - Verify columns match field mappings
+
+Step 6: Verify fact table data
+  - SELECT COUNT(*) FROM fact_daily_balance WHERE balance_date = '2024-01-01'
+  - Check if data_date column has values
+```
+
+**Rule:**
+- Follow systematic debugging flow, never skip steps
+- Check data at each layer (config → cache → database)
+- Use existing diagnostic APIs before making code changes
+
+### 10. 📋 Field Mapping Configuration Rules
+**Symptom:** SQL uses wrong column names, JOIN conditions fail
+
+**Configuration Requirements:**
+```
+Dimension Table (dim_date):
+  - field_code: "data_date" (system internal identifier)
+  - column_name: "date_value" (actual database column)
+
+Fact Table (fact_daily_balance):
+  - field_code: "data_date" (MUST match dimension field_code)
+  - column_name: "balance_date" (actual database column)
+  - Links to dimension: data_date → balance_date
+```
+
+**❌ WRONG - Mismatched field codes:**
+```
+Fact table config:
+  - biz_date → balance_date  (❌ Doesn't match dimension)
+  - balance_date → balance_date (❌ Redundant)
+```
+
+**✅ CORRECT - Proper mapping:**
+```
+Fact table config:
+  - data_date → balance_date  (✅ Matches dim_date.data_date)
+
+SQL Generation:
+  fieldMappings.get("data_date")  // Returns "balance_date"
+  F.{balance_date}  // ✅ Correct column name
+```
+
+**Rule:**
+- Fact table field_code MUST match dimension field_code
+- Use existing APIs: `POST /v1/data-table/field` to configure
+- Delete incorrect mappings: `DELETE /v1/data-table/field/{id}`
+- Verify mappings with: `POST /api/v1/temp/test-field-mapping`
+
+---
+
 ## 🏗️ Core Architecture: Dimension-Driven SQL Generation Engine
 
 **System Philosophy (CRITICAL):**
@@ -533,6 +907,124 @@ Password: 19900110
 **Key Utility Classes:**
 - `AesEncryptUtil.java` - AES-256-CBC encryption for DB passwords
 - `FieldMappingCacheService.java` - Two-level cache (Caffeine + Redis) for field_code → column_name mappings
+
+---
+
+## 🔒 Configuration and Data Integrity Rules
+
+> **规范等级**: 🔴 CRITICAL - 必须遵守
+> **生效日期**: 2026-03-07
+> **经验来源**: L0层指标批量执行测试
+
+### ⚠️ 核心原则
+
+**1. 配置驱动，禁止硬编码**
+- 所有字段映射通过配置表管理
+- 禁止在代码中硬编码表名、列名、字段值
+- SQL生成必须从字段映射缓存读取
+
+**2. 数据完整性依赖**
+```
+维度表数据 → 事实表数据 → 指标计算结果
+```
+- 维度表为空 → CROSS JOIN失败 → 影响行数为0
+- 必须先初始化维度数据，再插入事实表数据
+
+**3. 配置验证清单**
+在修改或调试前，必须验证：
+- [ ] 维度表是否有数据（dim_date, dim_customer等）
+- [ ] 字段映射是否正确（data_date → balance_date）
+- [ ] 事实表结构是否完整（包含所有映射字段）
+- [ ] 事实表是否有数据（balance_date >= 某日期）
+
+### 🔧 禁止的修复方式
+
+**❌ 绝对禁止：**
+1. 创建临时修复API来硬编码表结构
+2. 直接修改数据库跳过配置表
+3. 在SQL生成代码中硬编码字段名
+4. 绕过字段映射缓存直接使用列名
+
+**✅ 正确的修复方式：**
+1. 使用已有配置API：`POST /v1/data-table/field`
+2. 更新配置表：`data_field_def`, `dim_field_def`
+3. 清除缓存：`fieldMappingCacheService.invalidateAll()`
+4. 验证配置：`POST /api/v1/temp/test-field-mapping`
+
+### 📊 数据初始化标准流程
+
+**完整初始化顺序：**
+```bash
+# Phase 1: 表结构
+CREATE TABLE dim_date (...);
+CREATE TABLE fact_daily_balance (...);
+
+# Phase 2: 字段定义
+INSERT INTO dim_field_def (field_code, column_name, ...) VALUES ('data_date', 'date_value', ...);
+INSERT INTO data_field_def (field_code, column_name, ...) VALUES ('data_date', 'balance_date', ...);
+
+# Phase 3: 维度数据（⚠️ 关键步骤）
+INSERT INTO dim_date (date_id, date_value, ...) VALUES (1, '2024-01-01', ...);
+
+# Phase 4: 事实表数据
+INSERT INTO fact_daily_balance (customer_id, balance_date, data_date, ...) VALUES (1, '2024-01-01', '2024-01-01', ...);
+
+# Phase 5: 指标计算
+# Now calculation will work!
+```
+
+**验证命令：**
+```bash
+# 1. Check dimension data
+curl -X POST "http://localhost:21050/api/v1/temp/test-field-mapping" \
+  -H "Content-Type: application/json" -d '{"tableCode": "fact_daily_balance"}'
+
+# 2. Verify data exists
+SELECT COUNT(*) FROM dim_date WHERE date_value = '2024-01-01';
+SELECT COUNT(*) FROM fact_daily_balance WHERE balance_date = '2024-01-01';
+```
+
+### 🐛 常见问题排查
+
+**问题1: 影响行数为0**
+```
+诊断步骤：
+1. 检查维度表数据 → 必须有数据！
+2. 检查字段映射 → data_date → balance_date
+3. 检查事实表数据 → balance_date = '2024-01-01'
+4. 检查SQL日志 → 确认JOIN条件
+
+常见原因：
+- ❌ dim_date表为空（CROSS JOIN返回空）
+- ❌ 字段映射配置错误
+- ❌ 事实表日期数据不匹配
+```
+
+**问题2: Unknown column 'F.data_date'**
+```
+诊断步骤：
+1. 检查事实表结构 → DESCRIBE fact_daily_balance
+2. 检查字段映射 → 是否有data_date → balance_date
+3. 检查缓存 → fieldMappingCacheService.invalidateAll()
+
+解决方案：
+- 添加data_date列到事实表（如果缺失）
+- 或配置data_date → balance_date映射
+- 清除缓存
+```
+
+**问题3: 查询返回空结果但数据已插入**
+```
+诊断步骤：
+1. 验证数据确实插入 → 检查"影响行数"
+2. 检查查询SQL → 字段名是否匹配
+3. 检查查询条件 → 日期范围是否正确
+
+解决方案：
+- 确认查询使用data_date字段（不是balance_date）
+- 确认日期范围匹配etl_date
+- 检查is_deleted=0条件
+```
 
 ---
 

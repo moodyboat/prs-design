@@ -1,6 +1,6 @@
 -- ============================================================
 -- PRS 指标定义系统 - 数据库建表语句
--- 版本: v1.2
+-- 版本: v1.3
 -- 更新日期: 2026-03-07
 -- 说明: 本文件包含系统所有核心表的建表语句
 --
@@ -187,18 +187,27 @@ CREATE TABLE IF NOT EXISTS metric_calc_result (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
     metric_code VARCHAR(100) NOT NULL COMMENT '指标编码',
     metric_name VARCHAR(200) COMMENT '指标名称',
+    metric_level INT DEFAULT 0 COMMENT '指标层级(0:L0基础, 1:L1复合, 2:L2复合)',
+    metric_type VARCHAR(50) COMMENT '指标类型(BASE/COMPOUND)',
+    formula_expression TEXT COMMENT '公式表达式(复合指标)',
+    component_metric_ids VARCHAR(500) COMMENT '组成指标ID列表(复合指标,逗号分隔)',
+    data_date DATE COMMENT '数据日期(业务日期,单独字段因为95%以上查询都按日期过滤)',
+    etl_date DATE COMMENT 'ETL日期(数据处理日期)',
+    dimension_values JSON COMMENT '维度值(JSON格式,如：{"customer_no":"C001","product_id":"P001"})',
+    dimension_hash VARCHAR(32) COMMENT '维度哈希值(MD5,用于去重)',
     metric_value DECIMAL(30,6) COMMENT '指标值',
-    dimension_values TEXT COMMENT '维度值(JSON)',
-    data_date DATE COMMENT '数据日期',
-    etl_date DATETIME COMMENT 'ETL日期',
     batch_no VARCHAR(100) COMMENT '批次号',
+    created_by VARCHAR(50) COMMENT '创建人',
     created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     is_deleted INT DEFAULT 0 COMMENT '逻辑删除(0:否 1:是)',
     INDEX idx_metric_code (metric_code),
     INDEX idx_data_date (data_date),
     INDEX idx_etl_date (etl_date),
+    INDEX idx_dimension_hash (dimension_hash),
     INDEX idx_batch_no (batch_no),
-    INDEX idx_is_deleted (is_deleted)
+    INDEX idx_is_deleted (is_deleted),
+    INDEX idx_metric_date (metric_code, data_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='指标计算结果';
 
 -- ============================================================
@@ -428,6 +437,13 @@ CREATE TABLE IF NOT EXISTS architecture_lineage (
 /*
 版本   | 日期       | 更新人 | 更新内容
 --------|------------|--------|--------------------------------------------------
+v1.3   | 2026-03-07 | -      | 修复 metric_calc_result 表结构：
+                      |       | 1. 添加缺失字段：metric_level, metric_type, formula_expression,
+                      |       |    component_metric_ids, dimension_hash, updated_time
+                      |       | 2. 修正字段类型：dimension_values 从 TEXT 改为 JSON
+                      |       | 3. 修正字段类型：etl_date 从 DATETIME 改为 DATE
+                      |       | 4. 添加索引：idx_dimension_hash, idx_metric_date
+                      |       | 5. 明确设计原则：data_date 单独字段，其他维度在 dimension_values JSON 中
 v1.2   | 2026-03-07 | -      | 表重命名：dimension_relation → dim_rel
 v1.1   | 2026-03-07 | -      | 删除已废弃的 metric_component 和 metric_dimension 表
                       |       | 这两个表的数据已合并到 metric_base_info 的 JSON 字段中
