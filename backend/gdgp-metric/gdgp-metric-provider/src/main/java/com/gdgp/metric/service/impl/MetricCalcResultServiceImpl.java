@@ -22,6 +22,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,30 +134,31 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
             // 分割多个SQL语句（DELETE + INSERT）
             String[] sqlStatements = sql.split(";");
             System.out.println("📊 SQL语句分割结果: " + sqlStatements.length + " 个语句");
+
+            // 过滤掉空语句
+            List<String> validStatements = new ArrayList<>();
             for (int i = 0; i < sqlStatements.length; i++) {
-                String stmt_preview = sqlStatements[i].trim().substring(0, Math.min(50, sqlStatements[i].trim().length()));
-                System.out.println("   语句" + i + ": " + stmt_preview + "... (长度:" + sqlStatements[i].trim().length() + ")");
+                String sqlStmt = sqlStatements[i].trim();
+                if (!sqlStmt.isEmpty()) {
+                    validStatements.add(sqlStmt);
+                    String stmt_preview = sqlStmt.substring(0, Math.min(50, sqlStmt.length()));
+                    System.out.println("   语句" + validStatements.size() + ": " + stmt_preview + "... (长度:" + sqlStmt.length() + ")");
+                }
             }
 
+            System.out.println("📊 有效SQL语句: " + validStatements.size() + " 个");
+
             // 执行前N-1个语句（DELETE等不返回结果的）
-            for (int i = 0; i < sqlStatements.length - 1; i++) {
-                String statement = sqlStatements[i].trim();
-                if (!statement.isEmpty()) {
-                    System.out.println("🔧 执行语句" + i + ": " + statement.substring(0, Math.min(100, statement.length())) + "...");
-                    try (Statement stmt1 = conn.createStatement()) {
-                        stmt1.execute(statement);
-                    }
-                } else {
-                    System.out.println("⚠️  跳过空语句" + i);
+            for (int i = 0; i < validStatements.size() - 1; i++) {
+                String statement = validStatements.get(i);
+                System.out.println("🔧 执行语句" + i + ": " + statement.substring(0, Math.min(100, statement.length())) + "...");
+                try (Statement stmt1 = conn.createStatement()) {
+                    stmt1.execute(statement);
                 }
             }
 
             // 最后一个语句应该是INSERT...SELECT
-            String lastSql = sqlStatements[sqlStatements.length - 1].trim();
-            if (lastSql.isEmpty()) {
-                System.err.println("❌ 最后一个SQL语句为空！");
-                throw new RuntimeException("SQL语句分割错误：最后一个语句为空");
-            }
+            String lastSql = validStatements.get(validStatements.size() - 1);
 
             // 判断是INSERT还是SELECT
             boolean isInsertStatement = lastSql.toUpperCase().trim().startsWith("INSERT");

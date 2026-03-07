@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 /**
  * 维度关联关系实体
  */
-@TableName("dimension_relation")
+@TableName("dim_rel")
 public class DimensionRelation {
 
     @TableId(type = IdType.AUTO)

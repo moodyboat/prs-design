@@ -122,11 +122,11 @@ public class CompoundMetricSqlGenerator {
         sql.append("  metric_type,\n");
         sql.append("  formula_expression,\n");
         sql.append("  component_metric_ids,\n");
-        sql.append("  data_date,\n");
+        sql.append("  etl_date,\n");
         sql.append("  dimension_values,\n");
         sql.append("  dimension_hash,\n");
         sql.append("  metric_value,\n");
-        sql.append("  etl_date\n");
+        sql.append("  is_deleted\n");
         sql.append(")\n");
         sql.append("SELECT\n");
         sql.append("  '").append(metricCode).append("' as metric_code,\n");
@@ -135,7 +135,7 @@ public class CompoundMetricSqlGenerator {
         sql.append("  2 as metric_type,\n");  // 2表示复合指标
         sql.append("  '").append(formulaExpression).append("' as formula_expression,\n");
         sql.append("  '").append(formatComponentCodes(components)).append("' as component_metric_ids,\n");
-        sql.append("  DIM.data_date,\n");
+        sql.append("  CAST('${etl_date}' AS DATE) as etl_date,\n");
         sql.append("  ").append(formatDimensionJson(dimensionsList)).append(" as dimension_values,\n");
         sql.append("  MD5(").append(formatDimensionJson(dimensionsList)).append(") as dimension_hash,\n");
 
@@ -304,6 +304,7 @@ public class CompoundMetricSqlGenerator {
         List<String> jsonFields = new ArrayList<>();
         for (Map<String, Object> dimMap : dimensionsList) {
             String dimFieldCode = (String) dimMap.get("dim_field_code");
+            // 引用DIM子查询的列，避免歧义
             jsonFields.add("'" + dimFieldCode + "', DIM." + dimFieldCode);
         }
         return "JSON_OBJECT(" + String.join(", ", jsonFields) + ")";

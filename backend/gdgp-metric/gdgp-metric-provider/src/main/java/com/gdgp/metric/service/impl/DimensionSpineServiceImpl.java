@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
  * 维度脊柱生成服务实现
  *
  * 核心逻辑：
- * 1. 从 dimension_relation 配置表读取关联关系
+ * 1. 从 dim_rel 配置表读取关联关系
  * 2. 按 join_order 排序
  * 3. 验证时间维度必须存在
  * 4. 构建CROSS JOIN SQL
@@ -307,7 +307,7 @@ public class DimensionSpineServiceImpl implements DimensionSpineService {
         List<String> tableCodes = new ArrayList<>(tableGroupMap.keySet());
         List<String> selectFields = new ArrayList<>();
 
-        // 不再需要外层SELECT，直接在内层构建完整的CROSS JOIN
+        // 不再需要外层SELECT，直接构建CROSS JOIN，每表都用子查询
         StringBuilder sql = new StringBuilder();
 
         // 构建CROSS JOIN查询
@@ -316,17 +316,17 @@ public class DimensionSpineServiceImpl implements DimensionSpineService {
             List<DimFieldDef> fields = tableGroupMap.get(tableCode);
 
             if (i == 0) {
+                // 第一个表
                 sql.append("SELECT ");
-                // 添加该表的字段列表
                 List<String> columnList = new ArrayList<>();
                 for (DimFieldDef field : fields) {
                     String columnName = fieldMappingCacheService.getColumnName(tableCode, field.getFieldCode());
-                    // 给列添加别名，使用fieldCode作为别名
-                    columnList.add(String.format("%s.%s AS %s", tableCode, columnName, field.getFieldCode()));
+                    columnList.add(String.format("%s AS %s", columnName, field.getFieldCode()));
                 }
                 sql.append(String.join(", ", columnList));
                 sql.append(" FROM ").append(tableCode).append("\n");
             } else {
+                // 后续表使用CROSS JOIN子查询
                 sql.append("CROSS JOIN (\n");
                 sql.append("  SELECT ");
                 List<String> columnList = new ArrayList<>();

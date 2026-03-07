@@ -1,6 +1,6 @@
 -- ============================================================
 -- PRS 指标定义系统 - 数据库建表语句
--- 版本: v1.1
+-- 版本: v1.2
 -- 更新日期: 2026-03-07
 -- 说明: 本文件包含系统所有核心表的建表语句
 --
@@ -79,9 +79,9 @@ CREATE TABLE IF NOT EXISTS dim_field_def (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='维度字段定义';
 
 -- ============================================================
--- 4. 维度关联关系 (dimension_relation)
+-- 4. 维度关联关系 (dim_rel)
 -- ============================================================
-CREATE TABLE IF NOT EXISTS dimension_relation (
+CREATE TABLE IF NOT EXISTS dim_rel (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
     relation_name VARCHAR(200) NOT NULL COMMENT '关联名称',
     left_table_code VARCHAR(100) NOT NULL COMMENT '左表编码',
@@ -428,6 +428,7 @@ CREATE TABLE IF NOT EXISTS architecture_lineage (
 /*
 版本   | 日期       | 更新人 | 更新内容
 --------|------------|--------|--------------------------------------------------
+v1.2   | 2026-03-07 | -      | 表重命名：dimension_relation → dim_rel
 v1.1   | 2026-03-07 | -      | 删除已废弃的 metric_component 和 metric_dimension 表
                       |       | 这两个表的数据已合并到 metric_base_info 的 JSON 字段中
 v1.0   | 2026-03-07 | -      | 初始版本，创建所有核心表
