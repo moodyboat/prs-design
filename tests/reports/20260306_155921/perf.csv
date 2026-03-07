@@ -1,5 +1,0 @@
-Test Name|Avg Time|Threshold|Status
-查询指标列表性能|41ms|1000ms|PASS
-查询维度表列表性能|38ms|1000ms|PASS
-查询架构数据性能|55ms|2000ms|PASS
-获取配置性能|38ms|500ms|PASS
