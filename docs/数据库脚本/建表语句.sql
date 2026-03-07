@@ -1,6 +1,6 @@
 -- ============================================================
 -- PRS 指标定义系统 - 数据库建表语句
--- 版本: v1.0
+-- 版本: v1.1
 -- 更新日期: 2026-03-07
 -- 说明: 本文件包含系统所有核心表的建表语句
 --
@@ -202,27 +202,7 @@ CREATE TABLE IF NOT EXISTS metric_calc_result (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='指标计算结果';
 
 -- ============================================================
--- 9. 指标组件 (metric_component)
--- ============================================================
-CREATE TABLE IF NOT EXISTS metric_component (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
-    metric_code VARCHAR(100) NOT NULL COMMENT '指标编码',
-    component_code VARCHAR(100) NOT NULL COMMENT '组件编码',
-    component_type VARCHAR(50) COMMENT '组件类型(METRIC/CONSTANT/OPERATOR)',
-    component_order INT COMMENT '组件顺序',
-    component_value VARCHAR(500) COMMENT '组件值',
-    is_active INT DEFAULT 1 COMMENT '是否激活(0:否 1:是)',
-    created_by VARCHAR(50) COMMENT '创建人',
-    updated_by VARCHAR(50) COMMENT '更新人',
-    created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    is_deleted INT DEFAULT 0 COMMENT '逻辑删除(0:否 1:是)',
-    INDEX idx_metric_code (metric_code),
-    INDEX idx_is_deleted (is_deleted)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='指标组件';
-
--- ============================================================
--- 10. 指标维度关联 (metric_dimension)
+-- 9. 指标维度关联 (metric_dimension)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS metric_dimension (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
@@ -243,7 +223,7 @@ CREATE TABLE IF NOT EXISTS metric_dimension (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='指标维度关联';
 
 -- ============================================================
--- 11. 指标脚本 (metric_script)
+-- 9. 指标脚本 (metric_script)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS metric_script (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
@@ -265,7 +245,7 @@ CREATE TABLE IF NOT EXISTS metric_script (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='指标脚本';
 
 -- ============================================================
--- 12. 指标脚本执行日志 (metric_script_exec_log)
+-- 10. 指标脚本执行日志 (metric_script_exec_log)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS metric_script_exec_log (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
@@ -287,7 +267,7 @@ CREATE TABLE IF NOT EXISTS metric_script_exec_log (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='指标脚本执行日志';
 
 -- ============================================================
--- 13. 指标版本 (metric_version)
+-- 11. 指标版本 (metric_version)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS metric_version (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
@@ -308,7 +288,7 @@ CREATE TABLE IF NOT EXISTS metric_version (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='指标版本';
 
 -- ============================================================
--- 14. 分层脚本 (metric_layer_script)
+-- 12. 分层脚本 (metric_layer_script)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS metric_layer_script (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
@@ -327,7 +307,7 @@ CREATE TABLE IF NOT EXISTS metric_layer_script (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='分层脚本';
 
 -- ============================================================
--- 15. 审计日志 (audit_log)
+-- 13. 审计日志 (audit_log)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS audit_log (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
@@ -349,7 +329,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='审计日志';
 
 -- ============================================================
--- 16. 配置类表
+-- 14. 配置类表
 -- ============================================================
 
 -- 聚合函数配置 (aggregation_function_config)
@@ -410,7 +390,7 @@ CREATE TABLE IF NOT EXISTS field_usage_config (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='字段使用配置';
 
 -- ============================================================
--- 17. 架构扫描相关表
+-- 15. 架构扫描相关表
 -- ============================================================
 
 -- 架构数据 (architecture_data)
@@ -448,5 +428,7 @@ CREATE TABLE IF NOT EXISTS architecture_lineage (
 /*
 版本   | 日期       | 更新人 | 更新内容
 --------|------------|--------|--------------------------------------------------
+v1.1   | 2026-03-07 | -      | 删除已废弃的 metric_component 和 metric_dimension 表
+                      |       | 这两个表的数据已合并到 metric_base_info 的 JSON 字段中
 v1.0   | 2026-03-07 | -      | 初始版本，创建所有核心表
 */
