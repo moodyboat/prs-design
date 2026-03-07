@@ -121,7 +121,7 @@ public class CompoundMetricSqlGenerator {
         sql.append("  metric_level,\n");
         sql.append("  metric_type,\n");
         sql.append("  formula_expression,\n");
-        sql.append("  component_metric_codes,\n");
+        sql.append("  component_metric_ids,\n");
         sql.append("  data_date,\n");
         sql.append("  dimension_values,\n");
         sql.append("  dimension_hash,\n");
@@ -134,7 +134,7 @@ public class CompoundMetricSqlGenerator {
         sql.append("  ").append(metricLevel).append(" as metric_level,\n");
         sql.append("  2 as metric_type,\n");  // 2表示复合指标
         sql.append("  '").append(formulaExpression).append("' as formula_expression,\n");
-        sql.append("  '").append(formatComponentCodes(components)).append("' as component_metric_codes,\n");
+        sql.append("  '").append(formatComponentCodes(components)).append("' as component_metric_ids,\n");
         sql.append("  DIM.data_date,\n");
         sql.append("  ").append(formatDimensionJson(dimensionsList)).append(" as dimension_values,\n");
         sql.append("  MD5(").append(formatDimensionJson(dimensionsList)).append(") as dimension_hash,\n");
@@ -225,30 +225,35 @@ public class CompoundMetricSqlGenerator {
 
         // SELECT子句
         subQuery.append("SELECT ");
-        subQuery.append("data_date");
 
-        // 添加维度字段解析
+        // 添加维度字段解析（包括data_date）
+        boolean isFirst = true;
         for (Map<String, Object> dimMap : dimensionsList) {
             String dimFieldCode = (String) dimMap.get("dim_field_code");
-            subQuery.append(",\n       JSON_UNQUOTE(JSON_EXTRACT(dimension_values, '$.").append(dimFieldCode).append("')) as ").append(dimFieldCode);
+            if (isFirst) {
+                isFirst = false;
+            } else {
+                subQuery.append(",\n       ");
+            }
+            subQuery.append("JSON_UNQUOTE(JSON_EXTRACT(dimension_values, '$.").append(dimFieldCode).append("')) as ").append(dimFieldCode);
         }
 
         subQuery.append(",\n       SUM(metric_value) AS `").append(alias).append("`");
         subQuery.append("\nFROM metric_calc_result");
-        subQuery.append("\nWHERE metric_id = ").append(baseMetric.getId());
+        subQuery.append("\nWHERE metric_code = '").append(baseMetric.getMetricCode()).append("'");
 
         // 时间偏移
         String timeShiftType = component.getTimeShiftType();
         if (timeShiftType != null && !timeShiftType.equals("CURRENT")) {
             String timeCondition = TimeOffsetSqlBuilder.buildTimeOffsetWhereClause(
-                timeShiftType, "CAST('${etl_date}' AS DATE)", "data_date");
+                timeShiftType, "CAST('${etl_date}' AS DATE)", "etl_date");
             subQuery.append(" AND ").append(timeCondition);
         } else {
-            subQuery.append(" AND data_date = CAST('${etl_date}' AS DATE)");
+            subQuery.append(" AND etl_date = CAST('${etl_date}' AS DATE)");
         }
 
         // GROUP BY
-        subQuery.append("\nGROUP BY data_date");
+        subQuery.append("\nGROUP BY etl_date");
         for (Map<String, Object> dimMap : dimensionsList) {
             String dimFieldCode = (String) dimMap.get("dim_field_code");
             subQuery.append(",\n         JSON_UNQUOTE(JSON_EXTRACT(dimension_values, '$.").append(dimFieldCode).append("'))");

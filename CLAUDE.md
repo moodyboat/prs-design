@@ -423,11 +423,14 @@ frontend/metric-app/src/
 
 Database schema files are located in:
 ```
-backend/gdgp-metric/gdgp-metric-provider/src/main/resources/sql/
-├── schema/
-│   ├── init-database.sql        # Complete initialization
-│   └── init-database-simple.sql # Simplified version
-└── migrations/                  # Migration scripts
+docs/数据库脚本/
+└── 建表语句.sql        # 完整建表语句（所有表）
+```
+
+**Database schema files are also in backend resources:**
+```
+backend/gdgp-metric/gdgp-metric-provider/src/main/resources/
+└── (future schema files can be added here)
 ```
 
 ### Key Configuration
@@ -530,6 +533,148 @@ Password: 19900110
 **Key Utility Classes:**
 - `AesEncryptUtil.java` - AES-256-CBC encryption for DB passwords
 - `FieldMappingCacheService.java` - Two-level cache (Caffeine + Redis) for field_code → column_name mappings
+
+---
+
+## 🔒 Database Schema Change Management (CRITICAL)
+
+> **规范等级**: 🔴 CRITICAL - 必须遵守
+> **生效日期**: 2026-03-07
+
+### ⚠️ 强制约束
+
+**任何时候修改数据库表结构，必须同步更新 `docs/数据库脚本/建表语句.sql`**
+
+### 变更流程
+
+**步骤 1: 修改数据库表结构**
+```sql
+-- 示例：添加新字段
+ALTER TABLE metric_base_info ADD COLUMN new_field VARCHAR(100);
+```
+
+**步骤 2: 更新建表语句文件**
+```bash
+# 编辑建表语句文件
+vi docs/数据库脚本/建表语句.sql
+
+# 在对应的表定义中添加新字段
+# 更新版本号和更新日期
+# 在更新日志中记录变更内容
+```
+
+**步骤 3: 提交变更**
+```bash
+git add docs/数据库脚本/建表语句.sql
+git commit -m "feat: 添加metric_base_info.new_field字段
+
+- 新字段用于XXX功能
+- 更新建表语句版本至v1.1
+- 更新日期: 2026-03-07"
+```
+
+### 建表语句文件规范
+
+**文件头部必须包含**：
+```sql
+-- ============================================================
+-- PRS 指标定义系统 - 数据库建表语句
+-- 版本: v1.0
+-- 更新日期: 2026-03-07
+-- 说明: 本文件包含系统所有核心表的建表语句
+--
+-- ⚠️ 重要约束：
+-- 1. 任何时候修改数据库表结构，必须同步更新此文件
+-- 2. 更新时请在顶部更新版本号和更新日期
+-- 3. 在更新说明中记录变更内容
+-- ============================================================
+```
+
+**文件尾部必须包含更新日志**：
+```sql
+-- ============================================================
+-- 更新日志
+-- ============================================================
+/*
+版本   | 日期       | 更新人 | 更新内容
+--------|------------|--------|--------------------------------------------------
+v1.0   | 2026-03-07 | -      | 初始版本，创建所有核心表
+*/
+```
+
+### 版本管理规则
+
+- **版本号格式**: v{major}.{minor} (例如: v1.0, v1.1, v2.0)
+  - major: 重大结构变更
+  - minor: 小改动（添加字段、索引等）
+- **每次变更必须**：
+  1. 递增版本号
+  2. 更新日期
+  3. 在更新日志中记录变更内容
+  4. 与数据库表结构保持100%一致
+
+### 验证检查
+
+**提交前检查清单**：
+```bash
+# 1. 确认建表语句文件已更新
+git diff docs/数据库脚本/建表语句.sql
+
+# 2. 验证建表语句语法
+mysql -u root -p900110 -D ads < docs/数据库脚本/建表语句.sql
+
+# 3. 对比当前数据库表结构
+# 使用工具对比现有表结构与建表语句是否一致
+```
+
+### 常见变更场景
+
+**场景 1: 添加新字段**
+```sql
+-- 1. 执行 ALTER 语句
+ALTER TABLE metric_base_info ADD COLUMN new_field VARCHAR(100);
+
+-- 2. 更新建表语句
+-- 在 metric_base_info 表定义中添加：
+-- new_field VARCHAR(100) COMMENT '新字段说明',
+
+-- 3. 更新版本号至 v1.1，记录变更日志
+```
+
+**场景 2: 添加新表**
+```sql
+-- 1. 创建新表
+CREATE TABLE new_table (...);
+
+-- 2. 在建表语句文件中添加完整的表定义
+-- 按照现有格式添加到文件中
+
+-- 3. 更新版本号至 v1.1，记录变更日志
+```
+
+**场景 3: 修改字段类型**
+```sql
+-- 1. 修改字段
+ALTER TABLE metric_base_info MODIFY COLUMN field_name NEW_TYPE;
+
+-- 2. 更新建表语句中的字段类型
+
+-- 3. 更新版本号至 v1.1，记录变更日志
+```
+
+### 违规后果
+
+❌ **未同步更新建表语句的后果**：
+- 新环境部署时表结构不一致
+- 数据迁移失败
+- 团队协作混乱
+- 版本管理失控
+
+✅ **遵守规范的好处**：
+- 表结构版本可追溯
+- 环境部署一致可靠
+- 团队协作清晰
+- 文档与代码同步
 
 ---
 

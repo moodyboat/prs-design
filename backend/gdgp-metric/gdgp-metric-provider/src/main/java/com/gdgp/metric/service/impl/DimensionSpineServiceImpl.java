@@ -307,31 +307,38 @@ public class DimensionSpineServiceImpl implements DimensionSpineService {
         List<String> tableCodes = new ArrayList<>(tableGroupMap.keySet());
         List<String> selectFields = new ArrayList<>();
 
-        // 构建SELECT子句
-        for (Map.Entry<String, List<DimFieldDef>> entry : tableGroupMap.entrySet()) {
-            String tableCode = entry.getKey();
-            for (DimFieldDef field : entry.getValue()) {
-                String columnName = fieldMappingCacheService.getColumnName(tableCode, field.getFieldCode());
-                selectFields.add(String.format("%s.%s", tableCode, columnName));
-            }
-        }
-
+        // 不再需要外层SELECT，直接在内层构建完整的CROSS JOIN
         StringBuilder sql = new StringBuilder();
-        sql.append("SELECT\n");
-        sql.append("  ").append(String.join(",\n  ", selectFields)).append("\n");
-        sql.append("FROM (\n");
 
-        // 构建CROSS JOIN子查询
+        // 构建CROSS JOIN查询
         for (int i = 0; i < tableCodes.size(); i++) {
             String tableCode = tableCodes.get(i);
+            List<DimFieldDef> fields = tableGroupMap.get(tableCode);
+
             if (i == 0) {
-                sql.append("  SELECT * FROM ").append(tableCode).append("\n");
+                sql.append("SELECT ");
+                // 添加该表的字段列表
+                List<String> columnList = new ArrayList<>();
+                for (DimFieldDef field : fields) {
+                    String columnName = fieldMappingCacheService.getColumnName(tableCode, field.getFieldCode());
+                    // 给列添加别名，使用fieldCode作为别名
+                    columnList.add(String.format("%s.%s AS %s", tableCode, columnName, field.getFieldCode()));
+                }
+                sql.append(String.join(", ", columnList));
+                sql.append(" FROM ").append(tableCode).append("\n");
             } else {
-                sql.append("  CROSS JOIN ").append(tableCode).append("\n");
+                sql.append("CROSS JOIN (\n");
+                sql.append("  SELECT ");
+                List<String> columnList = new ArrayList<>();
+                for (DimFieldDef field : fields) {
+                    String columnName = fieldMappingCacheService.getColumnName(tableCode, field.getFieldCode());
+                    columnList.add(String.format("%s AS %s", columnName, field.getFieldCode()));
+                }
+                sql.append(String.join(", ", columnList));
+                sql.append(" FROM ").append(tableCode).append("\n");
+                sql.append(") ").append(tableCode).append("\n");
             }
         }
-
-        sql.append(") DIM");
 
         // 构建WHERE子句（过滤条件）
         if (filters != null && !filters.isEmpty()) {
