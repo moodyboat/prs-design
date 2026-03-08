@@ -25,9 +25,6 @@
             :collapse="isCollapse"
             :router="true"
             :unique-opened="true"
-            background-color="#304156"
-            text-color="#bfcbd9"
-            active-text-color="#409EFF"
             class="app-menu"
           >
             <!-- 数据管理 -->
@@ -103,6 +100,18 @@
                 <span>版本历史</span>
               </el-menu-item>
             </el-sub-menu>
+
+            <!-- 系统管理 -->
+            <el-sub-menu index="system">
+              <template #title>
+                <el-icon><Setting /></el-icon>
+                <span>系统管理</span>
+              </template>
+              <el-menu-item index="/style-config">
+                <el-icon><EditPen /></el-icon>
+                <span>样式配置</span>
+              </el-menu-item>
+            </el-sub-menu>
           </el-menu>
         </el-aside>
 
@@ -138,7 +147,9 @@ import {
   Clock,
   User,
   Fold,
-  Expand
+  Expand,
+  Setting,
+  EditPen
 } from '@element-plus/icons-vue'
 
 const route = useRoute()
@@ -167,49 +178,61 @@ const toggleCollapse = () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #001529;
-  color: white;
+  background: var(--header-bg-color);
+  color: var(--header-text-color);
   padding: 0 20px;
   height: 60px !important;
+  border-bottom: 1px solid var(--header-border-color);
 }
 
 .header-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--el-spacing-md, 16px);
 }
 
 .collapse-btn {
-  font-size: 20px;
+  font-size: var(--header-icon-size, 20px);
   cursor: pointer;
   transition: color 0.3s;
 }
 
 .collapse-btn:hover {
-  color: #1890ff;
+  color: var(--el-color-primary);
 }
 
 .system-title {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--header-title-size, 18px);
+  font-weight: 700;
   margin: 0;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  letter-spacing: 0.5px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .header-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--el-spacing-md);
 }
 
 .app-aside {
-  background: #304156;
+  background: var(--sidebar-bg-color);
   transition: width 0.3s;
   overflow-x: hidden;
+}
+
+/* 确保侧边栏容器也是深色背景 */
+:deep(.el-aside) {
+  background-color: var(--sidebar-bg-color) !important;
 }
 
 .app-menu {
   border: none;
   height: 100%;
+  background-color: var(--sidebar-bg-color);
 }
 
 .app-menu:not(.el-menu--collapse) {
@@ -217,7 +240,7 @@ const toggleCollapse = () => {
 }
 
 .app-main {
-  background: #f0f2f5;
+  background: var(--el-bg-color-page);
   padding: 20px;
   overflow-y: auto;
 }
@@ -230,29 +253,31 @@ const toggleCollapse = () => {
 :deep(.el-sub-menu__title) {
   height: 50px;
   line-height: 50px;
-  color: #bfcbd9 !important;
+  background-color: var(--sidebar-hover-bg) !important;
+  color: var(--sidebar-text-color) !important;
 }
 
 :deep(.el-menu-item.is-active) {
-  background-color: #409EFF !important;
-  color: #ffffff !important;
+  background-color: var(--sidebar-active-bg) !important;
+  color: var(--sidebar-active-text-color) !important;
 }
 
 :deep(.el-menu-item:hover),
 :deep(.el-sub-menu__title:hover) {
-  background-color: #263445 !important;
+  background-color: var(--sidebar-hover-bg-highlight) !important;
 }
 
 :deep(.el-sub-menu .el-menu-item) {
-  background-color: #1f2d3d !important;
+  background-color: var(--submenu-bg-color) !important;
+  color: var(--submenu-text-color) !important;
   min-width: 240px;
 }
 
 :deep(.el-sub-menu .el-menu-item:hover) {
-  background-color: #001528 !important;
+  background-color: var(--submenu-hover-bg) !important;
 }
 
 :deep(.el-sub-menu .el-menu-item.is-active) {
-  background-color: #409EFF !important;
+  background-color: var(--sidebar-active-bg) !important;
 }
 </style>

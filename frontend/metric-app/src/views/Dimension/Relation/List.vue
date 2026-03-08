@@ -521,17 +521,19 @@ const RelationTable = {
       </el-table-column>
       <el-table-column prop="joinCondition" label="JOIN条件" min-width="250" />
       <el-table-column prop="joinOrder" label="顺序" width="80" align="center" />
-      <el-table-column label="操作" width="180" fixed="right">
+      <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="$emit('edit', row)">编辑</el-button>
-          <el-popconfirm
-            title="确定删除该关联关系吗？"
-            @confirm="$emit('delete', row)"
-          >
-            <template #reference>
-              <el-button link type="danger">删除</el-button>
-            </template>
-          </el-popconfirm>
+          <div class="operation-buttons">
+            <el-button link type="primary" @click="$emit('edit', row)">编辑</el-button>
+            <el-popconfirm
+              title="确定删除该关联关系吗？"
+              @confirm="$emit('delete', row)"
+            >
+              <template #reference>
+                <el-button link type="danger">删除</el-button>
+              </template>
+            </el-popconfirm>
+          </div>
         </template>
       </el-table-column>
     </el-table>

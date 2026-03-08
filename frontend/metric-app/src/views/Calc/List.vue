@@ -71,31 +71,33 @@
         <el-table-column prop="execResult" label="执行结果" min-width="180" show-overflow-tooltip />
         <el-table-column prop="createdBy" label="执行人" width="100" />
         <el-table-column prop="createdTime" label="创建时间" min-width="140" show-overflow-tooltip />
-        <el-table-column label="操作" width="240" align="center">
+        <el-table-column label="操作" width="280" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button
-              type="primary"
-              size="small"
-              @click="handleView(row)"
-            >
-              查看
-            </el-button>
-            <el-button
-              type="success"
-              size="small"
-              @click="handleChart(row)"
-              :disabled="row.status !== 'SUCCESS'"
-            >
-              图表
-            </el-button>
-            <el-button
-              type="warning"
-              size="small"
-              @click="handleExport(row)"
-              :disabled="row.status !== 'SUCCESS'"
-            >
-              导出
-            </el-button>
+            <div class="operation-buttons">
+              <el-button
+                type="primary"
+                size="small"
+                @click="handleView(row)"
+              >
+                查看
+              </el-button>
+              <el-button
+                type="success"
+                size="small"
+                @click="handleChart(row)"
+                :disabled="row.status !== 'SUCCESS'"
+              >
+                图表
+              </el-button>
+              <el-button
+                type="warning"
+                size="small"
+                @click="handleExport(row)"
+                :disabled="row.status !== 'SUCCESS'"
+              >
+                导出
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

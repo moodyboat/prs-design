@@ -124,6 +124,18 @@ const routes = [
     name: 'CacheStats',
     component: () => import('@/views/Cache/Stats.vue'),
     meta: { title: '缓存统计' }
+  },
+  {
+    path: '/style-config',
+    name: 'StyleConfig',
+    component: () => import('@/views/System/StyleConfig/List.vue'),
+    meta: { title: '样式配置管理' }
+  },
+  {
+    path: '/style-config-test',
+    name: 'StyleConfigTest',
+    component: () => import('@/views/System/StyleConfig/Test.vue'),
+    meta: { title: '样式配置测试' }
   }
 ]
 

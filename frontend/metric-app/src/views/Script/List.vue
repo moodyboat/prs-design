@@ -88,20 +88,22 @@
           </template>
         </el-table-column>
         <el-table-column prop="createdTime" label="创建时间" min-width="150" show-overflow-tooltip />
-        <el-table-column label="操作" width="320" align="center">
+        <el-table-column label="操作" width="340" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link @click="handleView(row)">
-              <el-icon><View /></el-icon>
-              查看
-            </el-button>
-            <el-button type="success" link @click="handleExecute(row)">
-              <el-icon><VideoPlay /></el-icon>
-              执行
-            </el-button>
-            <el-button type="danger" link @click="handleDelete(row)">
-              <el-icon><Delete /></el-icon>
-              删除
-            </el-button>
+            <div class="operation-buttons">
+              <el-button type="primary" link @click="handleView(row)">
+                <el-icon><View /></el-icon>
+                查看
+              </el-button>
+              <el-button type="success" link @click="handleExecute(row)">
+                <el-icon><VideoPlay /></el-icon>
+                执行
+              </el-button>
+              <el-button type="danger" link @click="handleDelete(row)">
+                <el-icon><Delete /></el-icon>
+                删除
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

@@ -81,21 +81,23 @@
             </template>
           </el-table-column>
           <el-table-column prop="sourceName" label="数据源" min-width="150" show-overflow-tooltip />
-          <el-table-column label="操作" width="250" align="center">
+          <el-table-column label="操作" width="280" align="center">
             <template #default="{ row }">
-              <el-button link type="primary" @click="handlePreview(row)">预览</el-button>
-              <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-              <el-button link type="primary" @click="handleManageFields(row)">管理字段</el-button>
-              <el-popconfirm
-                title="确定删除该维度表吗？"
-                confirm-button-text="确定"
-                cancel-button-text="取消"
-                @confirm="handleDelete(row)"
-              >
-                <template #reference>
-                  <el-button link type="danger">删除</el-button>
-                </template>
-              </el-popconfirm>
+              <div class="operation-buttons">
+                <el-button link type="primary" @click="handlePreview(row)">预览</el-button>
+                <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+                <el-button link type="primary" @click="handleManageFields(row)">字段</el-button>
+                <el-popconfirm
+                  title="确定删除该维度表吗？"
+                  confirm-button-text="确定"
+                  cancel-button-text="取消"
+                  @confirm="handleDelete(row)"
+                >
+                  <template #reference>
+                    <el-button link type="danger">删除</el-button>
+                  </template>
+                </el-popconfirm>
+              </div>
             </template>
           </el-table-column>
         </el-table>
@@ -295,7 +297,20 @@ const loadData = async () => {
     }
 
     const res = await listDimTables(params)
-    tableData.value = res.records || []
+    // 排序：默认表在前，自定义表在后
+    const records = res.records || []
+    records.sort((a, b) => {
+      // 默认表(default)排在自定义表(custom)前面
+      if (a.tableType === 'default' && b.tableType === 'custom') {
+        return -1
+      }
+      if (a.tableType === 'custom' && b.tableType === 'default') {
+        return 1
+      }
+      // 相同类型按ID排序
+      return a.id - b.id
+    })
+    tableData.value = records
     total.value = res.total || 0
   } catch (error) {
     ElMessage.error('加载数据失败：' + (error.message || '未知错误'))

@@ -633,7 +633,7 @@ defineExpose({
   align-items: center;
   gap: 10px;
   padding: 10px;
-  background-color: #fff;
+  background-color: var(--el-bg-color);
   border: 1px solid #ebeef5;
   border-radius: 4px;
   margin-bottom: 8px;
@@ -642,13 +642,13 @@ defineExpose({
 }
 
 .metric-item:hover {
-  background-color: #f5f7fa;
+  background-color: var(--el-fill-color-light, #f5f7fa);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 .metric-item.selected {
-  background-color: #ecf5ff;
-  border-color: #409eff;
+  background-color: var(--el-color-primary-light-9, #ecf5ff);
+  border-color: var(--el-color-primary);
 }
 
 .metric-info {

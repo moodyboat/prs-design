@@ -32,12 +32,14 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="300" align="center">
+        <el-table-column label="操作" width="340" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" @click="handleViewFields(row)">配置字段</el-button>
-            <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-            <el-button link type="warning" @click="handleSyncSchema(row)">同步结构</el-button>
-            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+            <div class="operation-buttons">
+              <el-button link type="primary" @click="handleViewFields(row)">配置字段</el-button>
+              <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+              <el-button link type="warning" @click="handleSyncSchema(row)">同步结构</el-button>
+              <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

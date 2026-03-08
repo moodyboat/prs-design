@@ -82,31 +82,33 @@
         <el-table-column prop="operator" label="操作人" width="120" />
         <el-table-column prop="createdTime" label="操作时间" width="160" />
         <el-table-column prop="changeDesc" label="变更说明" min-width="200" show-overflow-tooltip />
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
-            <el-button
-              type="primary"
-              size="small"
-              @click="handleView(row)"
-            >
-              查看
-            </el-button>
-            <el-button
-              type="success"
-              size="small"
-              @click="handleCompare(row)"
-              :disabled="row.versionNo === 1"
-            >
-              对比
-            </el-button>
-            <el-button
-              type="warning"
-              size="small"
-              @click="handleRollback(row)"
-              :disabled="!canRollback(row)"
-            >
-              回滚
-            </el-button>
+            <div class="operation-buttons">
+              <el-button
+                type="primary"
+                link
+                @click="handleView(row)"
+              >
+                查看
+              </el-button>
+              <el-button
+                type="success"
+                link
+                @click="handleCompare(row)"
+                :disabled="row.versionNo === 1"
+              >
+                对比
+              </el-button>
+              <el-button
+                type="warning"
+                link
+                @click="handleRollback(row)"
+                :disabled="!canRollback(row)"
+              >
+                回滚
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

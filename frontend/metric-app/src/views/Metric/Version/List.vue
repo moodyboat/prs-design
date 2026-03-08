@@ -81,37 +81,36 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
-            <el-button
-              v-if="row.isCurrent !== 1"
-              type="primary"
-              link
-              size="small"
-              @click="handleRollback(row)"
-            >
-              <el-icon><RefreshLeft /></el-icon>
-              回滚
-            </el-button>
-            <el-button
-              type="primary"
-              link
-              size="small"
-              @click="handleEditComment(row)"
-            >
-              <el-icon><Edit /></el-icon>
-              编辑说明
-            </el-button>
-            <el-button
-              type="danger"
-              link
-              size="small"
-              v-if="row.isCurrent !== 1"
-              @click="handleDelete(row)"
-            >
-              <el-icon><Delete /></el-icon>
-              删除
-            </el-button>
+            <div class="operation-buttons">
+              <el-button
+                v-if="row.isCurrent !== 1"
+                type="primary"
+                link
+                @click="handleRollback(row)"
+              >
+                <el-icon><RefreshLeft /></el-icon>
+                回滚
+              </el-button>
+              <el-button
+                type="primary"
+                link
+                @click="handleEditComment(row)"
+              >
+                <el-icon><Edit /></el-icon>
+                编辑说明
+              </el-button>
+              <el-button
+                type="danger"
+                link
+                v-if="row.isCurrent !== 1"
+                @click="handleDelete(row)"
+              >
+                <el-icon><Delete /></el-icon>
+                删除
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

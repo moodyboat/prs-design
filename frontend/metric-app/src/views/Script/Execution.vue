@@ -101,26 +101,28 @@
           </template>
         </el-table-column>
         <el-table-column prop="executedBy" label="执行人" width="120" />
-        <el-table-column label="操作" width="120" fixed="right" align="center">
+        <el-table-column label="操作" width="140" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button
-              v-if="row.execStatus === 'FAILED'"
-              type="danger"
-              link
-              @click="showError(row)"
-            >
-              <el-icon><Warning /></el-icon>
-              查看错误
-            </el-button>
-            <el-button
-              v-else
-              type="primary"
-              link
-              @click="showDetail(row)"
-            >
-              <el-icon><View /></el-icon>
-              详情
-            </el-button>
+            <div class="operation-buttons">
+              <el-button
+                v-if="row.execStatus === 'FAILED'"
+                type="danger"
+                link
+                @click="showError(row)"
+              >
+                <el-icon><Warning /></el-icon>
+                查看错误
+              </el-button>
+              <el-button
+                v-else
+                type="primary"
+                link
+                @click="showDetail(row)"
+              >
+                <el-icon><View /></el-icon>
+                详情
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>

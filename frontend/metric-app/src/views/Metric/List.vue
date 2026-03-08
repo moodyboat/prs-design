@@ -122,20 +122,22 @@
           </template>
         </el-table-column>
         <el-table-column prop="description" label="描述" min-width="180" show-overflow-tooltip />
-        <el-table-column label="操作" width="280" align="center">
+        <el-table-column label="操作" width="320" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" link @click="handleEdit(row)">
-              <el-icon><Edit /></el-icon>
-              编辑
-            </el-button>
-            <el-button type="info" link @click="handlePreviewSql(row)">
-              <el-icon><View /></el-icon>
-              SQL预览
-            </el-button>
-            <el-button type="danger" link @click="handleDelete(row)">
-              <el-icon><Delete /></el-icon>
-              删除
-            </el-button>
+            <div class="operation-buttons">
+              <el-button type="primary" link @click="handleEdit(row)">
+                <el-icon><Edit /></el-icon>
+                编辑
+              </el-button>
+              <el-button type="info" link @click="handlePreviewSql(row)">
+                <el-icon><View /></el-icon>
+                SQL
+              </el-button>
+              <el-button type="danger" link @click="handleDelete(row)">
+                <el-icon><Delete /></el-icon>
+                删除
+              </el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -330,21 +332,76 @@ onMounted(() => {
 <style scoped lang="scss">
 .metric-unified-list {
   padding: 20px;
+  color: var(--text-primary);
 
   .card-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
 
+    span {
+      font-size: var(--el-font-size-large);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
     .header-actions {
       display: flex;
-      gap: 10px;
+      gap: var(--el-spacing-sm);
     }
   }
 
   .search-form {
-    :deep(.el-form-item) {
-      margin-bottom: 10px;
+    margin-bottom: var(--el-spacing-md);
+    padding: var(--el-spacing-md);
+    background: var(--bg-card);
+    border-radius: var(--el-border-radius-base);
+
+    :deep(.el-form-item__label) {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+  }
+
+  // 表格优化
+  :deep(.el-table) {
+    font-size: var(--el-font-size-base);
+
+    th.el-table__cell {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    td.el-table__cell {
+      color: var(--text-secondary);
+    }
+
+    .el-table__row:hover {
+      background-color: #f1f5f9 !important;
+    }
+  }
+
+  // 标签优化 - 使用更柔和的颜色
+  :deep(.el-tag) {
+    font-weight: 500;
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+
+  // 按钮优化
+  :deep(.el-button) {
+    font-weight: 500;
+  }
+
+  // 分页优化
+  :deep(.el-pagination) {
+    color: var(--text-secondary);
+    font-weight: 500;
+
+    .el-pagination__total,
+    .el-pagination__jump {
+      color: var(--text-secondary);
     }
   }
 }
