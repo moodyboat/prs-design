@@ -3,6 +3,7 @@
 > **文档用途**: 跟踪系统中的废弃代码、迁移计划和移除时间表
 >
 > **最后更新**: 2026-03-09
+> **更新内容**: 删除前端废弃代码，更新统计
 >
 > **维护原则**:
 > - ✅ 向后兼容优先
@@ -23,12 +24,12 @@
 
 ## 📊 废弃代码统计
 
-| 类型 | 不可删除 | 计划删除 | 保留兼容 | 合计 |
-|------|----------|----------|----------|------|
-| 后端类 | 2个 | 0个 | - | 2个 |
-| 后端方法 | 0个 | 2个 | - | 2个 |
-| 前端API | - | - | 1个文件 | 1个 |
-| 前端方法 | - | - | 10个方法 | 10个 |
+| 类型 | 不可删除 | 计划删除 | 已删除 | 合计 |
+|------|----------|----------|--------|------|
+| 后端类 | 2个 | 0个 | 0个 | 2个 |
+| 后端方法 | 0个 | 2个 | 0个 | 2个 |
+| 前端API | 0个 | 0个 | 1个文件 | 1个 |
+| 前端组件 | 0个 | 0个 | 1个组件 | 1个 |
 
 ---
 
@@ -141,52 +142,33 @@
 
 ## 🌐 前端废弃代码
 
-### 🔒 保留用于兼容 (v1.0.0 - v1.1.0)
+### ✅ 已删除 (2026-03-09)
 
 #### metric-compound.js (废弃API兼容层)
+- ✅ **已删除**: 文件已移除
+- ✅ **Git提交**: 64e35de
+- ✅ **删除原因**: List.vue 已迁移到统一API
+- ✅ **功能验证**: API测试通过，无功能回归
 
-**位置**: `frontend/metric-app/src/api/metric-compound.js`
-
-**废弃标记**: 文件头部注释
-
-**废弃原因**:
-- 系统已采用统一API架构 (`/v1/metric/base/list`)
-- 所有方法都转发到 `metric-base.js`
-
-**依赖组件**:
+**迁移详情**:
 ```javascript
-// 依赖的组件（需迁移）
-- Form.vue (复合指标表单)
-- List.vue (复合指标列表)
+// ✅ List.vue 已完成迁移 (2026-03-09)
+// 旧API → 新API
+listMetricCompound() → listMetricBase({ metricType: 'COMPOUND' })
+deleteMetricCompound() → deleteMetricBase()
 ```
 
-**迁移指南**:
-```javascript
-// ❌ 旧方法 (废弃)
-import { listCompoundMetrics } from '@/api/metric-compound'
-const data = await listCompoundMetrics({ current: 1, size: 10 })
-
-// ✅ 新方法 (推荐)
-import { listMetricBase } from '@/api/metric-base'
-const data = await listMetricBase({
-  metricType: 'COMPOUND',
-  current: 1,
-  size: 10
-})
-```
-
-**移除计划**: v1.1.0版本（当所有组件完成迁移后）
-
-**迁移任务**:
-- [ ] Form.vue 迁移到新API
-- [ ] List.vue 迁移到新API
-- [ ] 删除 metric-compound.js
+#### Metric/Compound/Form.vue (未使用组件)
+- ✅ **已删除**: 文件已移除
+- ✅ **Git提交**: 64e35de
+- ✅ **原因**: 路由使用 FormEnhanced.vue
+- ✅ **无影响**: 无其他组件引用
 
 ---
 
-#### 其他未使用的API方法
+### 📅 计划删除 (v1.1.0)
 
-**位置**: `frontend/metric-app/src/api/`
+#### ArchitectureController.getArchitectureData()
 
 **未使用方法**:
 
