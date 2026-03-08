@@ -9,6 +9,9 @@
           <el-tab-pane label="维度关系维护" name="relation">
             <!-- 维度关系维护内容 -->
           </el-tab-pane>
+          <el-tab-pane label="维度列表查询" name="query">
+            <!-- 维度列表查询内容 -->
+          </el-tab-pane>
         </el-tabs>
       </template>
 
@@ -113,6 +116,13 @@
       <!-- 维度关系维护内容 -->
       <div v-show="activeTab === 'relation'">
         <DimensionRelation />
+      </div>
+
+      <!-- 维度列表查询内容 -->
+      <div v-show="activeTab === 'query'">
+        <el-empty description="功能开发中，敬请期待">
+          <el-button type="primary" @click="handleBackToTable">返回维度表管理</el-button>
+        </el-empty>
       </div>
     </el-card>
 
@@ -433,6 +443,11 @@ const handleCurrentChange = (val) => {
   loadData()
 }
 
+// 返回维度表管理
+const handleBackToTable = () => {
+  activeTab.value = 'table'
+}
+
 onMounted(() => {
   loadData()
 })
@@ -493,5 +508,16 @@ onMounted(() => {
 
 :deep(.el-card__body) {
   padding-top: 0;
+}
+
+/* 维度列表查询页签样式 */
+:deep(.el-empty) {
+  padding: 60px 0;
+}
+
+:deep(.el-empty__description) {
+  margin-top: 20px;
+  color: #909399;
+  font-size: 14px;
 }
 </style>
