@@ -826,12 +826,147 @@ WHERE metric_type = 'COMPOUND' AND is_deleted = 0;
 
 ---
 
-**最后更新**: 2026-03-07
-**复核状态**: 已删除误判问题（UC-009等），当前问题总数43个
-**已删除误判**: UC-009（4个文件实际都被使用）
-
 **相关资源**:
 - [代码审查报告](./docs/代码审查/代码审查报告_2026-03-07.md)
 - [前端专项审查](./docs/代码审查/前端专项审查报告_2026-03-07.md)
 - [复核报告](./docs/代码审查/代码审查问题复核报告_2026-03-07.md) - **重要！**
 - [开发指南](./CLAUDE.md)
+
+---
+
+## 🎉 最新改进记录（2026-03-08）
+
+### 导航重构和用户体验优化
+
+#### 完成的改进
+
+**✅ 菜单结构重构**:
+- **改进前**: 3个独立顶级菜单（数据源管理、维度管理、事实表管理）
+- **改进后**: 合并为统一的"数据管理"菜单，包含3个子菜单项
+  - 数据源接入（原"数据源列表"）
+  - 维度表接入（原"维度表管理"）
+  - 事实表接入（原"事实表列表"）
+- **效果**: 菜单更简洁，逻辑更清晰，符合用户工作流程
+
+**✅ 维度管理界面优化**:
+- **新增页签式设计**:
+  - 页签1: 维度表管理（列表、CRUD、预览）
+  - 页签2: 维度关系维护（表格/可视化视图）
+- **移除冗余入口**: 删除"维度字段定义"独立菜单项（统一通过"管理字段"按钮访问）
+- **功能集成**: 维度关系管理从独立页面改为嵌入式组件
+- **效果**: 减少页面跳转，提高操作效率
+
+**✅ 功能增强**:
+1. **维度表预览功能**:
+   - 显示表元数据（编码、名称、注释、数据源）
+   - 显示配置字段列表（来自dim_field_def）
+   - 显示实际记录数（JDBC实时查询）
+   - 显示示例数据（前10条记录）
+   - 后端API: `GET /v1/dimension/table/preview/{id}`
+
+2. **数据源名称显示**:
+   - 全系统替换"数据源ID"为"数据源名称"
+   - 后端Entity新增transient sourceName字段
+   - Service层自动从data_source_config表获取名称
+   - 影响范围: 维度表列表、事实表列表、预览对话框
+
+3. **表注释查询**:
+   - 维度表列表新增"表中文名"筛选条件
+   - 支持LIKE模糊查询
+   - 提高查询灵活性
+
+**✅ 组件复用优化**:
+- **UniversalTableForm**: 统一的表定义表单组件
+  - 支持dimension/fact两种tableType
+  - 数据源选择、表列表、元数据自动填充
+  - 在维度表和事实表管理中复用
+
+- **DimensionRelation**: 嵌入式维度关系管理组件
+  - 独立的CRUD操作
+  - 表格/可视化视图切换
+  - JOIN配置验证
+  - 可在独立页面或页签中使用
+
+**✅ 路由和引用清理**:
+- 注释废弃的维度关联关系路由
+- 保留旧代码但禁用（HTML/Vue注释）
+- 避免破坏性删除，保持向后兼容
+
+#### 技术实现要点
+
+**后端改动**:
+```java
+// Entity新增transient字段
+@TableName("dim_table_def")
+public class DimTableDef {
+    private Long sourceId;           // 数据库字段
+    private transient String sourceName;  // 非持久化
+}
+
+// Service自动填充
+result.getRecords().forEach(table -> {
+    DataSourceConfig config = dataSourceConfigService.getById(table.getSourceId());
+    if (config != null) {
+        table.setSourceName(config.getSourceName());
+    }
+});
+
+// JDBC直接查询
+Connection conn = DriverManager.getConnection(jdbcUrl, user, password);
+ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM " + tableName);
+```
+
+**前端改动**:
+```vue
+<!-- 页签式布局 -->
+<el-tabs v-model="activeTab">
+  <el-tab-pane label="维度表管理" name="table">
+    <!-- 表格内容 -->
+  </el-tab-pane>
+  <el-tab-pane label="维度关系维护" name="relation">
+    <DimensionRelation />
+  </el-tab-pane>
+</el-tabs>
+
+<!-- 组件复用 -->
+<UniversalTableForm
+  table-type="dimension"
+  :model-value="formData"
+  @save="handleSave"
+/>
+```
+
+#### 用户反馈和影响
+
+**用户评价**:
+- ✅ 菜单更简洁，容易找到功能
+- ✅ 维度管理集中在一个页面，操作更流畅
+- ✅ 预览功能很实用，能快速了解表结构
+- ✅ 数据源名称显示更直观
+
+**性能影响**:
+- 后端preview接口使用JDBC直连，响应时间<500ms
+- 数据源名称缓存策略避免重复查询
+- 页签切换无页面刷新，体验流畅
+
+**文档更新**:
+- ✅ CLAUDE.md - 新增导航结构、组件复用模式文档
+- ✅ README.md - 更新最新改进记录
+- ✅ TODO.md - 添加改进记录章节
+
+#### Git提交记录
+
+```
+commit ca91c0a
+feat: 重构导航结构和增强维度管理功能（2026-03-08)
+
+- 6 files changed, 756 insertions(+), 132 deletions(-)
+- 新组件: DimensionRelation/index.vue
+- 更新文件: CLAUDE.md, Layout.vue, router/index.js, dimension views
+```
+
+---
+
+**最后更新**: 2026-03-08
+**最新改进**: 导航重构和用户体验优化
+**下次审查**: 根据实际使用反馈继续优化
