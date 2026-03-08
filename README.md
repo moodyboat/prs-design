@@ -89,8 +89,8 @@ npm install && npm run dev
 
 | 模块 | 进度 | 状态 |
 |------|------|------|
-| **后端** | 100% | ✅ 完成 (17/17 控制器) |
-| **前端** | 95% | ✅ 基本完成 (21/22 功能点) |
+| **后端** | 100% | ✅ 完成 (24/24 控制器) |
+| **前端** | 95% | ✅ 基本完成 (30+ 页面组件) |
 | **数据库** | 100% | ✅ 完成 |
 | **架构扫描** | 100% | ✅ 完成 |
 | **核心功能** | 100% | ✅ 完成 |
@@ -201,8 +201,8 @@ prs-design/
 │       ├── gdgp-metric-api/     # API接口定义（未激活）
 │       └── gdgp-metric-provider/# ⭐ 实现层
 │           ├── src/main/java/com/gdgp/metric/
-│           │   ├── controller/  # REST控制器（17个）
-│           │   ├── service/     # 业务逻辑
+│           │   ├── controller/  # REST控制器（24个）
+│           │   ├── service/     # 业务逻辑（30个Service）
 │           │   ├── mapper/      # 数据访问
 │           │   ├── entity/      # 数据实体
 │           │   └── util/        # 工具类
@@ -213,7 +213,7 @@ prs-design/
 ├── frontend/                    # 前端代码（Vue 3）
 │   └── metric-app/
 │       └── src/
-│           ├── views/           # 页面组件（20+）
+│           ├── views/           # 页面组件（30+）
 │           ├── api/             # API封装（15+）
 │           ├── router/          # 路由配置
 │           └── components/      # 公共组件
@@ -225,9 +225,9 @@ prs-design/
 ```
 
 **目录说明**:
-- **根目录**: 仅保留3个核心文件（README、CLAUDE、TODO）
+- **根目录**: 仅保留4个核心文件（README、CLAUDE、TODO、DEPRECATED）
 - **项目代码**: backend/、frontend/
-- **设计文档**: docs/设计文档/（仅保留核心设计文档）
+- **设计文档**: docs/设计文档/、docs/代码审查/、docs/实施记录/、docs/归档/
 
 ---
 
@@ -240,7 +240,14 @@ prs-design/
 | [README.md](./README.md) | 项目说明和快速概览 | 所有人 |
 | [CLAUDE.md](./CLAUDE.md) | 开发指南和最佳实践 | 开发者 |
 | [TODO.md](./TODO.md) | 代码改进任务清单 | 开发者 |
+| [DEPRECATED.md](./DEPRECATED.md) | 废弃代码清单和迁移计划 | 开发者 |
 | [quick-start.sh](./quick-start.sh) | 一键启动脚本 | 所有用户 |
+
+### 文档中心
+
+| 文档 | 说明 | 位置 |
+|------|------|------|
+| 文档索引 | 所有文档的导航中心 | [docs/README.md](./docs/README.md) |
 
 ### 核心设计文档
 

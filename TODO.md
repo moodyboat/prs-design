@@ -999,6 +999,52 @@ feat: 维度管理页面新增"维度列表查询"页签（预留）
 
 ---
 
-**最后更新**: 2026-03-08
-**最新改进**: 导航重构和用户体验优化
+## 🔮 代码中待实现功能 (TODO)
+
+> **来源**: 代码中的TODO注释和DEPRECATED.md中的待实现功能清单
+> **最后更新**: 2026-03-09
+
+### 🔴 高优先级 TODO (影响功能完整性)
+
+| 位置 | TODO内容 | 建议 |
+|------|---------|------|
+| `PermissionAspect.java:26` | 权限验证逻辑 | 实现基础权限检查 |
+| `DimensionSpineServiceImpl.java:154` | 从配置表生成SQL | 核心功能，需实现 |
+
+**详细说明**:
+1. **PermissionAspect**: 权限切面需要实现基础的角色和权限验证逻辑
+2. **DimensionSpineService**: 维度脊柱生成需要从配置表读取维度关系，生成动态SQL
+
+### 🟡 中优先级 TODO (功能增强)
+
+| 位置 | TODO内容 | 建议 |
+|------|---------|------|
+| `MetricCalcResultController.java:29` | 按metricCode查询 | 添加过滤条件 |
+| `MetricMarketServiceImpl.java` | 多指标查询/导出 | 分阶段实现 |
+
+**详细说明**:
+1. **MetricCalcResultController**: 需要支持按metricCode、dataDate等多维度查询
+2. **MetricMarketService**: 需要支持多指标同时查询和导出，类似"指标超市"功能
+
+### 🟢 低优先级 TODO (可选功能)
+
+| 位置 | TODO内容 | 建议 |
+|------|---------|------|
+| `StyleConfigServiceImpl.java:482-503` | 配置快照功能 | 功能增强 |
+| `DataSourceConfigServiceImpl.java:199-200` | 级联检查 | 数据完整性 |
+
+**详细说明**:
+1. **StyleConfigService**: 配置快照功能可以在修改配置前自动保存备份
+2. **DataSourceConfigService**: 级联检查可以删除数据源前检查是否有关联的表定义
+
+---
+
+**相关文档**:
+- [DEPRECATED.md](./DEPRECATED.md) - 废弃代码清单和迁移计划
+- [CLAUDE.md](./CLAUDE.md) - 开发指南和最佳实践
+
+---
+
+**最后更新**: 2026-03-09
+**最新改进**: 文档重组和废弃代码标记
 **下次审查**: 根据实际使用反馈继续优化

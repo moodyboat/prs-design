@@ -131,20 +131,6 @@ grep -A 5 "class ServiceNameImpl" backend/*/service/impl/
 # 4. AFTER modification: Restart backend, call API, check logs
 ```
 
-**Pre-Commit Checklist:**
-```bash
-# Review what you changed
-git diff --name-only
-
-# If you see suspicious changes:
-git diff path/to/suspicious/file
-
-# Ask yourself:
-# - Did I modify the RIGHT file?
-# - Is this file actually USED?
-# - Did I VERIFY it works?
-```
-
 ---
 
 ## 🏗️ Core Architecture: Dimension-Driven SQL Generation Engine
@@ -270,8 +256,8 @@ POST /v1/metric/base/list
 
 | Type | Code | Description | Count |
 |------|------|-------------|-------|
-| 基础指标 | `BASE` | L0层，直接从事实表聚合 | 22条 |
-| 复合指标 | `COMPOUND` | L1+层，基于其他指标计算 | 10条 |
+| 基础指标 | `BASE` | L0层，直接从事实表聚合 | 12条 |
+| 复合指标 | `COMPOUND` | L1+层，基于其他指标计算 | 13条 |
 | 衍生指标 | `DERIVED` | 高级衍生计算 | 0条 |
 
 ### Frontend Usage Examples
@@ -295,19 +281,6 @@ const compoundMetrics = await listMetricBase({
   current: 1,
   size: 10
 })
-
-// ✅ Create a compound metric
-const newMetric = await createMetricBase({
-  metricCode: 'NET_PROFIT_MARGIN',
-  metricName: '净利润率',
-  metricType: 'COMPOUND',
-  metricLevel: 1,
-  formulaExpression: '(净利润 / 营业收入) * 100',
-  components: JSON.stringify([
-    { baseMetricCode: 'NET_PROFIT', componentAlias: '净利润' },
-    { baseMetricCode: 'OPERATING_REVENUE', componentAlias: '营业收入' }
-  ])
-})
 ```
 
 ### Deprecated APIs (DO NOT USE)
@@ -315,7 +288,6 @@ const newMetric = await createMetricBase({
 The following routes have been **deprecated** and may return 404:
 
 - ❌ `/v1/metric/compound/list` (use `/v1/metric/base/list` with `metricType: 'COMPOUND'`)
-- ❌ `/v1/metric/base/list` (use POST, not GET)
 - ❌ `metric-compound.js` (use `metric-base.js` instead)
 
 ---
@@ -323,7 +295,6 @@ The following routes have been **deprecated** and may return 404:
 ## 🔗 指标维度继承机制（核心设计）
 
 > **规范等级**: 🔴 CRITICAL - 核心设计原理
-> **更新日期**: 2026-03-07
 > **设计原则**: 维度自动继承，无需手动配置
 
 ### 📋 核心概念
@@ -367,18 +338,6 @@ The following routes have been **deprecated** and may return 404:
 │  │ Result: {customer_no, data_date}                     │   │
 │  └─────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────┘
-                          ↓
-┌─────────────────────────────────────────────────────────────┐
-│  L2 Compound Metric (二级复合指标)                          │
-│  ┌─────────────────────────────────────────────────────┐   │
-│  │ L2_INTEREST_RATIO (L2利息比率)                       │   │
-│  │ Child Metrics:                                       │   │
-│  │   - NET_INTEREST_INCOME (L1): {customer_no, data_date}│   │
-│  │   - TOTAL_LOAN_BAL (L0): {customer_no, data_date}    │   │
-│  │ Intersection: {customer_no, data_date} ∩ {customer_no, data_date} │
-│  │ Result: {customer_no, data_date}                     │   │
-│  └─────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────┘
 ```
 
 ### 🔄 自动继承机制
@@ -391,14 +350,10 @@ The following routes have been **deprecated** and may return 404:
 -- 1. 事实表接入时配置维度字段
 INSERT INTO data_field_def (table_code, field_code, column_name, ...)
 VALUES ('fact01', 'customer_no', 'customer_id', ...);
-INSERT INTO data_field_def (table_code, field_code, column_name, ...)
-VALUES ('fact01', 'data_date', 'balance_date', ...);
 
 -- 2. 创建基础指标时选择使用的维度
 INSERT INTO metric_dimension (metric_code, dim_field_code, priority, ...)
 VALUES ('TOTAL_LOAN_BAL', 'customer_no', 1, ...);
-INSERT INTO metric_dimension (metric_code, dim_field_code, priority, ...)
-VALUES ('TOTAL_LOAN_BAL', 'data_date', 2, ...);
 
 -- 3. 维度自动保存到 metric_base_info.dimensions 字段
 UPDATE metric_base_info
@@ -438,140 +393,6 @@ Set<String> intersection = calculateIntersection(allDimensions.values());
 // 3. 保存到 metric_base_info.dimensions
 metric.setDimensions(formatToJson(intersection));
 updateById(metric);
-```
-
-### 📊 SQL生成中的维度作用
-
-**维度核心作用：生成 dimension spine（维度脊梁）**
-
-```sql
--- L2 复合指标 SQL 示例
-DELETE FROM metric_calc_result WHERE metric_code = 'L2_INTEREST_RATIO';
-
-INSERT INTO metric_calc_result (
-  metric_code, metric_name, data_date, etl_date,
-  dimension_values, dimension_hash, metric_value
-)
-SELECT
-  'L2_INTEREST_RATIO' as metric_code,
-  'L2利息比率' as metric_name,
-  CAST('${etl_date}' AS DATE) as data_date,
-  CAST('${etl_date}' AS DATE) as etl_date,
-
-  -- dimension_values JSON: 包含所有其他维度（除data_date外）
-  JSON_OBJECT(
-    'customer_no', DIM.customer_no    -- 从维度脊梁获取
-  ) as dimension_values,
-
-  MD5(JSON_OBJECT('customer_no', DIM.customer_no)) as dimension_hash,
-
-  -- 公式计算
-  (M1.metric_value / M2.metric_value) * 100 as metric_value
-
--- ============================================================
--- 维度脊梁 (Dimension Spine): 确保维度完整性
--- ============================================================
-FROM (
-  SELECT DISTINCT
-    customer_no, data_date
-  FROM dim_date
-  CROSS JOIN dim_customer
-  WHERE date_value = '${etl_date}'
-) DIM
-
--- ============================================================
--- L1 子指标: NET_INTEREST_INCOME
--- ============================================================
-LEFT JOIN (
-  SELECT
-    customer_no,
-    data_date,
-    SUM(metric_value) as metric_value
-  FROM metric_calc_result
-  WHERE metric_code = 'NET_INTEREST_INCOME'
-    AND data_date = '${etl_date}'
-  GROUP BY customer_no, data_date
-) M1 ON M1.customer_no = DIM.customer_no
-    AND M1.data_date = DIM.data_date
-
--- ============================================================
--- L0 子指标: TOTAL_LOAN_BAL
--- ============================================================
-LEFT JOIN (
-  SELECT
-    customer_no,
-    data_date,
-    SUM(metric_value) as metric_value
-  FROM metric_calc_result
-  WHERE metric_code = 'TOTAL_LOAN_BAL'
-    AND data_date = '${etl_date}'
-  GROUP BY customer_no, data_date
-) M2 ON M2.customer_no = DIM.customer_no
-    AND M2.data_date = DIM.data_date;
-```
-
-**关键要点：**
-1. **dimension spine** 从 `dimension_relation` 配置生成
-2. 包含所有公共维度：`{customer_no, data_date}`
-3. 确保维度完整性（即使某个子指标没有数据，维度组合也保留）
-4. 子指标通过 `LEFT JOIN` 关联，使用相同维度键
-
-### 🔧 常见API操作
-
-#### 1. 查询指标的维度
-```bash
-# GET 方式
-GET /v1/metric/base/{metricCode}
-# 返回: { ..., "dimensions": "[{\"dim_field_code\":\"customer_no\",...}]" }
-
-# POST 方式（批量）
-POST /v1/metric/base/list
-{
-  "metricCode": "L2_INTEREST_RATIO"
-}
-```
-
-#### 2. 计算维度交集（不保存）
-```bash
-# 仅计算，不保存到数据库
-POST /v1/metric/dimension/get-common?compoundMetricCode=TEMP_METRIC
-Content-Type: application/json
-
-["NET_INTEREST_INCOME", "TOTAL_LOAN_BAL"]
-
-# 返回
-{
-  "success": true,
-  "count": 2,
-  "dimensions": ["customer_no", "data_date"]
-}
-```
-
-#### 3. 计算维度交集（保存）
-```bash
-# 计算并保存到 metric_base_info.dimensions
-POST /v1/metric/dimension/calculate-common?compoundMetricCode=L2_INTEREST_RATIO
-Content-Type: application/json
-
-["NET_INTEREST_INCOME", "TOTAL_LOAN_BAL"]
-
-# 返回
-{
-  "success": true,
-  "message": "维度计算完成",
-  "dimensions": ["customer_no", "data_date"]
-}
-```
-
-#### 4. 生成SQL（验证维度配置）
-```bash
-# 生成SQL查看维度脊梁是否正确
-GET /v1/metric/base/generate-sql/L2_INTEREST_RATIO
-
-# 检查生成的SQL中：
-# 1. FROM 子句的 dimension spine 包含哪些维度
-# 2. LEFT JOIN 条件是否使用相同维度
-# 3. dimension_values JSON 包含哪些维度
 ```
 
 ---
@@ -643,13 +464,14 @@ prs-design/
 ├── README.md                    # ⭐ Project overview
 ├── CLAUDE.md                    # ⭐ Development guide (this file)
 ├── TODO.md                      # ⭐ Task list
+├── DEPRECATED.md                # ⭐ Deprecated code tracking
 │
 ├── backend/                     # Backend (Spring Boot 2.7.17, Java 1.8)
 │   └── gdgp-metric/
 │       ├── gdgp-metric-provider/ # ⭐ Main implementation
 │       │   └── src/main/java/com/gdgp/metric/
-│       │       ├── controller/    # REST endpoints (20 controllers)
-│       │       ├── service/       # Business logic
+│       │       ├── controller/    # REST endpoints (24 controllers)
+│       │       ├── service/       # Business logic (30 services)
 │       │       ├── service/impl/  # Service implementations
 │       │       ├── mapper/        # MyBatis-Plus mappers
 │       │       ├── entity/        # JPA entities (no BaseEntity!)
@@ -661,17 +483,19 @@ prs-design/
 ├── frontend/                    # Frontend (Vue 3.3.4, Vite 4.4.9)
 │   └── metric-app/
 │       └── src/
-│           ├── views/           # Page components (20+)
+│           ├── views/           # Page components (30+)
 │           ├── api/             # API wrappers
 │           ├── router/          # Routes configuration
 │           ├── components/      # Reusable components
 │           ├── constants/       # Constants (pagination, metric types, etc.)
 │           └── composables/      # Vue composables (usePagination)
 │
-└── docs/                        # 📚 Design documents
-    └── 设计文档/
-        ├── 完整系统设计.md      # 7-step workflow design
-        └── 系统设计文档.md      # System design from code scan
+└── docs/                        # 📚 Organized documentation
+    ├── README.md                # Documentation index
+    ├── 设计文档/                # Design documents
+    ├── 代码审查/                # Code review reports
+    ├── 实施记录/                # Implementation records
+    └── 归档/                    # Archived documents
 ```
 
 ---
@@ -739,8 +563,6 @@ wrapper.eq(Entity::getIsDeleted, 0);
   - Supports table/visual view toggle
   - Validation for JOIN configuration
   - Used as embedded tab in dimension table management
-- `DimensionSelector.vue` - Universal dimension selection component
-- `MetricSelector.vue` - Universal metric selection component
 
 **Tab-Based Interface Pattern:**
 - Use `el-tabs` to consolidate related functionality in single page
@@ -1037,149 +859,23 @@ Tab 3: 维度列表查询 (Dimension List Query) ⭐ 预留功能
 
 ---
 
-## 🔧 Recent Feature Enhancements (2026-03-08)
-
-### 1. Dimension Table Preview
-
-**Feature**: Preview dimension table data and metadata
-
-**Backend Implementation**:
-- Endpoint: `GET /v1/dimension/table/preview/{id}`
-- Returns: Table definition, configured fields, record count, sample data (first 10 rows)
-- Uses: JDBC direct queries for actual table data
-
-**Frontend Usage**:
-```javascript
-import { previewDimTable } from '@/api/dimension.js'
-
-// In table operations column
-<el-button link type="primary" @click="handlePreview(row)">预览</el-button>
-
-const handlePreview = async (row) => {
-  const res = await previewDimTable(row.id)
-  // Display: tableDef, fields, sampleData
-}
-```
-
-**Preview Dialog Shows**:
-- Table metadata (code, name, comment, source)
-- Configured fields from `dim_field_def`
-- Actual record count from database
-- Sample data (first 10 rows with column names)
-
-### 2. Data Source Name Display
-
-**Feature**: Display data source names instead of IDs throughout the system
-
-**Backend Pattern**:
-```java
-// Entity: Add transient field
-@TableName("dim_table_def")
-public class DimTableDef {
-    private Long sourceId;        // Database field
-    private transient String sourceName;  // Non-persistent
-
-    // Getters/Setters
-}
-
-// Service: Auto-populate from related table
-@Override
-public IPage<DimTableDef> page(Page<DimTableDef> page, LambdaQueryWrapper<DimTableDef> wrapper) {
-    IPage<DimTableDef> result = page(page, wrapper);
-    result.getRecords().forEach(table -> {
-        if (table.getSourceId() != null) {
-            DataSourceConfig config = dataSourceConfigService.getById(table.getSourceId());
-            if (config != null) {
-                table.setSourceName(config.getSourceName());
-            }
-        }
-    });
-    return result;
-}
-```
-
-**Frontend Display**:
-```vue
-<!-- Dimension table list -->
-<el-table-column prop="sourceName" label="数据源" width="150" />
-
-<!-- Fact table list -->
-<el-table-column prop="sourceName" label="数据源" width="150" />
-
-<!-- Preview dialog -->
-<el-descriptions-item label="数据源">
-  {{ previewData.sourceName || '-' }}
-</el-descriptions-item>
-```
-
-### 3. Table Comment Filter
-
-**Feature**: Search dimension tables by Chinese name (tableComment)
-
-**Backend Query**:
-```java
-// In DimTableDefServiceImpl.queryPage()
-if (StringUtils.hasText(dto.getTableComment())) {
-    wrapper.like(DimTableDef::getTableComment, dto.getTableComment());
-}
-```
-
-**Frontend Filter**:
-```vue
-<el-form-item label="表中文名">
-  <el-input
-    v-model="filterForm.tableComment"
-    placeholder="请输入表中文名"
-    clearable
-    @keyup.enter="handleSearch"
-  />
-</el-form-item>
-```
-
-### 4. Dimension Relation Integration
-
-**Feature**: Dimension relationship management as embedded tab component
-
-**Component**: `DimensionRelation/index.vue`
-- Props: None (self-contained)
-- Features: Table/Visual view toggle, CRUD operations, validation
-- API: Uses `/v1/dimension/relation/*` endpoints
-
-**Usage Pattern**:
-```vue
-<template>
-  <el-tabs v-model="activeTab">
-    <el-tab-pane label="维度表管理" name="table">
-      <!-- Dimension table content -->
-    </el-tab-pane>
-    <el-tab-pane label="维度关系维护" name="relation">
-      <DimensionRelation />
-    </el-tab-pane>
-  </el-tabs>
-</template>
-
-<script setup>
-import DimensionRelation from '@/components/DimensionRelation/index.vue'
-const activeTab = ref('table')
-</script>
-```
-
-**Validation Features**:
-- Check for required time dimension (dim_date)
-- Validate JOIN condition syntax
-- Verify JOIN order sequence continuity
-- Error reporting with specific line numbers
-
----
-
 ## 📖 Related Documentation
 
 | Document | Purpose | Location |
 |----------|---------|----------|
-| **README.md** | Project overview | `./README.md` |
-| **TODO.md** | Task list and priorities | `./TODO.md` |
-| **完整系统设计** | 7-step workflow design | [docs/设计文档/完整系统设计.md](./docs/设计文档/完整系统设计.md) |
-| **系统设计v3.0** | Design from code scan | [docs/设计文档/系统设计文档.md](./docs/设计文档/系统设计文档.md) |
+| **README.md** | Project overview and quick start | Root |
+| **TODO.md** | Task list and priorities | Root |
+| **DEPRECATED.md** | Deprecated code tracking | Root |
+| **docs/README.md** | Documentation index | docs/ |
+
+**Design Documents:**
+- [完整系统设计](./docs/设计文档/完整系统设计.md) - 7-step workflow design
+- [系统设计文档](./docs/设计文档/系统设计文档.md) - Technical architecture
+- [统一API架构说明](./docs/设计文档/统一API架构说明.md) - API design patterns
+
+**Code Review Reports:**
+- [代码审查问题复核报告](./docs/代码审查/代码审查问题复核报告_2026-03-07.md)
+- [前端专项审查报告](./docs/代码审查/前端专项审查报告_2026-03-07.md)
 
 ---
 
@@ -1208,6 +904,31 @@ const activeTab = ref('table')
 
 ---
 
-**Last Updated**: 2026-03-08
-**Project Status**: 95% Complete (21/22 features)
+<!-- gitnexus:start -->
+# GitNexus MCP
+
+This project is indexed by GitNexus as **prs-design** (3071 symbols, 6299 relationships, 143 execution flows).
+
+## Always Start Here
+
+1. **Read `gitnexus://repo/{name}/context`** — codebase overview + check index freshness
+2. **Match your task to a skill below** and **read that skill file**
+3. **Follow the skill's workflow and checklist**
+
+> If step 1 warns the index is stale, run `npx gitnexus analyze` in the terminal first.
+
+## Skills
+
+| Task | Read this skill file |
+|------|---------------------|
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
+<!-- gitnexus:end -->
+
+**Last Updated**: 2026-03-09
+**Project Status**: 95% Complete (25/26 features)
 **Tech Stack**: Spring Boot 2.7.17, Vue 3.3.4, MySQL 8.0+, Redis 6.0+
