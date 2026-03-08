@@ -3,15 +3,50 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>维度字段管理</span>
+          <span>维度字段管理 - {{ route.query.tableName || route.query.tableCode }}</span>
           <div>
             <el-button @click="handleBack">返回</el-button>
             <el-button type="primary" @click="handleAdd">新增字段</el-button>
+            <el-button
+              type="success"
+              @click="handleBatchSetDimension"
+              :disabled="!hasSelectedRows"
+            >
+              批量设为维度
+            </el-button>
           </div>
         </div>
       </template>
 
+      <!-- 关联维度说明 -->
+      <el-alert
+        v-if="relatedDimensions.length > 1"
+        type="info"
+        :closable="false"
+        style="margin-bottom: 15px"
+      >
+        <template #title>
+          <strong>关联维度说明：</strong>
+        </template>
+        <div style="margin-top: 8px">
+          当前表已定义 <strong>{{ relatedDimensions.length }}</strong> 个关联维度：
+          <el-tag
+            v-for="dim in relatedDimensions"
+            :key="dim.fieldCode"
+            type="success"
+            size="small"
+            style="margin-right: 5px; margin-bottom: 5px"
+          >
+            {{ dim.fieldComment || dim.fieldCode }}
+          </el-tag>
+          <div style="margin-top: 8px; font-size: 12px; color: #666">
+            ✓ 这些维度来自同一张表，生成维度脊柱时只会CROSS JOIN一次，不会重复取表
+          </div>
+        </div>
+      </el-alert>
+
       <el-table :data="tableData" v-loading="loading" border>
+        <el-table-column type="selection" width="55" />
         <el-table-column prop="fieldCode" label="字段编码" width="180" />
         <el-table-column prop="columnName" label="列名" width="180" />
         <el-table-column label="排序" width="80" align="center">
@@ -20,6 +55,16 @@
  </template>
         </el-table-column>
         <el-table-column prop="fieldType" label="字段类型" width="120" />
+        <el-table-column label="是否为维度" width="100" align="center">
+          <template #default="{ row }">
+            <el-switch
+              v-model="row.isDimension"
+              :active-value="1"
+              :inactive-value="0"
+              @change="handleToggleDimension(row)"
+            />
+          </template>
+        </el-table-column>
         <el-table-column label="主键" width="80">
           <template #default="{ row }">
             <el-tag v-if="row.isPrimaryKey === 1" type="success">是</el-tag>
@@ -90,6 +135,12 @@
         <el-form-item label="是否主键">
           <el-switch v-model="formData.isPrimaryKey" :active-value="1" :inactive-value="0" />
         </el-form-item>
+        <el-form-item label="是否为维度">
+          <el-switch v-model="formData.isDimension" :active-value="1" :inactive-value="0" />
+          <div style="font-size: 12px; color: #999; margin-top: 5px">
+            标记为维度后，该字段可用于构建基础指标和生成维度脊柱
+          </div>
+        </el-form-item>
         <el-form-item label="表中文名" prop="fieldComment">
           <el-input v-model="formData.fieldComment" type="textarea" :rows="3" placeholder="请输入表中文名" />
         </el-form-item>
@@ -104,7 +155,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { listDimFields, createDimField, updateDimField, deleteDimField } from '@/api/dimField.js'
@@ -133,6 +184,7 @@ const formData = ref({
   fieldAlias: '',
   fieldType: 'VARCHAR',
   isPrimaryKey: 0,
+  isDimension: 0,
   fieldComment: ''
 })
 
@@ -183,6 +235,7 @@ const handleAdd = () => {
     fieldAlias: '',
     fieldType: 'VARCHAR',
     isPrimaryKey: 0,
+    isDimension: 0,
     fieldComment: ''
   }
   dialogVisible.value = true
@@ -242,6 +295,39 @@ const handleSizeChange = (val) => {
 const handleCurrentChange = (val) => {
   currentPage.value = val
   loadData()
+}
+
+// 计算属性：关联维度列表
+const relatedDimensions = computed(() => {
+  return tableData.value.filter(f => f.isDimension === 1)
+})
+
+// 计算属性：是否有选中的行
+const hasSelectedRows = computed(() => {
+  // TODO: 实现行选择逻辑
+  return false
+})
+
+// 切换维度状态
+const handleToggleDimension = async (row) => {
+  try {
+    await updateDimField(row.id, {
+      ...row,
+      isDimension: row.isDimension
+    })
+    ElMessage.success(row.isDimension === 1 ? '已标记为维度' : '已取消维度标记')
+    loadData() // 重新加载数据以更新关联维度提示
+  } catch (error) {
+    ElMessage.error('操作失败：' + (error.message || '未知错误'))
+    // 回滚状态
+    row.isDimension = row.isDimension === 1 ? 0 : 1
+  }
+}
+
+// 批量设为维度
+const handleBatchSetDimension = async () => {
+  // TODO: 实现批量设置逻辑
+  ElMessage.info('批量设置功能开发中...')
 }
 
 onMounted(() => {

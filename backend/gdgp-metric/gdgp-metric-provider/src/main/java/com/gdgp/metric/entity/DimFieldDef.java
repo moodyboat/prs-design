@@ -21,6 +21,7 @@ public class DimFieldDef {
     private String fieldType;
     private String fieldComment;
     private Integer isPrimaryKey;
+    private Integer isDimension; // 是否为维度：1=是维度，0=普通字段
     private Integer isActive;
     private String createdBy;
     private LocalDateTime createdTime;
@@ -50,6 +51,9 @@ public class DimFieldDef {
 
     public Integer getIsPrimaryKey() { return isPrimaryKey; }
     public void setIsPrimaryKey(Integer isPrimaryKey) { this.isPrimaryKey = isPrimaryKey; }
+
+    public Integer getIsDimension() { return isDimension; }
+    public void setIsDimension(Integer isDimension) { this.isDimension = isDimension; }
 
     public Integer getIsActive() { return isActive; }
     public void setIsActive(Integer isActive) { this.isActive = isActive; }
