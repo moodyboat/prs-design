@@ -729,6 +729,31 @@ wrapper.eq(Entity::getIsDeleted, 0);
 - `usePagination.js` composable for pagination logic
 - `constants/pagination.js` for pagination settings
 - `StatusTag.vue` and `ActionButtons.vue` for common UI elements
+- `UniversalTableForm/index.vue` - Shared form for dimension/fact table definitions
+  - Accepts `tableType` prop ('dimension' or 'fact')
+  - Handles data source selection and table listing
+  - Auto-fills table metadata from database schema
+  - Used in both dimension and fact table management
+- `DimensionRelation/index.vue` - Embedded dimension relationship manager
+  - Self-contained component with CRUD operations
+  - Supports table/visual view toggle
+  - Validation for JOIN configuration
+  - Used as embedded tab in dimension table management
+- `DimensionSelector.vue` - Universal dimension selection component
+- `MetricSelector.vue` - Universal metric selection component
+
+**Tab-Based Interface Pattern:**
+- Use `el-tabs` to consolidate related functionality in single page
+- Each tab contains independent content with `v-show`
+- Components are imported and embedded in tab panes
+- Enables contextual access without separate routes
+- Examples: Dimension table management (tables + relations in tabs)
+
+**Component Communication Pattern:**
+- Props down, events up (standard Vue pattern)
+- `v-model` for two-way binding with form components
+- `@save`, `@cancel` events for form actions
+- Reactive refs for dialog visibility control
 
 ---
 
@@ -939,6 +964,209 @@ redis-cli FLUSHDB  # Clear Redis
 
 ---
 
+## 🧭 Navigation & Menu Structure (Updated 2026-03-08)
+
+### Main Menu Hierarchy
+
+The system uses a consolidated menu structure to organize related functionality:
+
+```
+数据管理 (Data Management) [Collapsed Menu]
+├── 数据源接入 (DataSource) - /datasource
+├── 维度表接入 (Dimension Tables) - /dimension/table
+└── 事实表接入 (Fact Tables) - /fact-table
+
+指标定义 (Metric Definition) [Direct Link]
+└── /metric (unified entry for base + compound metrics)
+
+脚本管理 (Script Management) [Collapsed Menu]
+├── 批量执行 - /script/batch-execution
+├── 脚本列表 - /script
+└── 执行日志 - /script/execution
+
+指标查询 (Metric Query) [Collapsed Menu]
+├── 指标超市 - /metric-market
+└── 计算结果 - /calc-result
+
+版本管理 (Version Management) [Collapsed Menu]
+└── 版本历史 - /version
+```
+
+### Key Navigation Changes
+
+**Removed Menu Items:**
+- ❌ "数据源管理" top-level menu (merged into "数据管理")
+- ❌ "维度管理" top-level menu (merged into "数据管理")
+- ❌ "事实表管理" top-level menu (merged into "数据管理")
+- ❌ "维度字段定义" (access only via "管理字段" button)
+- ❌ "维度关联关系" (integrated into dimension table page with tabs)
+
+**Access Patterns:**
+- **Dimension Fields**: Use "管理字段" button in `/dimension/table` → NOT a separate menu item
+- **Dimension Relations**: Use "维度关系维护" tab in `/dimension/table` → NOT a separate route
+- **Fact Table Fields**: Use "字段列表" link in `/fact-table` → NOT a separate menu item
+
+### Tab-Based Interfaces
+
+The system uses tabs to consolidate related functionality:
+
+**1. Dimension Table Management (`/dimension/table`)**
+```
+Tab 1: 维度表管理 (Dimension Table Management)
+  - List dimension tables
+  - Add/Edit/Delete tables
+  - Preview table data
+  - Manage fields (navigate to field list)
+
+Tab 2: 维度关系维护 (Dimension Relation Management)
+  - View/edit dimension JOIN relationships
+  - Configure JOIN conditions
+  - Validate configuration
+  - Table/Visual view toggle
+```
+
+**Component Reusability Pattern:**
+- `DimensionRelation/index.vue` - Embedded component for dimension relationships
+- `UniversalTableForm/index.vue` - Shared form component for table definitions
+- Both can be used in multiple contexts (standalone pages or embedded in tabs)
+
+---
+
+## 🔧 Recent Feature Enhancements (2026-03-08)
+
+### 1. Dimension Table Preview
+
+**Feature**: Preview dimension table data and metadata
+
+**Backend Implementation**:
+- Endpoint: `GET /v1/dimension/table/preview/{id}`
+- Returns: Table definition, configured fields, record count, sample data (first 10 rows)
+- Uses: JDBC direct queries for actual table data
+
+**Frontend Usage**:
+```javascript
+import { previewDimTable } from '@/api/dimension.js'
+
+// In table operations column
+<el-button link type="primary" @click="handlePreview(row)">预览</el-button>
+
+const handlePreview = async (row) => {
+  const res = await previewDimTable(row.id)
+  // Display: tableDef, fields, sampleData
+}
+```
+
+**Preview Dialog Shows**:
+- Table metadata (code, name, comment, source)
+- Configured fields from `dim_field_def`
+- Actual record count from database
+- Sample data (first 10 rows with column names)
+
+### 2. Data Source Name Display
+
+**Feature**: Display data source names instead of IDs throughout the system
+
+**Backend Pattern**:
+```java
+// Entity: Add transient field
+@TableName("dim_table_def")
+public class DimTableDef {
+    private Long sourceId;        // Database field
+    private transient String sourceName;  // Non-persistent
+
+    // Getters/Setters
+}
+
+// Service: Auto-populate from related table
+@Override
+public IPage<DimTableDef> page(Page<DimTableDef> page, LambdaQueryWrapper<DimTableDef> wrapper) {
+    IPage<DimTableDef> result = page(page, wrapper);
+    result.getRecords().forEach(table -> {
+        if (table.getSourceId() != null) {
+            DataSourceConfig config = dataSourceConfigService.getById(table.getSourceId());
+            if (config != null) {
+                table.setSourceName(config.getSourceName());
+            }
+        }
+    });
+    return result;
+}
+```
+
+**Frontend Display**:
+```vue
+<!-- Dimension table list -->
+<el-table-column prop="sourceName" label="数据源" width="150" />
+
+<!-- Fact table list -->
+<el-table-column prop="sourceName" label="数据源" width="150" />
+
+<!-- Preview dialog -->
+<el-descriptions-item label="数据源">
+  {{ previewData.sourceName || '-' }}
+</el-descriptions-item>
+```
+
+### 3. Table Comment Filter
+
+**Feature**: Search dimension tables by Chinese name (tableComment)
+
+**Backend Query**:
+```java
+// In DimTableDefServiceImpl.queryPage()
+if (StringUtils.hasText(dto.getTableComment())) {
+    wrapper.like(DimTableDef::getTableComment, dto.getTableComment());
+}
+```
+
+**Frontend Filter**:
+```vue
+<el-form-item label="表中文名">
+  <el-input
+    v-model="filterForm.tableComment"
+    placeholder="请输入表中文名"
+    clearable
+    @keyup.enter="handleSearch"
+  />
+</el-form-item>
+```
+
+### 4. Dimension Relation Integration
+
+**Feature**: Dimension relationship management as embedded tab component
+
+**Component**: `DimensionRelation/index.vue`
+- Props: None (self-contained)
+- Features: Table/Visual view toggle, CRUD operations, validation
+- API: Uses `/v1/dimension/relation/*` endpoints
+
+**Usage Pattern**:
+```vue
+<template>
+  <el-tabs v-model="activeTab">
+    <el-tab-pane label="维度表管理" name="table">
+      <!-- Dimension table content -->
+    </el-tab-pane>
+    <el-tab-pane label="维度关系维护" name="relation">
+      <DimensionRelation />
+    </el-tab-pane>
+  </el-tabs>
+</template>
+
+<script setup>
+import DimensionRelation from '@/components/DimensionRelation/index.vue'
+const activeTab = ref('table')
+</script>
+```
+
+**Validation Features**:
+- Check for required time dimension (dim_date)
+- Validate JOIN condition syntax
+- Verify JOIN order sequence continuity
+- Error reporting with specific line numbers
+
+---
+
 ## 📖 Related Documentation
 
 | Document | Purpose | Location |
@@ -961,13 +1189,17 @@ redis-cli FLUSHDB  # Clear Redis
 7. **指标超市** → Query, analyze, and export metric data
 
 **Route Mapping:**
-- `/datasource` - Step 1
-- `/dimension/*` - Step 2 (tables/fields/relations)
-- `/fact-table` - Step 3
+- `/datasource` - Step 1 (under "数据管理" menu)
+- `/dimension/table` - Step 2 (under "数据管理" menu)
+  - Tab 1: 维度表管理
+  - Tab 2: 维度关系维护
+  - "管理字段" button → `/dimension/field` (no menu entry)
+- `/fact-table` - Step 3 (under "数据管理" menu)
 - `/metric` - Steps 4 & 5 (unified entry: base + compound)
-- `/script` - Step 6
-- `/metric-market` - Step 7
-- `/system/architecture` - Architecture visualization (@antv/g6)
+- `/script` - Step 6 (with sub-items: batch execution, list, execution logs)
+- `/metric-market` - Step 7 (under "指标查询" menu)
+- `/calc-result` - View calculation results (under "指标查询" menu)
+- `/version` - Version history management
 
 ---
 

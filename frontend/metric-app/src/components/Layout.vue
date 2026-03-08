@@ -30,47 +30,23 @@
             active-text-color="#409EFF"
             class="app-menu"
           >
-            <!-- 数据源管理 -->
-            <el-sub-menu index="datasource">
+            <!-- 数据管理 -->
+            <el-sub-menu index="data">
               <template #title>
                 <el-icon><Coin /></el-icon>
-                <span>数据源管理</span>
+                <span>数据管理</span>
               </template>
               <el-menu-item index="/datasource">
                 <el-icon><List /></el-icon>
-                <span>数据源列表</span>
+                <span>数据源接入</span>
               </el-menu-item>
-            </el-sub-menu>
-
-            <!-- 维度管理 -->
-            <el-sub-menu index="dimension">
-              <template #title>
-                <el-icon><Grid /></el-icon>
-                <span>维度管理</span>
-              </template>
               <el-menu-item index="/dimension/table">
-                <el-icon><Coin /></el-icon>
+                <el-icon><Grid /></el-icon>
                 <span>维度表接入</span>
               </el-menu-item>
-              <el-menu-item index="/dimension/field">
-                <el-icon><Document /></el-icon>
-                <span>维度字段定义</span>
-              </el-menu-item>
-              <el-menu-item index="/dimension/relation">
-                <el-icon><Share /></el-icon>
-                <span>维度关联关系</span>
-              </el-menu-item>
-            </el-sub-menu>
-
-            <!-- 事实表管理 -->
-            <el-sub-menu index="facttable">
-              <template #title>
-                <el-icon><DataAnalysis /></el-icon>
-                <span>事实表管理</span>
-              </template>
               <el-menu-item index="/fact-table">
-                <el-icon><Files /></el-icon>
-                <span>事实表列表</span>
+                <el-icon><DataAnalysis /></el-icon>
+                <span>事实表接入</span>
               </el-menu-item>
             </el-sub-menu>
 

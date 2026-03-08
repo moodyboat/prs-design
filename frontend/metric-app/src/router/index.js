@@ -25,11 +25,11 @@ const routes = [
     name: 'DimFieldList',
     component: () => import('@/views/Dimension/Field/List.vue')
   },
-  {
-    path: '/dimension/relation',
-    name: 'DimensionRelationList',
-    component: () => import('@/views/Dimension/Relation/List.vue')
-  },
+  // {
+  //   path: '/dimension/relation',
+  //   name: 'DimensionRelationList',
+  //   component: () => import('@/views/Dimension/Relation/List.vue')
+  // },
   {
     path: '/datasource',
     name: 'DataSource',

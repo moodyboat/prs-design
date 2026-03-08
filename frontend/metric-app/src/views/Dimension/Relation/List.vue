@@ -1,3 +1,4 @@
+<!--
 <template>
   <div class="relation-list">
     <el-card>
@@ -781,3 +782,4 @@ const RelationGraph = {
   justify-content: flex-end;
 }
 </style>
+-->

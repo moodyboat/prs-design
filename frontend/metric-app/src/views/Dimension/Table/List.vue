@@ -2,100 +2,117 @@
   <div class="dim-table-list">
     <el-card>
       <template #header>
-        <div class="card-header">
-          <span>维度表接入</span>
-          <el-button type="primary" @click="handleAdd">新增维度表</el-button>
-        </div>
+        <el-tabs v-model="activeTab" class="dimension-tabs">
+          <el-tab-pane label="维度表管理" name="table">
+            <!-- 维度表管理内容 -->
+          </el-tab-pane>
+          <el-tab-pane label="维度关系维护" name="relation">
+            <!-- 维度关系维护内容 -->
+          </el-tab-pane>
+        </el-tabs>
       </template>
 
-      <!-- 筛选查询区域 -->
-      <div class="filter-section">
-        <el-form :inline="true" :model="filterForm" class="filter-form">
-          <el-form-item label="表编码">
-            <el-input
-              v-model="filterForm.tableCode"
-              placeholder="请输入表编码"
-              clearable
-              @keyup.enter="handleSearch"
-              style="width: 200px"
-            />
-          </el-form-item>
-          <el-form-item label="表名称">
-            <el-input
-              v-model="filterForm.tableName"
-              placeholder="请输入表名称"
-              clearable
-              @keyup.enter="handleSearch"
-              style="width: 200px"
-            />
-          </el-form-item>
-          <el-form-item label="表中文名">
-            <el-input
-              v-model="filterForm.tableComment"
-              placeholder="请输入表中文名"
-              clearable
-              @keyup.enter="handleSearch"
-              style="width: 200px"
-            />
-          </el-form-item>
-          <el-form-item label="表类型">
-            <el-select
-              v-model="filterForm.tableType"
-              placeholder="请选择表类型"
-              clearable
-              style="width: 150px"
-            >
-              <el-option label="全部" value="" />
-              <el-option label="默认" value="default" />
-              <el-option label="自定义" value="custom" />
-            </el-select>
-          </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="handleSearch">查询</el-button>
-            <el-button @click="handleReset">重置</el-button>
-          </el-form-item>
-        </el-form>
+      <!-- 维度表管理内容 -->
+      <div v-show="activeTab === 'table'">
+        <div class="tab-header">
+          <el-button type="primary" @click="handleAdd">新增维度表</el-button>
+        </div>
+
+        <!-- 筛选查询区域 -->
+        <div class="filter-section">
+          <el-form :inline="true" :model="filterForm" class="filter-form">
+            <el-form-item label="表编码">
+              <el-input
+                v-model="filterForm.tableCode"
+                placeholder="请输入表编码"
+                clearable
+                @keyup.enter="handleSearch"
+                style="width: 200px"
+              />
+            </el-form-item>
+            <el-form-item label="表名称">
+              <el-input
+                v-model="filterForm.tableName"
+                placeholder="请输入表名称"
+                clearable
+                @keyup.enter="handleSearch"
+                style="width: 200px"
+              />
+            </el-form-item>
+            <el-form-item label="表中文名">
+              <el-input
+                v-model="filterForm.tableComment"
+                placeholder="请输入表中文名"
+                clearable
+                @keyup.enter="handleSearch"
+                style="width: 200px"
+              />
+            </el-form-item>
+            <el-form-item label="表类型">
+              <el-select
+                v-model="filterForm.tableType"
+                placeholder="请选择表类型"
+                clearable
+                style="width: 150px"
+              >
+                <el-option label="全部" value="" />
+                <el-option label="默认" value="default" />
+                <el-option label="自定义" value="custom" />
+              </el-select>
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" @click="handleSearch">查询</el-button>
+              <el-button @click="handleReset">重置</el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+
+        <el-table :data="tableData" v-loading="loading" border style="width: 100%">
+          <el-table-column prop="tableCode" label="表编码" min-width="130" show-overflow-tooltip />
+          <el-table-column prop="tableName" label="表名称" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="tableComment" label="表中文名" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="tableType" label="表类型" min-width="90" align="center">
+            <template #default="{ row }">
+              <el-tag v-if="row.tableType === 'default'" type="info">默认</el-tag>
+              <el-tag v-else type="success">自定义</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="sourceName" label="数据源" min-width="150" show-overflow-tooltip />
+          <el-table-column label="操作" width="250" align="center">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="handlePreview(row)">预览</el-button>
+              <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+              <el-button link type="primary" @click="handleManageFields(row)">管理字段</el-button>
+              <el-popconfirm
+                title="确定删除该维度表吗？"
+                confirm-button-text="确定"
+                cancel-button-text="取消"
+                @confirm="handleDelete(row)"
+              >
+                <template #reference>
+                  <el-button link type="danger">删除</el-button>
+                </template>
+              </el-popconfirm>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="pagination">
+          <el-pagination
+            v-model:current-page="currentPage"
+            v-model:page-size="pageSize"
+            :total="total"
+            :page-sizes="[10, 20, 50, 100]"
+            layout="total, sizes, prev, pager, next, jumper"
+            @size-change="handleSizeChange"
+            @current-change="handleCurrentChange"
+          />
+        </div>
       </div>
 
-      <el-table :data="tableData" v-loading="loading" border style="width: 100%">
-        <el-table-column prop="tableCode" label="表编码" min-width="130" show-overflow-tooltip />
-        <el-table-column prop="tableName" label="表名称" min-width="160" show-overflow-tooltip />
-        <el-table-column prop="tableComment" label="表中文名" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="tableType" label="表类型" min-width="90" align="center">
-          <template #default="{ row }">
-            <el-tag v-if="row.tableType === 'default'" type="info">默认</el-tag>
-            <el-tag v-else type="success">自定义</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="250" align="center">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="handlePreview(row)">预览</el-button>
-            <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-            <el-button link type="primary" @click="handleManageFields(row)">管理字段</el-button>
-            <el-popconfirm
-              title="确定删除该维度表吗？"
-              confirm-button-text="确定"
-              cancel-button-text="取消"
-              @confirm="handleDelete(row)"
-            >
-              <template #reference>
-                <el-button link type="danger">删除</el-button>
-              </template>
-            </el-popconfirm>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="currentPage"
-          v-model:page-size="pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handleCurrentChange"
-        />
+      <!-- 维度关系维护内容 -->
+      <div v-show="activeTab === 'relation'">
+        <DimensionRelation />
       </div>
     </el-card>
 
@@ -191,8 +208,12 @@ import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { listDimTables, createDimTable, updateDimTable, deleteDimTable, previewDimTable } from '@/api/dimension.js'
 import UniversalTableForm from '@/components/UniversalTableForm/index.vue'
+import DimensionRelation from '@/components/DimensionRelation/index.vue'
 
 const router = useRouter()
+
+// 页签状态
+const activeTab = ref('table')
 
 // 数据
 const tableData = ref([])
@@ -422,10 +443,15 @@ onMounted(() => {
   padding: 20px;
 }
 
-.card-header {
+.dimension-tabs {
+  margin-bottom: 0;
+}
+
+.tab-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 20px;
 }
 
 .filter-section {
@@ -454,5 +480,18 @@ onMounted(() => {
   color: #303133;
   font-size: 14px;
   font-weight: 600;
+}
+
+/* 修复页签样式 */
+:deep(.el-tabs__header) {
+  margin-bottom: 0;
+}
+
+:deep(.el-tabs__content) {
+  display: none;
+}
+
+:deep(.el-card__body) {
+  padding-top: 0;
 }
 </style>
