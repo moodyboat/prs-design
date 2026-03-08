@@ -407,6 +407,7 @@ mvn test -Dtest=MetricMarketControllerTest
 - ✅ **数据源名称显示**: 全系统替换"数据源ID"为"数据源名称"（动态获取）
 - ✅ **表注释查询**: 维度表列表新增"表中文名"筛选条件
 - ✅ **组件复用**: 新增UniversalTableForm和DimensionRelation可复用组件
+- ✅ **预留页签**: 维度管理页面新增"维度列表查询"页签（功能开发中）
 
 **技术改进**:
 - 后端新增preview接口（JDBC直接查询实际表数据）

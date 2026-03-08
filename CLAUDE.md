@@ -1023,6 +1023,11 @@ Tab 2: 维度关系维护 (Dimension Relation Management)
   - Configure JOIN conditions
   - Validate configuration
   - Table/Visual view toggle
+
+Tab 3: 维度列表查询 (Dimension List Query) ⭐ 预留功能
+  - Status: 功能开发中，敬请期待
+  - Purpose: 未来扩展维度查询和统计分析功能
+  - Current: 显示空状态提示，提供返回按钮
 ```
 
 **Component Reusability Pattern:**
