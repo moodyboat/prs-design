@@ -110,9 +110,9 @@ import {
   Delete
 } from '@element-plus/icons-vue'
 import {
-  listMetricCompound,
-  deleteMetricCompound
-} from '@/api/metric-compound'
+  listMetricBase,
+  deleteMetricBase
+} from '@/api/metric-base'
 
 const router = useRouter()
 
@@ -132,7 +132,10 @@ const queryParams = reactive({
 const handleQuery = async () => {
   loading.value = true
   try {
-    const res = await listMetricCompound(queryParams)
+    const res = await listMetricBase({
+      ...queryParams,
+      metricType: 'COMPOUND'
+    })
     tableData.value = res.records || []
     total.value = res.total || 0
   } catch (error) {
@@ -165,7 +168,7 @@ const handleDelete = async (row) => {
       type: 'warning'
     })
 
-    await deleteMetricCompound(row.id)
+    await deleteMetricBase(row.id)
     ElMessage.success('删除成功')
     handleQuery()
   } catch (error) {
