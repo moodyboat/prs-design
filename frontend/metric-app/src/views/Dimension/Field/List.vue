@@ -47,14 +47,15 @@
 
       <el-table :data="tableData" v-loading="loading" border>
         <el-table-column type="selection" width="55" />
-        <el-table-column prop="fieldCode" label="字段编码" width="180" />
-        <el-table-column prop="columnName" label="列名" width="180" />
-        <el-table-column label="排序" width="80" align="center">
+        <el-table-column label="序号" width="70" align="center">
           <template #default="{ $index }">
             {{ $index + 1 }}
- </template>
+          </template>
         </el-table-column>
-        <el-table-column prop="fieldType" label="字段类型" width="120" />
+        <el-table-column prop="fieldCode" label="字段编码" width="150" />
+        <el-table-column prop="columnName" label="列名" width="150" />
+        <el-table-column prop="fieldComment" label="列中文名" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="fieldType" label="字段类型" width="100" />
         <el-table-column label="是否为维度" width="100" align="center">
           <template #default="{ row }">
             <el-switch
@@ -71,7 +72,6 @@
             <el-tag v-else type="info">否</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="fieldComment" label="表中文名" min-width="200" show-overflow-tooltip />
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <div class="operation-buttons">
