@@ -9,6 +9,10 @@ export default defineConfig({
       '@': resolve(__dirname, 'src')
     }
   },
+  build: {
+    target: 'esnext', // 支持 top-level await (ES2022+)
+    minify: 'esbuild'
+  },
   server: {
     port: 5173,
     proxy: {
