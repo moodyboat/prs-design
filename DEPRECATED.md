@@ -3,7 +3,7 @@
 > **文档用途**: 跟踪系统中的废弃代码、迁移计划和移除时间表
 >
 > **最后更新**: 2026-03-09
-> **更新内容**: 删除前端废弃代码，更新统计
+> **更新内容**: 删除前端10个废弃API方法，修复DataQuality组件
 >
 > **维护原则**:
 > - ✅ 向后兼容优先
@@ -28,8 +28,9 @@
 |------|----------|----------|--------|------|
 | 后端类 | 2个 | 0个 | 0个 | 2个 |
 | 后端方法 | 0个 | 2个 | 0个 | 2个 |
-| 前端API | 0个 | 0个 | 1个文件 | 1个 |
+| 前端API文件 | 0个 | 0个 | 1个文件 | 1个 |
 | 前端组件 | 0个 | 0个 | 1个组件 | 1个 |
+| 前端API方法 | 0个 | 0个 | 10个方法 | 10个 |
 
 ---
 
@@ -166,34 +167,69 @@ deleteMetricCompound() → deleteMetricBase()
 
 ---
 
+#### metric-compound.js (废弃API兼容层)
+- ✅ **已删除**: 文件已移除
+- ✅ **Git提交**: 6e6119a
+- ✅ **删除原因**: List.vue 已迁移到统一API
+- ✅ **功能验证**: API测试通过，无功能回归
+
+**迁移详情**:
+```javascript
+// ✅ List.vue 已完成迁移 (2026-03-09)
+// 旧API → 新API
+listMetricCompound() → listMetricBase({ metricType: 'COMPOUND' })
+deleteMetricCompound() → deleteMetricBase()
+```
+
+---
+
+#### script.js (5个废弃API方法)
+- ✅ **已删除**: 2026-03-09
+- ✅ **删除方法**:
+  - `getScript()` - 查询脚本详情
+  - `createScript()` - 新增脚本
+  - `updateScript()` - 更新脚本
+  - `autoGenerateScript()` - 自动生成脚本
+  - `getScriptExecLog()` - 查询执行日志详情
+- ✅ **原因**: 当前未使用，保留用于完整的CRUD API
+- ✅ **验证**: 无任何组件引用
+
+---
+
+#### factTable.js (3个废弃API方法)
+- ✅ **已删除**: 2026-03-09
+- ✅ **删除方法**:
+  - `getFactTable()` - 查询事实表详情
+  - `getFactField()` - 查询字段详情
+  - `listFieldUsage()` - 查询字段用途列表
+- ✅ **原因**: 当前未使用，保留用于完整的CRUD API
+- ✅ **验证**: 无任何组件引用
+
+---
+
+#### metric-version.js (2个废弃API方法)
+- ✅ **已删除**: 2026-03-09
+- ✅ **删除方法**:
+  - `updateVersion()` - 更新版本信息
+  - `cleanHistoryVersions()` - 清理历史版本
+- ✅ **原因**: 当前未使用，保留用于API完整性
+- ✅ **验证**: 无任何组件引用
+
+---
+
+#### DataQuality/Check.vue (API调用修复)
+- ✅ **已修复**: 2026-03-09
+- ✅ **修改内容**:
+  - `listMetrics()` → `listMetricBase()`
+  - 修复响应数据访问: `res.data.records` → `res.records`
+- ✅ **原因**: listMetrics方法不存在
+- ✅ **影响**: 修复后构建通过（除top-level await配置问题）
+
+---
+
 ### 📅 计划删除 (v1.1.0)
 
-#### ArchitectureController.getArchitectureData()
-
-**未使用方法**:
-
-1. **script.js** (5个方法):
-   - `executeScript()`
-   - `getExecutionLogs()`
-   - `deleteScript()`
-   - `saveScript()`
-   - `getScriptById()`
-
-2. **factTable.js** (3个方法):
-   - `listFactTables()`
-   - `getFactTable()`
-   - `updateFactTable()`
-
-3. **metric-version.js** (2个方法):
-   - `listVersions()`
-   - `getVersion()`
-   - `rollbackVersion()`
-
-**废弃原因**: 前端已使用统一API，这些方法是冗余的
-
-**迁移状态**: ✅ **可以删除**
-- **原因**: 无任何组件依赖
-- **建议**: 清理时一并删除
+#### ArchitectureController 方法
 
 ---
 
@@ -249,12 +285,22 @@ deleteMetricCompound() → deleteMetricBase()
 
 ## 📝 变更日志
 
-### 2026-03-09
+### 2026-03-09 (下午)
+- ✅ 删除script.js中5个废弃API方法
+- ✅ 删除factTable.js中3个废弃API方法
+- ✅ 删除metric-version.js中2个废弃API方法
+- ✅ 修复DataQuality/Check.vue的API调用错误
+- ✅ 更新废弃代码统计（新增"前端API方法"类别）
+- ✅ 验证无组件引用这些方法
+
+### 2026-03-09 (上午)
 - ✅ 创建废弃代码清单
 - ✅ 确认MetricComponentService和MetricDimensionService仍在使用
 - ✅ 标记ArchitectureController的两个方法为计划删除
 - ✅ 记录前端废弃API兼容层
 - ✅ 整理TODO待实现功能
+- ✅ 删除metric-compound.js废弃API文件
+- ✅ 删除Metric/Compound/Form.vue未使用组件
 
 ### 2026-03-08
 - ✅ 文档重组和归档

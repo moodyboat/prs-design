@@ -293,7 +293,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { checkDataQuality } from '@/api/data-quality'
-import { listMetrics } from '@/api/metric-base'
+import { listMetricBase } from '@/api/metric-base'
 import { SELECTOR_SIZE } from '@/constants/pagination'
 
 const queryForm = reactive({
@@ -310,8 +310,8 @@ const metricList = ref([])
 
 const loadMetrics = async () => {
   try {
-    const res = await listMetrics({ current: 1, size: SELECTOR_SIZE })
-    metricList.value = res.data.records || []
+    const res = await listMetricBase({ current: 1, size: SELECTOR_SIZE })
+    metricList.value = res.records || []
   } catch (error) {
     ElMessage.error('加载指标列表失败：' + (error.message || '未知错误'))
   }

@@ -65,18 +65,6 @@ export const updateVersionComment = (id, data) => {
 }
 
 /**
- * 更新版本信息
- * @deprecated 当前未使用，但保留用于完整的CRUD API。如需编辑版本完整信息时可使用。
- */
-export const updateVersion = (id, data) => {
-  return request({
-    url: `/v1/metric/version/${id}`,
-    method: 'put',
-    data
-  })
-}
-
-/**
  * 删除版本
  */
 export const deleteVersion = (id) => {
@@ -86,13 +74,3 @@ export const deleteVersion = (id) => {
   })
 }
 
-/**
- * 清理历史版本
- * @deprecated 当前未使用，但保留用于API完整性。如需批量清理历史版本时可使用。
- */
-export const cleanHistoryVersions = (metricCode) => {
-  return request({
-    url: `/v1/metric/version/clean/${metricCode}`,
-    method: 'delete'
-  })
-}
