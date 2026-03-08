@@ -183,7 +183,7 @@ const dimensionFilterCount = computed(() => {
 // 加载可用指标列表
 const loadAvailableMetrics = async () => {
   try {
-    const res = await listMetricsForSelector({ current: 1, size: SELECTOR_SIZE })
+    const res = await listMetricsForSelector({ current: 1, size: 100 })
     availableMetrics.value = res.records || []
   } catch (error) {
     console.error('加载指标列表失败', error)
