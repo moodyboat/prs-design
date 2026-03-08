@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.gdgp.metric.util.AesEncryptUtil;
 
 import java.time.LocalDateTime;
 
@@ -13,6 +14,10 @@ import java.time.LocalDateTime;
  */
 @TableName("data_source_config")
 public class DataSourceConfig {
+
+    // 密钥配置（与DataSourceConfigServiceImpl保持一致）
+    private static final String ENCRYPTION_KEY = "12345678901234567890123456789012"; // 32字节
+    private static final String ENCRYPTION_IV = "1234567890123456"; // 16字节
 
     @TableId(type = IdType.AUTO)
     private Long id;
@@ -130,8 +135,34 @@ public class DataSourceConfig {
         this.passwordEncrypted = passwordEncrypted;
     }
 
+    /**
+     * 获取解密后的明文密码
+     * 如果password字段有值，直接返回（前端传入或已解密）
+     * 否则解密passwordEncrypted字段并返回
+     *
+     * @return 明文密码
+     */
     public String getPassword() {
-        return password;
+        // 优先返回已解密的密码（用于前端传入的情况）
+        if (this.password != null && !this.password.isEmpty()) {
+            return this.password;
+        }
+
+        // 解密加密的密码
+        if (this.passwordEncrypted != null && !this.passwordEncrypted.isEmpty()) {
+            try {
+                return AesEncryptUtil.decrypt(
+                    this.passwordEncrypted,
+                    ENCRYPTION_KEY,
+                    ENCRYPTION_IV
+                );
+            } catch (Exception e) {
+                // 解密失败，返回null
+                return null;
+            }
+        }
+
+        return null;
     }
 
     public void setPassword(String password) {

@@ -108,12 +108,11 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
                 throw new RuntimeException("数据源配置不存在");
             }
 
-            // 5. 解密密码
-            String password = AesEncryptUtil.decrypt(
-                    dsConfig.getPasswordEncrypted(),
-                    "12345678901234567890123456789012",
-                    "1234567890123456"
-            );
+            // 5. 获取密码（getPassword()会自动解密）
+            String password = dsConfig.getPassword();
+            if (password == null) {
+                throw new RuntimeException("密码解密失败或密码为空");
+            }
 
             // 6. 建立连接
             String jdbcUrl = String.format("jdbc:mysql://%s:%d/%s?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai",

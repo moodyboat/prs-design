@@ -39,21 +39,11 @@ public class DataSourceConfigServiceImpl extends ServiceImpl<DataSourceConfigMap
         wrapper.orderByDesc(DataSourceConfig::getCreatedTime);
         IPage<DataSourceConfig> resultPage = page(page, wrapper);
 
-        // 解密每条记录的密码，设置到password字段供前端使用
+        // 预解密每条记录的密码，设置到password字段供前端使用
+        // 使用封装的getPassword()方法，避免重复解密逻辑
         resultPage.getRecords().forEach(config -> {
-            if (config.getPasswordEncrypted() != null && !config.getPasswordEncrypted().isEmpty()) {
-                try {
-                    String decryptedPassword = AesEncryptUtil.decrypt(
-                            config.getPasswordEncrypted(),
-                            ENCRYPTION_KEY,
-                            ENCRYPTION_IV
-                    );
-                    config.setPassword(decryptedPassword);
-                } catch (Exception e) {
-                    // 解密失败，保持password为null
-                    config.setPassword(null);
-                }
-            }
+            String decryptedPassword = config.getPassword(); // getPassword()会自动解密
+            config.setPassword(decryptedPassword); // 设置到password字段供前端使用
         });
 
         return resultPage;
@@ -76,23 +66,11 @@ public class DataSourceConfigServiceImpl extends ServiceImpl<DataSourceConfigMap
         Statement stmt = null;
         ResultSet rs = null;
         try {
-            // 1. 获取密码（支持password和passwordEncrypted两种情况）
-            String password;
-            if (config.getPassword() != null && !config.getPassword().isEmpty()) {
-                // 使用password字段（明文，来自前端表单或已解密）
-                password = config.getPassword();
-            } else {
-                // 尝试解密passwordEncrypted字段（来自数据库的加密密码）
-                try {
-                    password = AesEncryptUtil.decrypt(
-                            config.getPasswordEncrypted(),
-                            ENCRYPTION_KEY,
-                            ENCRYPTION_IV
-                    );
-                } catch (Exception e) {
-                    // 解密失败，说明可能就是明文（直接使用）
-                    password = config.getPasswordEncrypted();
-                }
+            // 1. 获取密码（getPassword()会自动解密）
+            String password = config.getPassword();
+
+            if (password == null) {
+                throw new RuntimeException("密码解密失败或密码为空");
             }
 
             // 2. 构建JDBC URL
@@ -217,12 +195,11 @@ public class DataSourceConfigServiceImpl extends ServiceImpl<DataSourceConfigMap
         Connection conn = null;
         ResultSet rs = null;
         try {
-            // 解密密码
-            String password = AesEncryptUtil.decrypt(
-                    config.getPasswordEncrypted(),
-                    ENCRYPTION_KEY,
-                    ENCRYPTION_IV
-            );
+            // 获取密码（getPassword()会自动解密）
+            String password = config.getPassword();
+            if (password == null) {
+                throw new RuntimeException("密码解密失败或密码为空");
+            }
 
             // 建立连接
             conn = com.gdgp.metric.util.DataSourceUtil.getConnection(

@@ -4,7 +4,13 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.gdgp.metric.entity.DimFieldDef;
+import com.gdgp.metric.entity.DimTableDef;
+import com.gdgp.metric.entity.DataSourceConfig;
 import com.gdgp.metric.service.DimFieldDefService;
+import com.gdgp.metric.service.DimTableDefService;
+import com.gdgp.metric.service.DataSourceConfigService;
+import com.gdgp.metric.util.AesEncryptUtil;
+import com.gdgp.metric.util.DataSourceUtil;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import org.slf4j.Logger;
@@ -13,8 +19,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import java.sql.*;
+import java.util.*;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+import java.util.LinkedList;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.Map;
 
 /**
@@ -29,6 +43,12 @@ public class DimFieldDefController {
 
     @Autowired
     private DimFieldDefService dimFieldDefService;
+
+    @Autowired
+    private DimTableDefService dimTableDefService;
+
+    @Autowired
+    private DataSourceConfigService dataSourceConfigService;
 
     @Autowired(required = false)
     private JdbcTemplate jdbcTemplate;
@@ -46,8 +66,301 @@ public class DimFieldDefController {
         if (tableCode != null && !tableCode.isEmpty()) {
             queryWrapper.eq(DimFieldDef::getTableCode, tableCode);
         }
-        queryWrapper.orderByAsc(DimFieldDef::getId);
-        return dimFieldDefService.page(page, queryWrapper);
+        // 维度字段优先显示，然后按ID排序
+        queryWrapper.orderByDesc(DimFieldDef::getIsDimension)
+                    .orderByAsc(DimFieldDef::getId);
+
+        // 查询基础数据
+        IPage<DimFieldDef> result = dimFieldDefService.page(page, queryWrapper);
+
+        // 增强数据：添加枚举数量、同质维度识别等信息
+        if (result.getRecords() != null && !result.getRecords().isEmpty() && tableCode != null) {
+            enhanceFieldData(result.getRecords(), tableCode);
+        }
+
+        return result;
+    }
+
+    /**
+     * 增强字段数据：添加枚举数量、同质维度识别等信息
+     */
+    private void enhanceFieldData(List<DimFieldDef> fields, String tableCode) {
+        // 1. 获取维度表定义
+        LambdaQueryWrapper<DimTableDef> tableWrapper = new LambdaQueryWrapper<>();
+        tableWrapper.eq(DimTableDef::getTableCode, tableCode);
+        tableWrapper.eq(DimTableDef::getIsDeleted, 0);
+        tableWrapper.last("LIMIT 1");
+        DimTableDef dimTableDef = dimTableDefService.getOne(tableWrapper);
+
+        if (dimTableDef == null) {
+            return;
+        }
+
+        // 2. 获取数据源配置
+        DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(dimTableDef.getSourceId());
+        if (dataSourceConfig == null) {
+            return;
+        }
+
+        // 3. 查询每个字段的枚举数量
+        Connection conn = null;
+        Statement stmt = null;
+        ResultSet rs = null;
+        try {
+            String dbUrl = "jdbc:mysql://" + dataSourceConfig.getHost() + ":" +
+                          dataSourceConfig.getPort() + "/" + dataSourceConfig.getDatabaseName() +
+                          "?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai";
+
+            conn = DataSourceUtil.getConnection(
+                dbUrl,
+                dataSourceConfig.getUsername(),
+                dataSourceConfig.getPassword()
+            );
+
+            // 查询每个字段的枚举数量
+            for (DimFieldDef field : fields) {
+                String countSql = String.format(
+                    "SELECT COUNT(DISTINCT %s) as enum_count FROM %s",
+                    field.getColumnName(),
+                    dimTableDef.getTableName()
+                );
+
+                stmt = conn.createStatement();
+                rs = stmt.executeQuery(countSql);
+
+                if (rs.next()) {
+                    field.setEnumCount(rs.getLong("enum_count"));
+                }
+
+                if (rs != null) rs.close();
+                if (stmt != null) stmt.close();
+            }
+
+            // 4. 识别同质维度（1:1关系）
+            identifyHomogeneousDimensions(fields, tableCode, dimTableDef, conn);
+
+            // 5. 标记末级维度（枚举数量最大的）
+            markTopLevelDimensions(fields);
+
+        } catch (Exception e) {
+            logger.error("增强字段数据失败: {}", e.getMessage(), e);
+        } finally {
+            try {
+                if (rs != null) rs.close();
+                if (stmt != null) stmt.close();
+                if (conn != null) conn.close();
+            } catch (SQLException e) {
+                logger.error("关闭数据库连接失败: {}", e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * 识别同质维度（1:1关系的字段）
+     * 只判断是否满足严格的 1:1 关系，不要求字段必须标记为维度
+     */
+    /**
+     * 识别同质维度（1:1关系的字段）
+     * 使用聚类算法：所有两两满足1:1关系的字段归为一组
+     */
+    private void identifyHomogeneousDimensions(List<DimFieldDef> fields, String tableCode,
+                                               DimTableDef dimTableDef, Connection conn)
+            throws SQLException {
+        String tableName = dimTableDef.getTableName();
+
+        System.out.println("========== 开始识别同质字段，总字段数: " + fields.size() + " ==========");
+
+        // 第一步：构建同质关系图
+        Map<Long, Set<Long>> relationGraph = new HashMap<>();
+        for (DimFieldDef field : fields) {
+            relationGraph.put(field.getId(), new HashSet<>());
+        }
+
+        // 检查所有字段对
+        for (int i = 0; i < fields.size(); i++) {
+            for (int j = i + 1; j < fields.size(); j++) {
+                DimFieldDef field1 = fields.get(i);
+                DimFieldDef field2 = fields.get(j);
+
+                if (field1.getEnumCount() == null || field2.getEnumCount() == null) {
+                    continue;
+                }
+
+                // 检查是否为1:1关系
+                String checkSql = String.format(
+                    "SELECT COUNT(*) as cnt FROM (" +
+                    "SELECT %s, %s FROM %s GROUP BY %s, %s" +
+                    ") AS t",
+                    field1.getColumnName(), field2.getColumnName(), tableName,
+                    field1.getColumnName(), field2.getColumnName()
+                );
+
+                Statement stmt = conn.createStatement();
+                ResultSet rs = stmt.executeQuery(checkSql);
+
+                if (rs.next()) {
+                    long pairCount = rs.getLong("cnt");
+
+                    // 严格判断：COUNT(field1) = COUNT(field2) = COUNT(配对)
+                    if (field1.getEnumCount().equals(field2.getEnumCount()) &&
+                        field1.getEnumCount().equals(pairCount)) {
+
+                        // 构建无向图：两个节点互相连接
+                        relationGraph.get(field1.getId()).add(field2.getId());
+                        relationGraph.get(field2.getId()).add(field1.getId());
+
+                        System.out.println("✅ 发现1:1关系: " + field1.getFieldCode() + " <-> " + field2.getFieldCode());
+                    }
+                }
+
+                rs.close();
+                stmt.close();
+            }
+        }
+
+        // 第二步：使用连通分量算法找出所有同质字段组
+        Set<Long> visited = new HashSet<>();
+        int groupId = 0;
+
+        for (DimFieldDef field : fields) {
+            if (!visited.contains(field.getId())) {
+                // BFS找出所有连通的字段
+                Set<Long> group = new HashSet<>();
+                Queue<Long> queue = new LinkedList<>();
+                queue.add(field.getId());
+                visited.add(field.getId());
+
+                while (!queue.isEmpty()) {
+                    Long currentId = queue.poll();
+                    group.add(currentId);
+
+                    for (Long neighborId : relationGraph.get(currentId)) {
+                        if (!visited.contains(neighborId)) {
+                            visited.add(neighborId);
+                            queue.add(neighborId);
+                        }
+                    }
+                }
+
+                // 如果组内有多个字段，标记为同质组
+                if (group.size() > 1) {
+                    String groupKey = tableCode + "_group_" + groupId;
+
+                    // 找出组内最优的显示字段
+                    String displayField = null;
+                    Long minId = Long.MAX_VALUE;
+
+                    for (DimFieldDef f : fields) {
+                        if (group.contains(f.getId())) {
+                            f.setRelatedGroupKey(groupKey);
+
+                            if (f.getId() < minId) {
+                                minId = f.getId();
+                            }
+
+                            // 优先选择name字段作为显示字段
+                            if (displayField == null || isNameField(f)) {
+                                displayField = f.getFieldCode();
+                            }
+                        }
+                    }
+
+                    // 为组内所有字段设置显示字段
+                    for (DimFieldDef f : fields) {
+                        if (group.contains(f.getId())) {
+                            f.setDisplayFieldCode(displayField);
+                        }
+                    }
+
+                    System.out.println("✅ 同质组 #" + groupId + " (" + group.size() + "个字段): displayField=" + displayField);
+                    groupId++;
+                }
+            }
+        }
+
+        System.out.println("===========================================================");
+    }
+
+    /**
+     * 判断哪个字段应该作为技术维度（优先选择编码类字段）
+     */
+    private String determineTechnicalField(DimFieldDef field1, DimFieldDef field2) {
+        // 优先选择：包含 id/code/key 的字段
+        if (isCodeField(field1)) return field1.getFieldCode();
+        if (isCodeField(field2)) return field2.getFieldCode();
+
+        // 其次：选择字段名较短的（通常是编码）
+        return field1.getFieldCode().length() <= field2.getFieldCode().length()
+               ? field1.getFieldCode() : field2.getFieldCode();
+    }
+
+    /**
+     * 判断哪个字段应该作为业务维度（优先选择名称类字段）
+     */
+    private String determineDisplayField(DimFieldDef field1, DimFieldDef field2) {
+        // 优先选择：包含 name/title/desc 的字段
+        if (isNameField(field1)) return field1.getFieldCode();
+        if (isNameField(field2)) return field2.getFieldCode();
+
+        // 其次：选择有注释的字段
+        if (field1.getFieldComment() != null && !field1.getFieldComment().isEmpty())
+            return field1.getFieldCode();
+        if (field2.getFieldComment() != null && !field2.getFieldComment().isEmpty())
+            return field2.getFieldCode();
+
+        // 默认：选择字段名较长的（通常是中文名称）
+        return field1.getFieldCode().length() > field2.getFieldCode().length()
+               ? field1.getFieldCode() : field2.getFieldCode();
+    }
+
+    /**
+     * 判断是否为名称类字段（优先级最高）
+     */
+    private boolean isNameField(DimFieldDef field) {
+        String code = field.getFieldCode().toLowerCase();
+        return code.contains("name") || code.contains("title") || code.contains("desc");
+    }
+
+    /**
+     * 判断是否为编码类字段
+     */
+    private boolean isCodeField(DimFieldDef field) {
+        String code = field.getFieldCode().toLowerCase();
+        return code.contains("id") || code.contains("code") || code.contains("key") ||
+               code.contains("no") || code.contains("num");
+    }
+
+    /**
+     * 判断字符串是否包含中文
+     */
+    private boolean containsChinese(String str) {
+        return str.matches(".*[\\u4e00-\\u9fa5].*");
+    }
+
+    /**
+     * 标记末级维度（枚举数量最大的）
+     */
+    private void markTopLevelDimensions(List<DimFieldDef> fields) {
+        // 只检查已标记为维度的字段
+        List<DimFieldDef> dimensionFields = fields.stream()
+                .filter(f -> f.getIsDimension() != null && f.getIsDimension() == 1 &&
+                           f.getEnumCount() != null)
+                .toList();
+
+        if (dimensionFields.isEmpty()) {
+            return;
+        }
+
+        // 找到最大枚举数量
+        Long maxCount = dimensionFields.stream()
+                .map(DimFieldDef::getEnumCount)
+                .max(Long::compareTo)
+                .orElse(0L);
+
+        // 标记所有枚举数量等于最大值的字段为末级维度
+        dimensionFields.stream()
+                .filter(f -> f.getEnumCount().equals(maxCount))
+                .forEach(f -> f.setIsTopLevel(1));
     }
 
     /**
@@ -113,22 +426,72 @@ public class DimFieldDefController {
     public Map<String, Object> syncTableFields(@PathVariable String tableCode) {
         Map<String, Object> result = new HashMap<>();
 
+        Connection conn = null;
+        PreparedStatement pstmt = null;
+        ResultSet rs = null;
+
         try {
             logger.info("开始同步表字段元数据: {}", tableCode);
 
-            // 1. 查询数据库表结构
-            String sql = "SELECT COLUMN_NAME, DATA_TYPE, COLUMN_COMMENT, COLUMN_KEY " +
-                         "FROM INFORMATION_SCHEMA.COLUMNS " +
-                         "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? " +
-                         "ORDER BY ORDINAL_POSITION";
+            // 1. 获取维度表定义，找到数据源和实际表名
+            LambdaQueryWrapper<DimTableDef> tableWrapper = new LambdaQueryWrapper<>();
+            tableWrapper.eq(DimTableDef::getTableCode, tableCode);
+            tableWrapper.eq(DimTableDef::getIsDeleted, 0); // 只查询未删除的记录
+            tableWrapper.last("LIMIT 1"); // 确保只返回一条记录
+            DimTableDef dimTableDef = dimTableDefService.getOne(tableWrapper);
 
-            List<Map<String, Object>> columns = jdbcTemplate.queryForList(sql, tableCode);
-
-            if (columns.isEmpty()) {
-                throw new RuntimeException("表不存在: " + tableCode);
+            if (dimTableDef == null) {
+                throw new RuntimeException("维度表不存在: " + tableCode);
             }
 
-            // 2. 删除已不存在的字段
+            Long sourceId = dimTableDef.getSourceId();
+            String actualTableName = dimTableDef.getTableName(); // 使用实际表名，而不是tableCode
+
+            // 2. 获取数据源配置
+            DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(sourceId);
+            if (dataSourceConfig == null) {
+                throw new RuntimeException("数据源配置不存在: sourceId=" + sourceId);
+            }
+
+            // 3. 构建JDBC连接URL（getPassword()会自动解密密码）
+            String dbUrl = "jdbc:mysql://" + dataSourceConfig.getHost() + ":" +
+                          dataSourceConfig.getPort() + "/" + dataSourceConfig.getDatabaseName() +
+                          "?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai";
+
+            // 4. 创建数据库连接（使用维度表配置的数据源）
+            conn = DataSourceUtil.getConnection(
+                dbUrl,
+                dataSourceConfig.getUsername(),
+                dataSourceConfig.getPassword()  // 自动解密
+            );
+
+            // 5. 查询数据库表结构（从正确的数据库）
+            String sql = "SELECT COLUMN_NAME, DATA_TYPE, COLUMN_COMMENT, COLUMN_KEY " +
+                         "FROM INFORMATION_SCHEMA.COLUMNS " +
+                         "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? " +
+                         "ORDER BY ORDINAL_POSITION";
+
+            pstmt = conn.prepareStatement(sql);
+            pstmt.setString(1, dataSourceConfig.getDatabaseName()); // 使用数据源配置的数据库名
+            pstmt.setString(2, actualTableName); // 使用实际表名
+
+            rs = pstmt.executeQuery();
+
+            List<Map<String, Object>> columns = new ArrayList<>();
+            while (rs.next()) {
+                Map<String, Object> column = new HashMap<>();
+                column.put("COLUMN_NAME", rs.getString("COLUMN_NAME"));
+                column.put("DATA_TYPE", rs.getString("DATA_TYPE"));
+                column.put("COLUMN_COMMENT", rs.getString("COLUMN_COMMENT"));
+                column.put("COLUMN_KEY", rs.getString("COLUMN_KEY"));
+                columns.add(column);
+            }
+
+            if (columns.isEmpty()) {
+                throw new RuntimeException("表不存在: " + actualTableName);
+            }
+
+            // 6. 删除已不存在的字段
             List<String> existingColumnNames = columns.stream()
                     .map(col -> (String) col.get("COLUMN_NAME"))
                     .toList();
@@ -140,7 +503,7 @@ public class DimFieldDefController {
 
             int deletedCount = (int) dimFieldDefService.count(deleteWrapper);
 
-            // 3. 插入或更新字段
+            // 7. 插入或更新字段
             int addedCount = 0;
             int updatedCount = 0;
 
@@ -150,11 +513,13 @@ public class DimFieldDefController {
                 String columnComment = (String) column.get("COLUMN_COMMENT");
                 String columnKey = (String) column.get("COLUMN_KEY");
 
-                // 查询是否已存在
+                // 查询是否已存在（可能有多条，取第一条）
                 LambdaQueryWrapper<DimFieldDef> queryWrapper = new LambdaQueryWrapper<>();
                 queryWrapper.eq(DimFieldDef::getTableCode, tableCode);
                 queryWrapper.eq(DimFieldDef::getColumnName, columnName);
-                DimFieldDef existing = dimFieldDefService.getOne(queryWrapper);
+                queryWrapper.eq(DimFieldDef::getIsDeleted, 0);
+                List<DimFieldDef> existingList = dimFieldDefService.list(queryWrapper);
+                DimFieldDef existing = existingList.isEmpty() ? null : existingList.get(0);
 
                 if (existing == null) {
                     // 新增字段
@@ -196,6 +561,15 @@ public class DimFieldDefController {
             logger.error("同步表字段失败: {}", e.getMessage(), e);
             result.put("success", false);
             result.put("message", "同步失败: " + e.getMessage());
+        } finally {
+            // 关闭数据库连接
+            try {
+                if (rs != null) rs.close();
+                if (pstmt != null) pstmt.close();
+                if (conn != null) conn.close();
+            } catch (SQLException e) {
+                logger.error("关闭数据库连接失败: {}", e.getMessage());
+            }
         }
 
         return result;

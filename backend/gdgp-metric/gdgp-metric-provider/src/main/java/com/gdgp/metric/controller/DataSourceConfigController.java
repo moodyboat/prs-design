@@ -39,19 +39,10 @@ public class DataSourceConfigController {
     @GetMapping("/{id}")
     public DataSourceConfig getById(@PathVariable Long id) {
         DataSourceConfig config = dataSourceConfigService.getById(id);
-        if (config != null && config.getPasswordEncrypted() != null && !config.getPasswordEncrypted().isEmpty()) {
-            try {
-                // 解密密码，设置到password字段供前端使用
-                String decryptedPassword = AesEncryptUtil.decrypt(
-                        config.getPasswordEncrypted(),
-                        ENCRYPTION_KEY,
-                        ENCRYPTION_IV
-                );
-                config.setPassword(decryptedPassword);
-            } catch (Exception e) {
-                // 解密失败，保持password为null
-                config.setPassword(null);
-            }
+        if (config != null) {
+            // 使用封装的getPassword()方法解密密码，设置到password字段供前端使用
+            String decryptedPassword = config.getPassword(); // getPassword()会自动解密
+            config.setPassword(decryptedPassword);
         }
         return config;
     }

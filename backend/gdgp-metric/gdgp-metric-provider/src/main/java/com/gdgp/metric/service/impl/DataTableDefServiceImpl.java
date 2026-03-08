@@ -123,14 +123,16 @@ public class DataTableDefServiceImpl extends ServiceImpl<DataTableDefMapper, Dat
             Statement stmt = null;
             ResultSet rs = null;
             try {
+                // 获取密码（getPassword()会自动解密）
+                String password = dataSourceConfig.getPassword();
+                if (password == null) {
+                    throw new RuntimeException("密码解密失败或密码为空");
+                }
+
                 conn = DataSourceUtil.getConnection(
                     jdbcUrl,
                     dataSourceConfig.getUsername(),
-                    AesEncryptUtil.decrypt(
-                        dataSourceConfig.getPasswordEncrypted(),
-                        "12345678901234567890123456789012",
-                        "1234567890123456"
-                    )
+                    password
                 );
 
                 // 执行DESCRIBE TABLE

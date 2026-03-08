@@ -45,29 +45,38 @@
         </div>
       </el-alert>
 
-      <el-table :data="tableData" v-loading="loading" border>
+      <el-table :data="displayData" v-loading="loading" border
+                :span-method="handleSpanMethod"
+                :key="tableKey">
         <el-table-column type="selection" width="55" />
         <el-table-column label="序号" width="70" align="center">
           <template #default="{ $index }">
             {{ $index + 1 }}
           </template>
         </el-table-column>
-        <el-table-column prop="fieldCode" label="字段编码" width="150" />
+        <el-table-column prop="fieldCode" label="字段编码" width="150">
+          <template #default="{ row }">
+            <span>{{ row.fieldCode }}</span>
+            <el-tag v-if="row.isTopLevel === 1" type="danger" size="small" style="margin-left: 5px">末级</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="columnName" label="列名" width="150" />
         <el-table-column prop="fieldComment" label="列中文名" min-width="150" show-overflow-tooltip />
-        <el-table-column label="维度名称" width="180">
+        <el-table-column prop="fieldType" label="字段类型" width="100" />
+        <el-table-column label="主键" width="80">
           <template #default="{ row }">
-            <el-input
-              v-if="row.isDimension === 1"
-              v-model="row.dimensionName"
-              placeholder="请输入维度名称"
-              size="small"
-              clearable
-            />
+            <el-tag v-if="row.isPrimaryKey === 1" type="success">是</el-tag>
+            <el-tag v-else type="info">否</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="枚举数量" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.enumCount != null" type="primary" size="small">
+              {{ row.enumCount }}
+            </el-tag>
             <span v-else style="color: #999; font-size: 12px">-</span>
           </template>
         </el-table-column>
-        <el-table-column prop="fieldType" label="字段类型" width="100" />
         <el-table-column label="是否为维度" width="100" align="center">
           <template #default="{ row }">
             <el-switch
@@ -78,24 +87,43 @@
             />
           </template>
         </el-table-column>
-        <el-table-column label="主键" width="80">
+        <el-table-column label="维度名称" width="180">
           <template #default="{ row }">
-            <el-tag v-if="row.isPrimaryKey === 1" type="success">是</el-tag>
-            <el-tag v-else type="info">否</el-tag>
+            <el-input
+              v-if="row.isDimension === 1"
+              v-model="row.dimensionName"
+              placeholder="请输入维度名称（必填）"
+              size="small"
+              clearable
+              required
+            />
+            <span v-else style="color: #999; font-size: 12px">-</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="100" fixed="right" align="center">
+        <el-table-column label="维度配置" width="180">
           <template #default="{ row }">
-            <el-popconfirm
-              title="确定删除该字段吗？"
-              confirm-button-text="确定"
-              cancel-button-text="取消"
-              @confirm="handleDelete(row)"
+            <!-- 如果是合并组的主行且组内有维度字段，显示下拉框 -->
+            <el-select
+              v-if="row._isGroupMain && row._relatedFields && row._relatedFields.some(f => f.isDimension === 1)"
+              v-model="row.displayFieldCode"
+              size="small"
+              @change="handleUpdateDisplayField(row)"
             >
-              <template #reference>
-                <el-button link type="danger">删除</el-button>
-              </template>
-            </el-popconfirm>
+              <el-option
+                v-for="field in row._relatedFields"
+                :key="field.id"
+                :label="field.fieldCode"
+                :value="field.fieldCode"
+              />
+            </el-select>
+            <!-- 如果是合并组的非主行，不显示任何内容（单元格已合并） -->
+            <span v-else-if="row._isMerged && !row._isGroupMain" />
+            <!-- 如果不是合并组但是维度，显示字段编码 -->
+            <span v-else-if="!row._isMerged && row.isDimension === 1" style="font-size: 12px; color: #333">
+              {{ row.fieldCode }}
+            </span>
+            <!-- 如果不是维度，显示横线 -->
+            <span v-else style="color: #999; font-size: 12px">-</span>
           </template>
         </el-table-column>
       </el-table>
@@ -120,13 +148,15 @@ import { ref, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { Refresh, Check } from '@element-plus/icons-vue'
-import { listDimFields, updateDimField, deleteDimField, syncTableFields } from '@/api/dimField.js'
+import { listDimFields, updateDimField, syncTableFields } from '@/api/dimField.js'
 
 const route = useRoute()
 const router = useRouter()
 
 // 数据
 const tableData = ref([])
+const displayData = ref([]) // 用于表格展示的数据（已合并同质维度）
+const tableKey = ref(0) // 强制表格重新渲染的key
 const loading = ref(false)
 const syncing = ref(false)
 const saving = ref(false)
@@ -158,37 +188,77 @@ const handleSave = async () => {
   saving.value = true
   try {
     // 批量更新所有字段
-    const updatePromises = tableData.value.map(row => {
-      return updateDimField(row.id, {
+    const updatePromises = tableData.value.map((row) => {
+      // 构建更新数据，过滤掉 undefined 和 null 值
+      const updateData = {
         tableCode: row.tableCode,
         fieldCode: row.fieldCode,
         columnName: row.columnName,
         fieldComment: row.fieldComment,
         fieldType: row.fieldType,
         isPrimaryKey: row.isPrimaryKey,
-        isDimension: row.isDimension,
+        isDimension: row.isDimension || 0,
         dimensionName: row.dimensionName || row.fieldComment || row.fieldCode
-      })
+      }
+
+      // 只有当字段有值时才添加到更新数据中
+      if (row.displayFieldCode !== undefined && row.displayFieldCode !== null) {
+        updateData.displayFieldCode = row.displayFieldCode
+      }
+      if (row.relatedGroupKey !== undefined && row.relatedGroupKey !== null) {
+        updateData.relatedGroupKey = row.relatedGroupKey
+      }
+
+      return updateDimField(row.id, updateData)
     })
 
     await Promise.all(updatePromises)
+
     ElMessage.success('保存成功')
     loadData()
   } catch (error) {
+    console.error('保存失败:', error)
     ElMessage.error('保存失败：' + (error.message || '未知错误'))
   } finally {
     saving.value = false
   }
 }
 
-// 删除
-const handleDelete = async (row) => {
-  try {
-    await deleteDimField(row.id)
-    ElMessage.success('删除成功')
-    loadData()
-  } catch (error) {
-    ElMessage.error('删除失败：' + (error.message || '未知错误'))
+// 更新同质维度配置
+const handleUpdateRelatedGroup = (row) => {
+  if (row._isMerged && row._relatedFields) {
+    // 如果是合并行，更新所有相关的原始字段
+    row._relatedFields.forEach(field => {
+      field.displayFieldCode = row.displayFieldCode
+    })
+  } else if (row.relatedGroupKey) {
+    // 如果是普通行，查找并更新同组字段
+    const relatedFields = tableData.value.filter(
+      f => f.relatedGroupKey === row.relatedGroupKey
+    )
+    relatedFields.forEach(field => {
+      if (field.id !== row.id) {
+        field.displayFieldCode = row.displayFieldCode
+      }
+    })
+  }
+}
+
+// 更新维度显示字段配置
+const handleUpdateDisplayField = (row) => {
+  if (row._isMerged && row._relatedFields) {
+    // 更新同组所有字段的displayFieldCode
+    row._relatedFields.forEach(field => {
+      field.displayFieldCode = row.displayFieldCode
+    })
+  } else if (row.relatedGroupKey) {
+    // 如果是普通行，查找并更新同组字段
+    const relatedFields = tableData.value.filter(
+      f => f.relatedGroupKey === row.relatedGroupKey
+    )
+    relatedFields.forEach(field => {
+      field.displayFieldCode = row.displayFieldCode
+    })
   }
 }
 
@@ -206,14 +276,28 @@ const handleCurrentChange = (val) => {
 
 // 计算属性：关联维度列表
 const relatedDimensions = computed(() => {
-  return tableData.value.filter(f => f.isDimension === 1)
+  return displayData.value.filter(f => f.isDimension === 1)
 })
 
 // 切换维度状态
 const handleToggleDimension = (row) => {
   if (row.isDimension === 1 && !row.dimensionName) {
     // 自动填充维度名称
-    row.dimensionName = row.fieldComment || row.fieldCode
+    const dimensionName = row.fieldComment || row.fieldCode
+    row.dimensionName = dimensionName
+
+    // 如果是合并行，同时更新所有相关字段
+    if (row._isMerged && row._relatedFields) {
+      row._relatedFields.forEach(field => {
+        field.isDimension = 1
+        field.dimensionName = dimensionName
+      })
+    }
+  } else if (row.isDimension === 0 && row._isMerged && row._relatedFields) {
+    // 如果关闭维度开关，同时关闭所有相关字段
+    row._relatedFields.forEach(field => {
+      field.isDimension = 0
+    })
   }
 }
 
@@ -234,12 +318,97 @@ const loadData = async () => {
       isDimension: row.isDimension || 0
     }))
 
+    // 合并同质维度
+    mergeHomogeneousDimensions()
+
     total.value = res.total || 0
   } catch (error) {
     ElMessage.error('加载数据失败：' + (error.message || '未知错误'))
   } finally {
     loading.value = false
   }
+}
+
+// 合并同质维度为一行展示
+const spanMap = ref({}) // 存储单元格合并信息
+
+const mergeHomogeneousDimensions = () => {
+  // 先按枚举数量从大到小排序，然后按ID排序
+  const sortedData = [...tableData.value].sort((a, b) => {
+    // 优先排序：枚举数量降序
+    const countA = a.enumCount || 0
+    const countB = b.enumCount || 0
+    if (countA !== countB) {
+      return countB - countA
+    }
+    // 次要排序：ID升序
+    return a.id - b.id
+  })
+
+  const merged = []
+  const processedGroups = new Set()
+
+  sortedData.forEach((row, index) => {
+    // 只要有关联组key就合并（不要求是维度）
+    if (row.relatedGroupKey) {
+      const groupKey = row.relatedGroupKey
+
+      // 如果这个组还没处理过
+      if (!processedGroups.has(groupKey)) {
+        processedGroups.add(groupKey)
+
+        // 查找同组的所有字段（从排序后的数据中查找，不限制isDimension）
+        const relatedFields = sortedData.filter(
+          f => f.relatedGroupKey === groupKey
+        ).sort((a, b) => a.id - b.id)
+
+        if (relatedFields.length > 1) {
+          // 为每个字段创建一行，但标记为合并组
+          relatedFields.forEach((field, fieldIndex) => {
+            const displayRow = {
+              ...field,
+              _isMerged: true,
+              _isGroupMain: fieldIndex === 0, // 是否为组的主行
+              _groupSize: relatedFields.length, // 组的大小
+              _relatedFields: relatedFields
+            }
+            merged.push(displayRow)
+          })
+        } else {
+          // 只有一个字段，不合并
+          merged.push({ ...row, _isMerged: false })
+        }
+      } else {
+        // 这个组已经处理过，跳过
+        return
+      }
+    } else {
+      // 没有关联组或不是维度，直接添加
+      merged.push({ ...row, _isMerged: false })
+    }
+  })
+
+  displayData.value = merged
+  tableKey.value++ // 强制表格重新渲染
+}
+
+// 表格单元格合并方法
+const handleSpanMethod = ({ row, column, rowIndex, columnIndex }) => {
+  // 使用 column.label 来识别需要合并的列
+  const mergeColumns = ['枚举数量', '是否为维度', '维度名称', '维度配置']
+
+  if (row._isMerged && mergeColumns.includes(column.label)) {
+    if (row._isGroupMain) {
+      // 主行，合并所有行
+      return { rowspan: row._groupSize, colspan: 1 }
+    } else {
+      // 非主行，隐藏
+      return { rowspan: 0, colspan: 0 }
+    }
+  }
+
+  // 其他列不合并
+  return { rowspan: 1, colspan: 1 }
 }
 
 onMounted(() => {
@@ -262,5 +431,24 @@ onMounted(() => {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+
+.homogeneous-config {
+  padding: 5px 0;
+}
+
+/* 修复合并单元格的边框显示问题 */
+:deep(.el-table__body-wrapper) {
+  /* 强制表格使用边框合并模式 */
+}
+
+:deep(.el-table__body tr td[rowspan]) {
+  /* 合并的单元格不需要额外的下边框 */
+  position: relative;
+}
+
+/* 移除合并单元格内部的伪元素边框 */
+:deep(.el-table__body td::after) {
+  display: none;
 }
 </style>
