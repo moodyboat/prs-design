@@ -16,25 +16,44 @@
         <el-button type="success" @click="handleBatchImport">批量导入</el-button>
       </div>
 
-      <el-table :data="tableData" border stripe v-loading="loading">
-        <el-table-column prop="fieldCode" label="字段编码" width="200" />
-        <el-table-column prop="columnName" label="列名" width="200" />
-        <el-table-column prop="fieldAlias" label="字段别名" width="200" />
+      <el-table :data="tableData" border stripe v-loading="loading" @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="55" />
+        <el-table-column prop="fieldCode" label="字段编码" width="180" />
+        <el-table-column prop="columnName" label="列名" width="180" />
+        <el-table-column prop="fieldAlias" label="字段别名" width="150">
+          <template #default="{ row }">
+            <el-input v-model="row.fieldAlias" placeholder="输入别名" @blur="handleAliasChange(row)" />
+          </template>
+        </el-table-column>
         <el-table-column prop="dataType" label="数据类型" width="120" />
-        <el-table-column prop="fieldLength" label="长度" width="100" />
-        <el-table-column label="字段用途" width="150">
+        <el-table-column label="字段用途" width="130">
           <template #default="{ row }">
             <el-select v-model="row.fieldUsage" @change="handleFieldUsageChange(row)" placeholder="选择用途">
+              <el-option label="维度" value="dimension" />
+              <el-option label="度量" value="measure" />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="绑定维度" width="200">
+          <template #default="{ row }">
+            <el-select
+              v-model="row.dimensionFieldCode"
+              :disabled="row.fieldUsage !== 'dimension'"
+              filterable
+              clearable
+              placeholder="选择维度"
+              @change="handleDimensionChange(row)"
+            >
               <el-option
-                v-for="usage in configStore.fieldUsages"
-                :key="usage.usageCode"
-                :label="usage.usageName"
-                :value="usage.usageCode"
+                v-for="dim in dimensionOptions"
+                :key="dim.fieldCode"
+                :label="`${dim.fieldAlias} (${dim.fieldCode})`"
+                :value="dim.fieldCode"
               />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column prop="fieldComment" label="说明" show-overflow-tooltip />
+        <el-table-column prop="fieldComment" label="说明" min-width="200" show-overflow-tooltip />
         <el-table-column label="状态" width="100">
           <template #default="{ row }">
             <el-tag :type="row.isEnable === 1 ? 'success' : 'info'">
@@ -49,6 +68,14 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 批量操作栏 -->
+      <div v-if="showBatchActions" class="batch-actions">
+        <span class="selected-count">已选择 {{ selectedRows.length }} 项</span>
+        <el-button type="primary" @click="handleBatchSetDimension">批量设置维度</el-button>
+        <el-button type="success" @click="handleBatchSave">批量保存</el-button>
+        <el-button @click="handleClearSelection">取消选择</el-button>
+      </div>
 
       <el-pagination
         v-model:current-page="pagination.current"
@@ -75,11 +102,12 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, watch } from 'vue'
+import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { useRouter, useRoute } from 'vue-router'
-import { listFactFields, deleteFactField, saveFieldUsage } from '@/api/factTable'
+import { listFactFields, deleteFactField, batchUpdateFields } from '@/api/factTable'
+import { listDimensionFields } from '@/api/dimension'
 import FactFieldForm from './components/FactFieldForm.vue'
 import { useConfigStore } from '@/stores/config'
 
@@ -95,6 +123,12 @@ const tableName = ref(route.query.tableName || '未知表')
 const tableData = ref([])
 const loading = ref(false)
 
+// 维度选项
+const dimensionOptions = ref([])
+
+// 选中的行（批量操作）
+const selectedRows = ref([])
+
 // 分页
 const pagination = reactive({
   current: 1,
@@ -105,6 +139,9 @@ const pagination = reactive({
 // 表单
 const formVisible = ref(false)
 const formData = ref(null)
+
+// 计算属性：是否显示批量操作栏
+const showBatchActions = computed(() => selectedRows.value.length > 0)
 
 // 加载数据
 const loadTableData = async () => {
@@ -139,15 +176,129 @@ const handleAdd = () => {
   console.log('[FieldList] formVisible 已设置为:', formVisible.value)
 }
 
+// 批量导入
+const handleBatchImport = () => {
+  ElMessage.info('批量导入功能开发中...')
+}
+
 // 编辑
 const handleEdit = (row) => {
   formData.value = { ...row }
   formVisible.value = true
 }
 
-// 批量导入
-const handleBatchImport = () => {
-  ElMessage.info('批量导入功能待实现')
+// 加载维度选项
+const loadDimensionOptions = async () => {
+  try {
+    const res = await listDimensionFields({ current: 1, size: 100 })
+    dimensionOptions.value = res.records || []
+    console.log('[FieldList] 维度选项加载成功:', dimensionOptions.value.length)
+  } catch (error) {
+    console.error('[FieldList] 加载维度选项失败:', error)
+    ElMessage.warning('加载维度选项失败，维度绑定功能可能无法使用')
+  }
+}
+
+// 选择变化
+const handleSelectionChange = (selection) => {
+  selectedRows.value = selection
+}
+
+// 清除选择
+const handleClearSelection = () => {
+  selectedRows.value = []
+}
+
+// 批量设置维度
+const handleBatchSetDimension = () => {
+  if (selectedRows.value.length === 0) return
+
+  // 检查是否都是维度类型
+  const nonDimensions = selectedRows.value.filter(row => row.fieldUsage !== 'dimension')
+  if (nonDimensions.length > 0) {
+    ElMessage.warning(`只能为维度字段绑定维度，已排除 ${nonDimensions.length} 个非维度字段`)
+    // 过滤出只有维度类型的行
+    selectedRows.value = selectedRows.value.filter(row => row.fieldUsage === 'dimension')
+  }
+
+  if (selectedRows.value.length === 0) {
+    ElMessage.warning('没有可绑定的维度字段')
+    return
+  }
+
+  // 弹出对话框选择维度
+  ElMessageBox.prompt('请选择要绑定的维度字段编码', '批量设置维度', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    inputPattern: /^[A-Z_]+$/,
+    inputErrorMessage: '请输入有效的维度字段编码（大写字母和下划线）'
+  }).then(({ value: dimensionFieldCode }) => {
+    // 批量设置维度
+    selectedRows.value.forEach(row => {
+      row.dimensionFieldCode = dimensionFieldCode
+    })
+    ElMessage.success(`已为 ${selectedRows.value.length} 个字段设置维度绑定`)
+  }).catch(() => {
+    // 取消
+  })
+}
+
+// 批量保存
+const handleBatchSave = async () => {
+  if (selectedRows.value.length === 0) return
+
+  try {
+    const fieldsToUpdate = selectedRows.value.map(row => ({
+      id: row.id,
+      fieldAlias: row.fieldAlias,
+      fieldUsage: row.fieldUsage,
+      dimensionFieldCode: row.dimensionFieldCode
+    }))
+
+    const res = await batchUpdateFields(fieldsToUpdate)
+    if (res === true || res === 'true') {
+      ElMessage.success(`成功保存 ${selectedRows.value.length} 个字段`)
+      handleClearSelection()
+      loadTableData()
+    } else {
+      ElMessage.error('批量保存失败')
+    }
+  } catch (error) {
+    console.error('[FieldList] 批量保存失败:', error)
+    ElMessage.error('批量保存失败：' + (error.message || '未知错误'))
+  }
+}
+
+// 别名变更
+const handleAliasChange = async (row) => {
+  try {
+    const res = await batchUpdateFields([{
+      id: row.id,
+      fieldAlias: row.fieldAlias
+    }])
+    if (res === true || res === 'true') {
+      ElMessage.success('别名已更新')
+    }
+  } catch (error) {
+    console.error('[FieldList] 更新别名失败:', error)
+    // 静默失败，不打扰用户
+  }
+}
+
+// 维度绑定变更
+const handleDimensionChange = async (row) => {
+  try {
+    const res = await batchUpdateFields([{
+      id: row.id,
+      dimensionFieldCode: row.dimensionFieldCode
+    }])
+    if (res === true || res === 'true') {
+      ElMessage.success('维度绑定已更新')
+    }
+  } catch (error) {
+    console.error('[FieldList] 更新维度绑定失败:', error)
+    ElMessage.error('维度绑定更新失败')
+  }
 }
 
 // 字段用途变更
@@ -205,6 +356,7 @@ const handleCurrentChange = (current) => {
 onMounted(() => {
   console.log('[FieldList] 组件已挂载')
   loadTableData()
+  loadDimensionOptions()
 })
 
 // 监控formVisible变化
@@ -251,6 +403,23 @@ watch(formData, (newVal) => {
   .table-card {
     .table-header {
       margin-bottom: 16px;
+    }
+
+    .batch-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      background-color: #f0f9ff;
+      border: 1px solid #d1e5ff;
+      border-radius: 4px;
+
+      .selected-count {
+        font-weight: 500;
+        color: #409eff;
+        margin-right: auto;
+      }
     }
 
     .pagination {

@@ -32,6 +32,22 @@ public class MetricComponentServiceImpl implements MetricComponentService {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * 安全地从Map中获取字符串值
+     * 处理String、Integer等类型，避免ClassCastException
+     */
+    private String getStringValue(Map<String, Object> map, String key) {
+        Object value = map.get(key);
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof String) {
+            return (String) value;
+        }
+        // 处理数字类型（如Integer、Long等）
+        return value.toString();
+    }
+
     @Override
     public List<MetricComponent> getByCompoundMetricCode(String compoundMetricCode) {
         // 1. 获取复合指标
@@ -59,10 +75,10 @@ public class MetricComponentServiceImpl implements MetricComponentService {
                 MetricComponent component = new MetricComponent();
                 component.setId(id++);
                 component.setCompoundMetricCode(compoundMetricCode);
-                component.setBaseMetricCode((String) compMap.get("base_metric_code"));
-                component.setComponentAlias((String) compMap.get("component_alias"));
-                component.setTimeShiftType((String) compMap.get("time_shift_type"));
-                component.setCurrencyConversion((String) compMap.get("currency_conversion"));
+                component.setBaseMetricCode(getStringValue(compMap, "base_metric_code"));
+                component.setComponentAlias(getStringValue(compMap, "component_alias"));
+                component.setTimeShiftType(getStringValue(compMap, "time_shift_type"));
+                component.setCurrencyConversion(getStringValue(compMap, "currency_conversion"));
 
                 // 处理display_order（可能是Integer或String）
                 Object displayOrderObj = compMap.get("display_order");

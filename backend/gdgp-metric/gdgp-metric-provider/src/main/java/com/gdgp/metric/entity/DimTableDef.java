@@ -20,7 +20,10 @@ public class DimTableDef {
     private String tableType;
     private String tableComment;
     private Long sourceId;
-    private Integer isActive;
+
+    // 数据源名称（非数据库字段，用于显示）
+    private transient String sourceName;
+
     private String createdBy;
     private LocalDateTime createdTime;
     private String updatedBy;
@@ -47,8 +50,8 @@ public class DimTableDef {
     public Long getSourceId() { return sourceId; }
     public void setSourceId(Long sourceId) { this.sourceId = sourceId; }
 
-    public Integer getIsActive() { return isActive; }
-    public void setIsActive(Integer isActive) { this.isActive = isActive; }
+    public String getSourceName() { return sourceName; }
+    public void setSourceName(String sourceName) { this.sourceName = sourceName; }
 
     public String getCreatedBy() { return createdBy; }
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }

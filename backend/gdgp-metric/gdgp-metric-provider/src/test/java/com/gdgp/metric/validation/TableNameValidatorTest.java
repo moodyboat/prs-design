@@ -113,7 +113,7 @@ class TableNameValidatorTest {
     void testValid_SystemTableNames() {
         assertTrue(validator.isValid("metric_base_info", null));
         assertTrue(validator.isValid("metric_dimension", null));
-        assertTrue(validator.isValid("dimension_relation", null));
+        assertTrue(validator.isValid("dim_rel", null));
         assertTrue(validator.isValid("data_field_def", null));
     }
 

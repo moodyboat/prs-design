@@ -136,13 +136,24 @@ export const listFieldUsage = (tableCode) => {
 }
 
 /**
- * 保存字段用途
+ * 保存字段用途 (使用通用的更新接口)
  */
 export const saveFieldUsage = (data) => {
   return baseInstance({
-    url: '/v1/data-table/field/usage',
-    method: 'post',
+    url: '/v1/data-table/field',
+    method: 'put',
     data
+  })
+}
+
+/**
+ * 批量更新字段
+ */
+export const batchUpdateFields = (fields) => {
+  return baseInstance({
+    url: '/v1/data-table/field/batch',
+    method: 'post',
+    data: fields
   })
 }
 

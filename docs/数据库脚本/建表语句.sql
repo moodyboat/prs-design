@@ -1,7 +1,7 @@
 -- ============================================================
 -- PRS 指标定义系统 - 数据库建表语句
--- 版本: v1.3
--- 更新日期: 2026-03-07
+-- 版本: v1.4
+-- 更新日期: 2026-03-08
 -- 说明: 本文件包含系统所有核心表的建表语句
 --
 -- ⚠️ 重要约束：
@@ -44,7 +44,6 @@ CREATE TABLE IF NOT EXISTS dim_table_def (
     source_code VARCHAR(100) COMMENT '数据源编码',
     dim_type VARCHAR(50) COMMENT '维度类型(ORG/DATE/PRODUCT等)',
     grain_field VARCHAR(100) COMMENT '粒度字段',
-    is_active INT DEFAULT 1 COMMENT '是否激活(0:否 1:是)',
     created_by VARCHAR(50) COMMENT '创建人',
     updated_by VARCHAR(50) COMMENT '更新人',
     created_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -437,6 +436,8 @@ CREATE TABLE IF NOT EXISTS architecture_lineage (
 /*
 版本   | 日期       | 更新人 | 更新内容
 --------|------------|--------|--------------------------------------------------
+v1.4   | 2026-03-08 | -      | 删除 dim_table_def.is_active 字段
+                      |       | 原因：已有 is_deleted 逻辑删除字段，无需重复的激活状态字段
 v1.3   | 2026-03-07 | -      | 修复 metric_calc_result 表结构：
                       |       | 1. 添加缺失字段：metric_level, metric_type, formula_expression,
                       |       |    component_metric_ids, dimension_hash, updated_time

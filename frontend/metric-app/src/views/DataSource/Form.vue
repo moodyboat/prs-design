@@ -40,9 +40,10 @@
         <el-input v-model="form.username" placeholder="请输入用户名" />
       </el-form-item>
 
-      <el-form-item label="密码" prop="passwordEncrypted">
+      <el-form-item label="密码" prop="password">
         <el-input
-          v-model="form.passwordEncrypted"
+          :key="passwordInputKey"
+          v-model="form.password"
           type="password"
           placeholder="请输入密码"
           show-password
@@ -52,13 +53,18 @@
 
     <template #footer>
       <el-button @click="handleClose">取消</el-button>
-      <el-button type="primary" @click="handleSave">保存</el-button>
+      <el-button @click="handleTestConnection" :loading="testing" :disabled="!canTest">
+        测试连接
+      </el-button>
+      <el-button type="primary" @click="handleSave" :loading="saving">保存</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { testConnectionByConfig } from '@/api/datasource'
 
 const props = defineProps({
   modelValue: Boolean,
@@ -75,6 +81,10 @@ const dialogVisible = computed({
 
 const formRef = ref()
 const isEdit = ref(false)
+const testing = ref(false)
+const saving = ref(false)
+const passwordInputKey = ref(0) // 用于强制重置密码框显示状态
+
 const form = reactive({
   id: null,
   sourceName: '',
@@ -83,7 +93,18 @@ const form = reactive({
   port: 3306,
   databaseName: '',
   username: '',
-  passwordEncrypted: ''
+  password: ''
+})
+
+// 计算是否可以测试连接（必须填写所有必填字段）
+const canTest = computed(() => {
+  return form.sourceName &&
+         form.sourceType &&
+         form.host &&
+         form.port &&
+         form.databaseName &&
+         form.username &&
+         form.password
 })
 
 // 监听data变化，更新表单
@@ -101,7 +122,7 @@ watch(() => props.data, (newData) => {
       port: 3306,
       databaseName: '',
       username: '',
-      passwordEncrypted: ''
+      password: ''
     })
     isEdit.value = false
   }
@@ -114,19 +135,61 @@ const rules = {
   port: [{ required: true, message: '请输入端口', trigger: 'blur' }],
   databaseName: [{ required: true, message: '请输入数据库名', trigger: 'blur' }],
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
-  passwordEncrypted: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
 
 const handleClose = () => {
+  // 强制重置密码框显示状态
+  passwordInputKey.value++
   dialogVisible.value = false
   emit('update:modelValue', false)
+}
+
+const handleTestConnection = async () => {
+  try {
+    // 先验证表单
+    await formRef.value.validate()
+
+    testing.value = true
+
+    // 构造临时数据源配置用于测试
+    const tempConfig = {
+      sourceName: form.sourceName + ' (测试)',
+      sourceType: form.sourceType,
+      host: form.host,
+      port: form.port,
+      databaseName: form.databaseName,
+      username: form.username,
+      password: form.password  // 使用password字段（明文）
+    }
+
+    // 调用后端API测试连接（使用配置对象而不是ID）
+    const result = await testConnectionByConfig(tempConfig)
+
+    if (result === true || result === 'true') {
+      ElMessage.success('连接测试成功！')
+    } else {
+      ElMessage.error('连接测试失败')
+    }
+  } catch (error) {
+    if (error !== false) {
+      console.error('测试连接失败:', error)
+      // 显示详细的错误信息
+      const errorMsg = error.response?.data?.message || error.message || '连接测试失败'
+      ElMessage.error(errorMsg)
+    }
+  } finally {
+    testing.value = false
+  }
 }
 
 const handleSave = () => {
   formRef.value.validate((valid) => {
     if (valid) {
+      saving.value = true
       emit('save', { ...form })
       handleClose()
+      saving.value = false
     }
   })
 }

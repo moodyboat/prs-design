@@ -70,25 +70,25 @@
         stripe
         style="width: 100%; margin-top: 20px"
       >
-        <el-table-column prop="scriptCode" label="脚本编码" width="180" fixed />
-        <el-table-column prop="scriptName" label="脚本名称" width="220" />
-        <el-table-column prop="metricCode" label="关联指标" width="180" />
-        <el-table-column prop="scriptType" label="脚本类型" width="120" align="center">
+        <el-table-column prop="scriptCode" label="脚本编码" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="scriptName" label="脚本名称" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="metricCode" label="关联指标" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="scriptType" label="脚本类型" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="getScriptTagType(row)">
               {{ getScriptTypeLabel(row) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="isActive" label="状态" width="80" align="center">
+        <el-table-column prop="isActive" label="状态" width="70" align="center">
           <template #default="{ row }">
             <el-tag :type="row.isActive === 1 ? 'success' : 'danger'">
               {{ row.isActive === 1 ? '启用' : '停用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdTime" label="创建时间" width="180" />
-        <el-table-column label="操作" width="320" fixed="right" align="center">
+        <el-table-column prop="createdTime" label="创建时间" min-width="150" show-overflow-tooltip />
+        <el-table-column label="操作" width="320" align="center">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleView(row)">
               <el-icon><View /></el-icon>

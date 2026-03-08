@@ -20,21 +20,21 @@
       </el-form>
 
       <!-- 数据表格 -->
-      <el-table :data="tableData" style="width: 100%" v-loading="loading">
-        <el-table-column prop="sourceName" label="数据源名称" />
-        <el-table-column prop="sourceType" label="数据源类型" />
-        <el-table-column prop="host" label="主机地址" />
-        <el-table-column prop="port" label="端口" />
-        <el-table-column prop="databaseName" label="数据库名" />
-        <el-table-column prop="username" label="用户名" />
-        <el-table-column label="状态">
+      <el-table :data="tableData" v-loading="loading" border style="width: 100%">
+        <el-table-column prop="sourceName" label="数据源名称" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="sourceType" label="数据源类型" min-width="100" />
+        <el-table-column prop="host" label="主机地址" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="port" label="端口" width="90" />
+        <el-table-column prop="databaseName" label="数据库名" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="username" label="用户名" min-width="110" />
+        <el-table-column label="状态" width="90" align="center">
           <template #default="scope">
             <el-tag :type="scope.row.isActive === 1 ? 'success' : 'info'">
               {{ scope.row.isActive === 1 ? '激活' : '未激活' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="280" fixed="right">
+        <el-table-column label="操作" width="280" align="center">
           <template #default="scope">
             <el-button size="small" @click="handleTest(scope.row)">测试连接</el-button>
             <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>

@@ -3,23 +3,73 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>维度表管理</span>
+          <span>维度表接入</span>
           <el-button type="primary" @click="handleAdd">新增维度表</el-button>
         </div>
       </template>
 
-      <el-table :data="tableData" v-loading="loading" border>
-        <el-table-column prop="tableCode" label="表编码" width="150" />
-        <el-table-column prop="tableName" label="表名称" width="200" />
-        <el-table-column prop="tableType" label="表类型" width="120">
+      <!-- 筛选查询区域 -->
+      <div class="filter-section">
+        <el-form :inline="true" :model="filterForm" class="filter-form">
+          <el-form-item label="表编码">
+            <el-input
+              v-model="filterForm.tableCode"
+              placeholder="请输入表编码"
+              clearable
+              @keyup.enter="handleSearch"
+              style="width: 200px"
+            />
+          </el-form-item>
+          <el-form-item label="表名称">
+            <el-input
+              v-model="filterForm.tableName"
+              placeholder="请输入表名称"
+              clearable
+              @keyup.enter="handleSearch"
+              style="width: 200px"
+            />
+          </el-form-item>
+          <el-form-item label="表中文名">
+            <el-input
+              v-model="filterForm.tableComment"
+              placeholder="请输入表中文名"
+              clearable
+              @keyup.enter="handleSearch"
+              style="width: 200px"
+            />
+          </el-form-item>
+          <el-form-item label="表类型">
+            <el-select
+              v-model="filterForm.tableType"
+              placeholder="请选择表类型"
+              clearable
+              style="width: 150px"
+            >
+              <el-option label="全部" value="" />
+              <el-option label="默认" value="default" />
+              <el-option label="自定义" value="custom" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="handleSearch">查询</el-button>
+            <el-button @click="handleReset">重置</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <el-table :data="tableData" v-loading="loading" border style="width: 100%">
+        <el-table-column prop="tableCode" label="表编码" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="tableName" label="表名称" min-width="160" show-overflow-tooltip />
+        <el-table-column prop="tableComment" label="表中文名" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="tableType" label="表类型" min-width="90" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.tableType === 'default'" type="info">默认</el-tag>
             <el-tag v-else type="success">自定义</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="tableComment" label="备注" />
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="250" align="center">
           <template #default="{ row }">
+            <el-button link type="primary" @click="handlePreview(row)">预览</el-button>
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
             <el-button link type="primary" @click="handleManageFields(row)">管理字段</el-button>
             <el-popconfirm
@@ -53,40 +103,94 @@
     <el-dialog
       v-model="dialogVisible"
       :title="dialogTitle"
-      width="600px"
+      width="800px"
       @close="handleDialogClose"
     >
-      <el-form :model="formData" :rules="formRules" ref="formRef" label-width="120px">
-        <el-form-item label="表编码" prop="tableCode">
-          <el-input v-model="formData.tableCode" placeholder="请输入表编码，如：dim_customer" />
-        </el-form-item>
-        <el-form-item label="表名称" prop="tableName">
-          <el-input v-model="formData.tableName" placeholder="请输入实际表名，如：dim_customer" />
-        </el-form-item>
-        <el-form-item label="表类型" prop="tableType">
-          <el-select v-model="formData.tableType" placeholder="请选择表类型">
-            <el-option label="自定义表" value="custom" />
-            <el-option label="默认表" value="default" :disabled="true" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="备注" prop="tableComment">
-          <el-input v-model="formData.tableComment" type="textarea" :rows="3" placeholder="请输入备注" />
-        </el-form-item>
-      </el-form>
+      <UniversalTableForm
+        table-type="dimension"
+        :model-value="formData"
+        :is-edit="!!formData.id"
+        @save="handleSave"
+        @cancel="handleCancel"
+      />
+    </el-dialog>
 
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit" :loading="submitting">确定</el-button>
-      </template>
+    <!-- 预览对话框 -->
+    <el-dialog
+      v-model="previewDialogVisible"
+      title="维度表预览"
+      width="90%"
+      @close="handlePreviewDialogClose"
+    >
+      <div v-loading="previewLoading">
+        <!-- 表基本信息 -->
+        <el-descriptions :column="2" border class="preview-section">
+          <el-descriptions-item label="表编码">{{ previewData.tableCode }}</el-descriptions-item>
+          <el-descriptions-item label="表名称">{{ previewData.tableName }}</el-descriptions-item>
+          <el-descriptions-item label="表中文名">{{ previewData.tableComment || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="数据源">{{ previewData.sourceName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="记录数">
+            <el-tag type="success">{{ previewRecordCount }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="状态">
+            <el-tag :type="previewData.isActive === 1 ? 'success' : 'info'">
+              {{ previewData.isActive === 1 ? '启用' : '停用' }}
+            </el-tag>
+          </el-descriptions-item>
+        </el-descriptions>
+
+        <!-- 字段列表 -->
+        <div class="preview-section">
+          <h4>配置字段列表 ({{ previewFields.length }}个)</h4>
+          <el-table :data="previewFields" border size="small" max-height="300">
+            <el-table-column prop="fieldCode" label="字段编码" width="150" />
+            <el-table-column prop="columnName" label="列名" width="150" />
+            <el-table-column prop="fieldType" label="字段类型" width="100" />
+            <el-table-column prop="fieldComment" label="字段说明" show-overflow-tooltip />
+            <el-table-column label="主键" width="80" align="center">
+              <template #default="{ row }">
+                <el-tag v-if="row.isPrimaryKey === 1" type="success" size="small">是</el-tag>
+                <el-tag v-else type="info" size="small">否</el-tag>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+
+        <!-- 示例数据 -->
+        <div class="preview-section">
+          <h4>示例数据 (前10条)</h4>
+          <el-table :data="previewSampleData" border size="small" max-height="400">
+            <el-table-column
+              v-for="(key, index) in previewSampleColumns"
+              :key="index"
+              :prop="key"
+              :label="key"
+              min-width="120"
+              show-overflow-tooltip
+            />
+          </el-table>
+          <el-empty v-if="previewSampleData.length === 0" description="暂无数据" />
+        </div>
+
+        <!-- 错误信息 -->
+        <el-alert
+          v-if="previewError"
+          type="error"
+          :title="previewError"
+          :closable="false"
+          class="preview-section"
+        />
+      </div>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
-import { listDimTables, createDimTable, updateDimTable, deleteDimTable } from '@/api/dimension.js'
+import { listDimTables, createDimTable, updateDimTable, deleteDimTable, previewDimTable } from '@/api/dimension.js'
+import UniversalTableForm from '@/components/UniversalTableForm/index.vue'
 
 const router = useRouter()
 
@@ -97,42 +201,69 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 
+// 筛选表单
+const filterForm = ref({
+  tableCode: '',
+  tableName: '',
+  tableComment: '',
+  tableType: ''
+})
+
 // 对话框
 const dialogVisible = ref(false)
 const dialogTitle = ref('新增维度表')
-const submitting = ref(false)
-const formRef = ref(null)
 
 // 表单数据
 const formData = ref({
+  id: null,
   tableCode: '',
   tableName: '',
   tableType: 'custom',
   tableComment: ''
 })
 
-// 表单验证规则
-const formRules = {
-  tableCode: [
-    { required: true, message: '请输入表编码', trigger: 'blur' },
-    { pattern: /^[a-z][a-z0-9_]*$/, message: '表编码只能包含小写字母、数字和下划线，且必须以小写字母开头', trigger: 'blur' }
-  ],
-  tableName: [
-    { required: true, message: '请输入表名称', trigger: 'blur' }
-  ],
-  tableType: [
-    { required: true, message: '请选择表类型', trigger: 'change' }
-  ]
-}
+// 预览相关
+const previewDialogVisible = ref(false)
+const previewLoading = ref(false)
+const previewData = ref({})
+const previewFields = ref([])
+const previewSampleData = ref([])
+const previewError = ref('')
+
+// 计算属性
+const previewRecordCount = computed(() => {
+  return previewData.value.recordCount || 0
+})
+
+const previewSampleColumns = computed(() => {
+  if (previewSampleData.value.length === 0) return []
+  return Object.keys(previewSampleData.value[0])
+})
 
 // 加载数据
 const loadData = async () => {
   loading.value = true
   try {
-    const res = await listDimTables({
+    const params = {
       current: currentPage.value,
       size: pageSize.value
-    })
+    }
+
+    // 添加筛选条件
+    if (filterForm.value.tableCode) {
+      params.tableCode = filterForm.value.tableCode
+    }
+    if (filterForm.value.tableName) {
+      params.tableName = filterForm.value.tableName
+    }
+    if (filterForm.value.tableComment) {
+      params.tableComment = filterForm.value.tableComment
+    }
+    if (filterForm.value.tableType) {
+      params.tableType = filterForm.value.tableType
+    }
+
+    const res = await listDimTables(params)
     tableData.value = res.records || []
     total.value = res.total || 0
   } catch (error) {
@@ -142,10 +273,29 @@ const loadData = async () => {
   }
 }
 
+// 查询
+const handleSearch = () => {
+  currentPage.value = 1
+  loadData()
+}
+
+// 重置
+const handleReset = () => {
+  filterForm.value = {
+    tableCode: '',
+    tableName: '',
+    tableComment: '',
+    tableType: ''
+  }
+  currentPage.value = 1
+  loadData()
+}
+
 // 新增
 const handleAdd = () => {
   dialogTitle.value = '新增维度表'
   formData.value = {
+    id: null,
     tableCode: '',
     tableName: '',
     tableType: 'custom',
@@ -184,30 +334,70 @@ const handleDelete = async (row) => {
   }
 }
 
-// 提交表单
-const handleSubmit = async () => {
-  await formRef.value.validate()
-  submitting.value = true
+// 保存表单
+const handleSave = async (data) => {
   try {
     if (formData.value.id) {
-      await updateDimTable(formData.value)
+      // 编辑模式：将id合并到data对象中
+      await updateDimTable({ id: formData.value.id, ...data })
       ElMessage.success('修改成功')
     } else {
-      await createDimTable(formData.value)
+      await createDimTable(data)
       ElMessage.success('创建成功')
     }
     dialogVisible.value = false
     loadData()
   } catch (error) {
     // 错误已在拦截器中处理
-  } finally {
-    submitting.value = false
   }
+}
+
+// 取消表单
+const handleCancel = () => {
+  dialogVisible.value = false
 }
 
 // 关闭对话框
 const handleDialogClose = () => {
-  formRef.value?.resetFields()
+  // 重置表单数据
+  if (!formData.value.id) {
+    formData.value = {
+      id: null,
+      tableCode: '',
+      tableName: '',
+      tableType: 'custom',
+      tableComment: ''
+    }
+  }
+}
+
+// 预览
+const handlePreview = async (row) => {
+  previewDialogVisible.value = true
+  previewLoading.value = true
+  previewError.value = ''
+
+  try {
+    const res = await previewDimTable(row.id)
+
+    previewData.value = res.tableDef || row
+    previewFields.value = res.fields || []
+    previewSampleData.value = res.sampleData || []
+    previewError.value = res.error || ''
+  } catch (error) {
+    ElMessage.error('预览失败：' + (error.message || '未知错误'))
+    previewError.value = '预览失败：' + (error.message || '未知错误')
+  } finally {
+    previewLoading.value = false
+  }
+}
+
+// 关闭预览对话框
+const handlePreviewDialogClose = () => {
+  previewData.value = {}
+  previewFields.value = []
+  previewSampleData.value = []
+  previewError.value = ''
 }
 
 // 分页
@@ -238,9 +428,31 @@ onMounted(() => {
   align-items: center;
 }
 
+.filter-section {
+  margin-bottom: 20px;
+  padding: 20px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+}
+
+.filter-form {
+  margin: 0;
+}
+
 .pagination {
   margin-top: 20px;
   display: flex;
   justify-content: flex-end;
+}
+
+.preview-section {
+  margin-bottom: 20px;
+}
+
+.preview-section h4 {
+  margin: 15px 0 10px;
+  color: #303133;
+  font-size: 14px;
+  font-weight: 600;
 }
 </style>

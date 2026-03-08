@@ -54,11 +54,22 @@ export const deleteDataSource = (id) => {
 }
 
 /**
- * 测试数据源连接
+ * 测试数据源连接（通过ID）
  */
 export const testConnection = (id) => {
   return baseInstance({
     url: `/v1/datasource/test/${id}`,
     method: 'post'
+  })
+}
+
+/**
+ * 测试数据源连接（通过配置对象，用于新增前的测试）
+ */
+export const testConnectionByConfig = (data) => {
+  return baseInstance({
+    url: '/v1/datasource/test',
+    method: 'post',
+    data
   })
 }

@@ -49,9 +49,9 @@
         stripe
         style="width: 100%; margin-top: 20px"
       >
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="scriptCode" label="脚本编码" width="200" />
-        <el-table-column label="执行状态" width="100">
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="scriptCode" label="脚本编码" min-width="150" show-overflow-tooltip />
+        <el-table-column label="执行状态" width="90" align="center">
           <template #default="{ row }">
             <el-tag
               :type="getStatusType(row.execStatus)"
@@ -61,17 +61,17 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="execStartTime" label="开始时间" width="160" />
-        <el-table-column prop="execEndTime" label="结束时间" width="160" />
-        <el-table-column label="执行耗时(ms)" width="120">
+        <el-table-column prop="execStartTime" label="开始时间" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="execEndTime" label="结束时间" min-width="140" show-overflow-tooltip />
+        <el-table-column label="执行耗时(ms)" width="110" align="center">
           <template #default="{ row }">
             {{ calculateExecTime(row) }}
           </template>
         </el-table-column>
-        <el-table-column prop="execResult" label="执行结果" width="200" show-overflow-tooltip />
-        <el-table-column prop="createdBy" label="执行人" width="120" />
-        <el-table-column prop="createdTime" label="创建时间" width="160" />
-        <el-table-column label="操作" width="240" fixed="right">
+        <el-table-column prop="execResult" label="执行结果" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="createdBy" label="执行人" width="100" />
+        <el-table-column prop="createdTime" label="创建时间" min-width="140" show-overflow-tooltip />
+        <el-table-column label="操作" width="240" align="center">
           <template #default="{ row }">
             <el-button
               type="primary"

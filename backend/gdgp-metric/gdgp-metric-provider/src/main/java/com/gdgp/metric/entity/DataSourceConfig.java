@@ -23,7 +23,7 @@ public class DataSourceConfig {
     private Integer port;
     private String databaseName;
     private String username;
-    private String passwordEncrypted;  // 修改为与数据库一致
+    private String passwordEncrypted;  // 数据库中存储的加密密码
 
     // 以下字段在数据库中不存在，标记为非表字段
     @TableField(exist = false)
@@ -34,6 +34,8 @@ public class DataSourceConfig {
     private String connectionParams;
     @TableField(exist = false)
     private Integer isEnable;
+    @TableField(exist = false)
+    private String password;  // 临时字段，用于返回解密后的明文密码给前端
 
     private Integer isActive;
 
@@ -126,6 +128,14 @@ public class DataSourceConfig {
 
     public void setPasswordEncrypted(String passwordEncrypted) {
         this.passwordEncrypted = passwordEncrypted;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
     }
 
     public String getConnectionParams() {

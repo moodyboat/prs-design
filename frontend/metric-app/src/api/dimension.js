@@ -52,3 +52,24 @@ export const deleteDimTable = (id) => {
     method: 'delete'
   })
 }
+
+/**
+ * 查询维度表的字段列表
+ */
+export const listDimensionFields = (params) => {
+  return baseInstance({
+    url: '/v1/dimension/field/list',
+    method: 'get',
+    params: params || { current: 1, size: 1000 }
+  })
+}
+
+/**
+ * 预览维度表（字段列表、记录数、示例数据）
+ */
+export const previewDimTable = (id) => {
+  return baseInstance({
+    url: `/v1/dimension/table/preview/${id}`,
+    method: 'get'
+  })
+}

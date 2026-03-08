@@ -82,47 +82,47 @@
         stripe
         style="width: 100%; margin-top: 20px"
       >
-        <el-table-column prop="metricCode" label="指标编码" width="150" fixed />
-        <el-table-column prop="metricName" label="指标名称" width="200" />
-        <el-table-column prop="metricLevel" label="指标层级" width="100" align="center">
+        <el-table-column prop="metricCode" label="指标编码" min-width="140" show-overflow-tooltip />
+        <el-table-column prop="metricName" label="指标名称" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="metricLevel" label="指标层级" width="85" align="center">
           <template #default="{ row }">
             <el-tag :type="getLevelTagType(row.metricLevel)">
               L{{ row.metricLevel }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="metricType" label="指标类型" width="120" align="center">
+        <el-table-column prop="metricType" label="指标类型" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="getTypeTagType(row.metricType)">
               {{ getTypeLabel(row.metricType) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="factTableCode" label="事实表编码" width="150">
+        <el-table-column prop="factTableCode" label="事实表编码" min-width="130" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.factTableCode || '-' }}
           </template>
         </el-table-column>
-        <el-table-column prop="aggregationType" label="聚合函数" width="120">
+        <el-table-column prop="aggregationType" label="聚合函数" width="100" align="center">
           <template #default="{ row }">
             {{ row.aggregationType || '-' }}
           </template>
         </el-table-column>
-        <el-table-column prop="formulaExpression" label="公式" min-width="200" show-overflow-tooltip>
+        <el-table-column prop="formulaExpression" label="公式" min-width="180" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.formulaExpression || '-' }}
           </template>
         </el-table-column>
-        <el-table-column prop="metricUnit" label="单位" width="80" align="center" />
-        <el-table-column prop="isActive" label="状态" width="80" align="center">
+        <el-table-column prop="metricUnit" label="单位" width="70" align="center" />
+        <el-table-column prop="isActive" label="状态" width="70" align="center">
           <template #default="{ row }">
             <el-tag :type="row.isActive === 1 ? 'success' : 'danger'">
               {{ row.isActive === 1 ? '启用' : '停用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip />
-        <el-table-column label="操作" width="280" fixed="right" align="center">
+        <el-table-column prop="description" label="描述" min-width="180" show-overflow-tooltip />
+        <el-table-column label="操作" width="280" align="center">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleEdit(row)">
               <el-icon><Edit /></el-icon>

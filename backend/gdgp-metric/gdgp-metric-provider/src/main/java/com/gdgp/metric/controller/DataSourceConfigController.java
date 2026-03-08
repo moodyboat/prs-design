@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.gdgp.metric.entity.DataSourceConfig;
 import com.gdgp.metric.service.DataSourceConfigService;
+import com.gdgp.metric.util.AesEncryptUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,6 +17,9 @@ public class DataSourceConfigController {
 
     @Autowired
     private DataSourceConfigService dataSourceConfigService;
+
+    private static final String ENCRYPTION_KEY = "12345678901234567890123456789012"; // 32字节
+    private static final String ENCRYPTION_IV = "1234567890123456"; // 16字节
 
     /**
      * 分页查询
@@ -34,7 +38,22 @@ public class DataSourceConfigController {
      */
     @GetMapping("/{id}")
     public DataSourceConfig getById(@PathVariable Long id) {
-        return dataSourceConfigService.getById(id);
+        DataSourceConfig config = dataSourceConfigService.getById(id);
+        if (config != null && config.getPasswordEncrypted() != null && !config.getPasswordEncrypted().isEmpty()) {
+            try {
+                // 解密密码，设置到password字段供前端使用
+                String decryptedPassword = AesEncryptUtil.decrypt(
+                        config.getPasswordEncrypted(),
+                        ENCRYPTION_KEY,
+                        ENCRYPTION_IV
+                );
+                config.setPassword(decryptedPassword);
+            } catch (Exception e) {
+                // 解密失败，保持password为null
+                config.setPassword(null);
+            }
+        }
+        return config;
     }
 
     /**
@@ -62,10 +81,27 @@ public class DataSourceConfigController {
     }
 
     /**
-     * 测试连接
+     * 测试连接（通过ID）
      */
     @PostMapping("/test/{id}")
     public boolean testConnection(@PathVariable Long id) {
         return dataSourceConfigService.testConnection(id);
+    }
+
+    /**
+     * 测试连接（通过配置对象，用于新增前的测试）
+     */
+    @PostMapping("/test")
+    public boolean testConnection(@RequestBody DataSourceConfig config) {
+        return dataSourceConfigService.testConnectionByConfig(config);
+    }
+
+    /**
+     * 获取数据源下的所有表
+     * GET /v1/datasource/{id}/tables
+     */
+    @GetMapping("/{id}/tables")
+    public java.util.List<java.util.Map<String, Object>> listTables(@PathVariable Long id) {
+        return dataSourceConfigService.listTables(id);
     }
 }

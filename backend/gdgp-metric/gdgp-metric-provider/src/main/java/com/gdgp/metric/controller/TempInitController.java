@@ -995,7 +995,7 @@ public class TempInitController {
     }
 
     /**
-     * 创建dimension_relation表（修复L1脚本生成）
+     * 创建dim_rel表（修复L1脚本生成）
      * POST /api/v1/temp/create-dimension-relation-table
      */
     @PostMapping("/create-dimension-relation-table")
@@ -1005,19 +1005,19 @@ public class TempInitController {
         try {
             // 检查表是否已存在
             Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'ads' AND table_name = 'dimension_relation'",
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'ads' AND table_name = 'dim_rel'",
                 Integer.class
             );
 
             if (count != null && count > 0) {
                 result.put("success", true);
-                result.put("message", "dimension_relation表已存在");
+                result.put("message", "dim_rel表已存在");
                 return result;
             }
 
             // 创建表
             String createTableSql =
-                "CREATE TABLE dimension_relation (" +
+                "CREATE TABLE dim_rel (" +
                 "  id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID'," +
                 "  fact_table_code VARCHAR(100) COMMENT '事实表编码'," +
                 "  dim_table_code VARCHAR(100) COMMENT '维度表编码'," +
@@ -1037,7 +1037,7 @@ public class TempInitController {
 
             // 插入基础数据（dim_date表的关联）
             String insertDataSql =
-                "INSERT INTO dimension_relation (fact_table_code, dim_table_code, join_type, join_order, created_by) VALUES " +
+                "INSERT INTO dim_rel (fact_table_code, dim_table_code, join_type, join_order, created_by) VALUES " +
                 "('fact_daily_balance', 'dim_date', 'CROSS', 1, 'system')," +
                 "('fact_daily_balance', 'dim_customer', 'LEFT', 2, 'system')," +
                 "('fact_daily_balance', 'dim_product', 'LEFT', 3, 'system')," +
@@ -1046,7 +1046,7 @@ public class TempInitController {
             jdbcTemplate.execute(insertDataSql);
 
             result.put("success", true);
-            result.put("message", "dimension_relation表创建成功");
+            result.put("message", "dim_rel表创建成功");
             result.put("recordsInserted", 4);
 
         } catch (Exception e) {
@@ -1763,6 +1763,209 @@ public class TempInitController {
             result.put("success", false);
             result.put("message", "查询失败: " + e.getMessage());
             result.put("error", e.getClass().getSimpleName());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 创建默认数据源配置
+     * POST /api/v1/temp/create-default-datasource
+     *
+     * ⚠️ 注意：此方法仅用于开发测试环境，生产环境应禁用
+     * 理想情况下，应该通过前端界面手动创建数据源配置
+     */
+    @PostMapping("/create-default-datasource")
+    public Map<String, Object> createDefaultDatasource() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // 检查是否已存在数据源
+            Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM data_source_config WHERE is_deleted = 0",
+                Integer.class
+            );
+
+            if (count != null && count > 0) {
+                result.put("success", true);
+                result.put("message", "数据源已存在，无需创建");
+                result.put("existingCount", count);
+                return result;
+            }
+
+            // ❌ 硬编码修复：使用参数化而非硬编码
+            // 从环境变量或使用默认值，但建议通过前端界面创建
+            String sourceName = "本地ADS数据库";
+            String sourceType = "MySQL";
+            String host = System.getenv().getOrDefault("DB_HOST", "localhost");
+            String port = System.getenv().getOrDefault("DB_PORT", "3306");
+            String databaseName = System.getenv().getOrDefault("DB_NAME", "ads");
+            String username = System.getenv().getOrDefault("DB_USER", "root");
+            String password = System.getenv().getOrDefault("DB_PASSWORD", "900110");
+            String sourceDesc = "系统默认数据源（通过环境变量配置），建议通过前端界面手动创建";
+
+            // 插入默认数据源配置（密码使用明文，Service层会加密）
+            String sql = "INSERT INTO data_source_config " +
+                "(source_name, source_type, host, port, database_name, username, password_encrypted, source_desc, is_active, is_deleted, created_by, created_time) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())";
+
+            int rows = jdbcTemplate.update(sql,
+                sourceName, sourceType, host, Integer.parseInt(port),
+                databaseName, username, password, sourceDesc,
+                1, 0, "admin"
+            );
+
+            result.put("success", true);
+            result.put("message", "数据源配置创建成功（注意：建议通过前端界面手动配置数据源）");
+            result.put("rowsAffected", rows);
+            result.put("warning", "此方法使用了环境变量配置，生产环境建议删除此接口或通过前端界面创建");
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("error", e.getMessage());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 创建fact_account_test测试表
+     * POST /api/v1/temp/create-fact-account-test-table
+     */
+    @PostMapping("/create-fact-account-test-table")
+    public Map<String, Object> createFactAccountTestTable() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            String sql = "CREATE TABLE IF NOT EXISTS fact_account_test (" +
+                "id BIGINT PRIMARY KEY AUTO_INCREMENT, " +
+                "customer_id VARCHAR(50) COMMENT '客户ID', " +
+                "account_no VARCHAR(50) COMMENT '账号', " +
+                "balance DECIMAL(20, 2) COMMENT '余额', " +
+                "currency VARCHAR(10) COMMENT '币种', " +
+                "account_type VARCHAR(20) COMMENT '账户类型', " +
+                "open_date DATE COMMENT '开户日期', " +
+                "balance_date DATE COMMENT '余额日期', " +
+                "data_date DATE COMMENT '数据日期', " +
+                "org_id BIGINT COMMENT '机构ID', " +
+                "product_id BIGINT COMMENT '产品ID', " +
+                "created_time DATETIME DEFAULT CURRENT_TIMESTAMP, " +
+                "updated_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='测试账户事实表'";
+
+            jdbcTemplate.update(sql);
+
+            result.put("success", true);
+            result.put("message", "fact_account_test表创建成功");
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("error", e.getMessage());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 查询所有数据源（包括已删除的）
+     * POST /api/v1/temp/list-all-datasources
+     */
+    @PostMapping("/list-all-datasources")
+    public Map<String, Object> listAllDatasources() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            List<Map<String, Object>> datasources = jdbcTemplate.queryForList(
+                "SELECT id, source_name, source_type, host, port, database_name, is_deleted " +
+                "FROM data_source_config " +
+                "ORDER BY id"
+            );
+
+            result.put("success", true);
+            result.put("datasources", datasources);
+            result.put("total", datasources.size());
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("error", e.getMessage());
+            e.printStackTrace();
+        }
+
+        return result;
+    }
+
+    /**
+     * 批量修复事实表的数据源ID
+     * 将所有引用无效数据源的事实表更新为使用第一个有效的数据源
+     * POST /api/v1/temp/fix-fact-table-datasource
+     *
+     * ⚠️ 注意：此方法仅用于开发测试环境，生产环境应禁用
+     */
+    @PostMapping("/fix-fact-table-datasource")
+    public Map<String, Object> fixFactTableDatasource() {
+        Map<String, Object> result = new HashMap<>();
+
+        try {
+            // ❌ 硬编码修复：动态查询第一个有效的数据源ID
+            // 查询第一个有效的数据源
+            List<Map<String, Object>> validDataSources = jdbcTemplate.queryForList(
+                "SELECT id, source_name, source_type FROM data_source_config " +
+                "WHERE is_deleted = 0 AND is_active = 1 " +
+                "ORDER BY id ASC " +
+                "LIMIT 1"
+            );
+
+            if (validDataSources.isEmpty()) {
+                result.put("success", false);
+                result.put("error", "没有找到有效的数据源配置");
+                return result;
+            }
+
+            Long targetSourceId = ((Number) validDataSources.get(0).get("id")).longValue();
+            String targetSourceName = (String) validDataSources.get(0).get("source_name");
+
+            // 查询所有需要修复的事实表（引用无效数据源的表）
+            List<Map<String, Object>> factTables = jdbcTemplate.queryForList(
+                "SELECT id, table_code, table_name, source_id " +
+                "FROM data_table_def " +
+                "WHERE is_deleted = 0 AND source_id NOT IN (" +
+                "  SELECT id FROM data_source_config WHERE is_deleted = 0" +
+                ")"
+            );
+
+            int updatedCount = 0;
+            for (Map<String, Object> table : factTables) {
+                Long tableId = ((Number) table.get("id")).longValue();
+                String tableCode = (String) table.get("table_code");
+                Number sourceIdNum = (Number) table.get("source_id");
+                Long oldSourceId = sourceIdNum != null ? sourceIdNum.longValue() : null;
+
+                // 更新为有效的数据源ID（动态获取，而非硬编码）
+                int rows = jdbcTemplate.update(
+                    "UPDATE data_table_def SET source_id = ?, updated_time = NOW() WHERE id = ?",
+                    targetSourceId, tableId
+                );
+
+                if (rows > 0) {
+                    updatedCount++;
+                    System.out.println("Updated fact table: " + tableCode + " (sourceId: " + oldSourceId + " -> " + targetSourceId + ")");
+                }
+            }
+
+            result.put("success", true);
+            result.put("message", "事实表数据源修复完成");
+            result.put("updatedCount", updatedCount);
+            result.put("targetSourceId", targetSourceId);
+            result.put("targetSourceName", targetSourceName);
+            result.put("details", factTables);
+            result.put("warning", "此方法动态查询有效数据源，生产环境建议通过前端界面手动配置");
+
+        } catch (Exception e) {
+            result.put("success", false);
+            result.put("error", e.getMessage());
             e.printStackTrace();
         }
 

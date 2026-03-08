@@ -124,16 +124,6 @@ const routes = [
     name: 'CacheStats',
     component: () => import('@/views/Cache/Stats.vue'),
     meta: { title: '缓存统计' }
-  },
-  {
-    path: '/system/architecture',
-    name: 'Architecture',
-    component: () => import('@/views/System/Architecture.vue')
-  },
-  {
-    path: '/system/architecture-graph',
-    name: 'ArchitectureGraph',
-    component: () => import('@/views/System/ArchitectureGraph.vue')
   }
 ]
 

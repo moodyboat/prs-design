@@ -14,7 +14,11 @@
       <el-table :data="tableData" v-loading="loading" border>
         <el-table-column prop="fieldCode" label="字段编码" width="180" />
         <el-table-column prop="columnName" label="列名" width="180" />
-        <el-table-column prop="fieldAlias" label="字段别名" width="150" />
+        <el-table-column label="排序" width="80" align="center">
+          <template #default="{ $index }">
+            {{ $index + 1 }}
+ </template>
+        </el-table-column>
         <el-table-column prop="fieldType" label="字段类型" width="120" />
         <el-table-column label="主键" width="80">
           <template #default="{ row }">
@@ -22,7 +26,7 @@
             <el-tag v-else type="info">否</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="fieldComment" label="备注" />
+        <el-table-column prop="fieldComment" label="表中文名" min-width="200" show-overflow-tooltip />
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
@@ -84,8 +88,8 @@
         <el-form-item label="是否主键">
           <el-switch v-model="formData.isPrimaryKey" :active-value="1" :inactive-value="0" />
         </el-form-item>
-        <el-form-item label="备注" prop="fieldComment">
-          <el-input v-model="formData.fieldComment" type="textarea" :rows="3" placeholder="请输入备注" />
+        <el-form-item label="表中文名" prop="fieldComment">
+          <el-input v-model="formData.fieldComment" type="textarea" :rows="3" placeholder="请输入表中文名" />
         </el-form-item>
       </el-form>
 

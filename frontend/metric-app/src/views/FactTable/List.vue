@@ -20,19 +20,19 @@
         <el-button type="primary" @click="handleAdd">新增事实表</el-button>
       </div>
 
-      <el-table :data="tableData" border stripe v-loading="loading">
-        <el-table-column prop="tableCode" label="表编码" width="200" />
-        <el-table-column prop="tableName" label="表名称" width="250" />
-        <el-table-column prop="tableComment" label="表说明" show-overflow-tooltip />
-        <el-table-column prop="sourceId" label="数据源ID" width="120" />
-        <el-table-column label="状态" width="100">
+      <el-table :data="tableData" v-loading="loading" border stripe style="width: 100%">
+        <el-table-column prop="tableCode" label="表编码" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="tableName" label="表名称" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="tableComment" label="表说明" min-width="250" show-overflow-tooltip />
+        <el-table-column prop="sourceName" label="数据源" width="150" show-overflow-tooltip />
+        <el-table-column label="状态" width="90" align="center">
           <template #default="{ row }">
             <el-tag :type="row.isActive === 1 ? 'success' : 'danger'">
               {{ row.isActive === 1 ? '启用' : '停用' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="300" fixed="right">
+        <el-table-column label="操作" width="300" align="center">
           <template #default="{ row }">
             <el-button link type="primary" @click="handleViewFields(row)">配置字段</el-button>
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>

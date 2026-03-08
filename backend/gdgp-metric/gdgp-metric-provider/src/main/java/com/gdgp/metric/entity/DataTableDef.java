@@ -13,6 +13,10 @@ public class DataTableDef {
     private String tableName;
     private String tableComment;
     private Long sourceId;
+
+    // 数据源名称（非数据库字段，用于显示）
+    private transient String sourceName;
+
     private Integer isActive;
     private String createdBy;
     private LocalDateTime createdTime;
@@ -36,6 +40,9 @@ public class DataTableDef {
 
     public Long getSourceId() { return sourceId; }
     public void setSourceId(Long sourceId) { this.sourceId = sourceId; }
+
+    public String getSourceName() { return sourceName; }
+    public void setSourceName(String sourceName) { this.sourceName = sourceName; }
 
     public Integer getIsActive() { return isActive; }
     public void setIsActive(Integer isActive) { this.isActive = isActive; }

@@ -5,7 +5,7 @@ import request from '@/utils/request'
  */
 export function calculateCommonDimensions(compoundMetricCode, componentMetricCodes) {
   return request({
-    url: '/api/v1/metric/dimension/calculate-common',
+    url: '/v1/metric/dimension/calculate-common',
     method: 'post',
     params: { compoundMetricCode },
     data: componentMetricCodes
@@ -17,7 +17,7 @@ export function calculateCommonDimensions(compoundMetricCode, componentMetricCod
  */
 export function getCommonDimensions(compoundMetricCode, componentMetricCodes) {
   return request({
-    url: '/api/v1/metric/dimension/get-common',
+    url: '/v1/metric/dimension/get-common',
     method: 'post',
     params: { compoundMetricCode },
     data: componentMetricCodes
@@ -29,7 +29,7 @@ export function getCommonDimensions(compoundMetricCode, componentMetricCodes) {
  */
 export function getMetricDimensions(metricCode) {
   return request({
-    url: '/api/v1/metric/dimension/list',
+    url: '/v1/metric/dimension/list',
     method: 'get',
     params: { metricCode }
   })
@@ -40,7 +40,7 @@ export function getMetricDimensions(metricCode) {
  */
 export function batchSaveDimensions(metricCode, dimFieldCodes) {
   return request({
-    url: '/api/v1/metric/dimension/batch-save',
+    url: '/v1/metric/dimension/batch-save',
     method: 'post',
     params: { metricCode },
     data: dimFieldCodes

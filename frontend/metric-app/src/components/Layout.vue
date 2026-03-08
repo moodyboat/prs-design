@@ -50,7 +50,7 @@
               </template>
               <el-menu-item index="/dimension/table">
                 <el-icon><Coin /></el-icon>
-                <span>维度表定义</span>
+                <span>维度表接入</span>
               </el-menu-item>
               <el-menu-item index="/dimension/field">
                 <el-icon><Document /></el-icon>
@@ -127,22 +127,6 @@
                 <span>版本历史</span>
               </el-menu-item>
             </el-sub-menu>
-
-            <!-- 系统管理 -->
-            <el-sub-menu index="system">
-              <template #title>
-                <el-icon><Setting /></el-icon>
-                <span>系统管理</span>
-              </template>
-              <el-menu-item index="/system/architecture">
-                <el-icon><Share /></el-icon>
-                <span>架构扫描</span>
-              </el-menu-item>
-              <el-menu-item index="/system/architecture-graph">
-                <el-icon><Connection /></el-icon>
-                <span>架构图</span>
-              </el-menu-item>
-            </el-sub-menu>
           </el-menu>
         </el-aside>
 
@@ -166,7 +150,6 @@ import {
   DocumentCopy,
   Search,
   RefreshLeft,
-  Setting,
   List,
   Document,
   Share,
@@ -177,7 +160,6 @@ import {
   VideoPlay,
   ShoppingCart,
   Clock,
-  Connection,
   User,
   Fold,
   Expand

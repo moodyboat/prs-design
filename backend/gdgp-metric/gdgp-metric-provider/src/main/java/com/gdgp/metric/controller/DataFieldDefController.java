@@ -125,4 +125,46 @@ public class DataFieldDefController {
     public boolean delete(@PathVariable Long id) {
         return dataFieldDefService.removeById(id);
     }
+
+    /**
+     * 批量更新字段
+     */
+    @PostMapping("/batch")
+    public boolean batchUpdate(@RequestBody List<DataFieldDef> fields) {
+        if (fields == null || fields.isEmpty()) {
+            return false;
+        }
+
+        for (DataFieldDef field : fields) {
+            if (field.getId() == null) {
+                continue;
+            }
+
+            DataFieldDef existing = dataFieldDefService.getById(field.getId());
+            if (existing == null) {
+                continue;
+            }
+
+            // Update allowed fields
+            if (field.getFieldAlias() != null) {
+                existing.setFieldAlias(field.getFieldAlias());
+            }
+            if (field.getFieldUsage() != null) {
+                existing.setFieldUsage(field.getFieldUsage());
+            }
+            if (field.getDimensionFieldCode() != null) {
+                existing.setDimensionFieldCode(field.getDimensionFieldCode());
+            }
+            if (field.getIsEnable() != null) {
+                existing.setIsEnable(field.getIsEnable());
+            }
+
+            existing.setUpdatedBy("admin");
+            existing.setUpdatedTime(LocalDateTime.now());
+
+            dataFieldDefService.updateById(existing);
+        }
+
+        return true;
+    }
 }

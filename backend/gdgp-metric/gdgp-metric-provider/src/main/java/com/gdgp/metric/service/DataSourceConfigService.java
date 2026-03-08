@@ -16,9 +16,19 @@ public interface DataSourceConfigService extends IService<DataSourceConfig> {
     IPage<DataSourceConfig> queryPage(Page<DataSourceConfig> page, String sourceName);
 
     /**
-     * 测试数据源连接
+     * 测试数据源连接（通过ID）
      */
     boolean testConnection(Long id);
+
+    /**
+     * 测试数据源连接（通过配置对象，用于新增前的测试）
+     */
+    boolean testConnectionByConfig(DataSourceConfig config);
+
+    /**
+     * 获取数据源下的所有表
+     */
+    java.util.List<java.util.Map<String, Object>> listTables(Long sourceId);
 
     /**
      * 新增数据源（密码加密）
