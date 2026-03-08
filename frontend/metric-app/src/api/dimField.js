@@ -54,6 +54,17 @@ export const deleteDimField = (id) => {
 }
 
 /**
+ * 同步表字段元数据
+ * 从数据库表结构同步字段信息
+ */
+export const syncTableFields = (tableCode) => {
+  return baseInstance({
+    url: `/v1/dimension/field/sync/${tableCode}`,
+    method: 'post'
+  })
+}
+
+/**
  * 批量保存维度字段
  */
 export const batchSaveDimFields = (data) => {
