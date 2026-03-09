@@ -589,7 +589,8 @@ public class DimFieldDefController {
                     fieldDef.setFieldType(dataType);
                     fieldDef.setFieldComment(columnComment);
                     fieldDef.setIsDimension(0); // 默认不为维度
-                    fieldDef.setDimensionName(columnComment); // 维度名称默认使用列注释
+                    // ⚠️ 非维度字段不设置维度名称（只有维度字段才有维度名称）
+                    // fieldDef.setDimensionName(columnComment); // 删除这行
 
                     dimFieldDefService.save(fieldDef);
                     addedCount++;

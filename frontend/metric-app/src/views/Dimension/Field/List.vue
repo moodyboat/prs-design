@@ -243,8 +243,15 @@ const handleSave = async () => {
         columnName: row.columnName,
         fieldComment: row.fieldComment,
         fieldType: row.fieldType,
-        isDimension: row.isDimension || 0,
-        dimensionName: row.dimensionName || row.fieldComment || row.fieldCode
+        isDimension: row.isDimension || 0
+      }
+
+      // ⚠️ 只有维度字段才设置维度名称
+      if (row.isDimension === 1) {
+        updateData.dimensionName = row.dimensionName || row.fieldComment || row.fieldCode
+      } else {
+        // 非维度字段清空维度名称
+        updateData.dimensionName = null
       }
 
       // 只有当字段有值时才添加到更新数据中
@@ -364,8 +371,19 @@ const handleToggleDimension = (row) => {
         targetField.dimensionName = row.dimensionName
       }
     }
+  } else {
+    // ⚠️ 关闭维度：清空维度名称（非维度字段不应该有维度名称）
+    row.dimensionName = null
+
+    // 如果是合并行，同步到tableData中的相关字段
+    if (row._isMerged && row._relatedFields) {
+      const targetField = row._relatedFields.find(f => f.id === row.id)
+      if (targetField) {
+        targetField.isDimension = 0
+        targetField.dimensionName = null
+      }
+    }
   }
-  // 关闭维度不做额外处理，保持用户配置
 }
 
 // 加载数据
