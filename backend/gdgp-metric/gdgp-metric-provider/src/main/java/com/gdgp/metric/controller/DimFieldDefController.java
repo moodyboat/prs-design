@@ -654,6 +654,26 @@ public class DimFieldDefController {
             logger.info("同步表字段成功: 总计={}, 新增={}, 更新={}, 删除={}, 清理重复={}",
                     columns.size(), addedCount, updatedCount, deletedCount, duplicateDeletedCount);
 
+            // ⚠️ 关键增强：同步元数据后，计算枚举数量、识别同质字段、标记末级维度
+            logger.info("开始增强字段数据（枚举数量、同质字段、末级维度）...");
+            List<DimFieldDef> allFields = dimFieldDefService.list(
+                new LambdaQueryWrapper<DimFieldDef>()
+                    .eq(DimFieldDef::getTableCode, tableCode)
+                    .eq(DimFieldDef::getIsDeleted, 0)
+            );
+
+            if (!allFields.isEmpty()) {
+                // 调用增强方法：计算枚举数量、识别同质字段、标记末级维度
+                enhanceFieldData(allFields, tableCode);
+
+                // 批量更新增强后的字段数据
+                for (DimFieldDef field : allFields) {
+                    dimFieldDefService.updateById(field);
+                }
+
+                logger.info("字段数据增强完成: 处理了{}个字段", allFields.size());
+            }
+
         } catch (Exception e) {
             logger.error("同步表字段失败: {}", e.getMessage(), e);
             result.put("success", false);
