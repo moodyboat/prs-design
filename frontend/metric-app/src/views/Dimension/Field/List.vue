@@ -64,23 +64,25 @@
 
       <el-table :data="displayData" v-loading="loading" border
                 :span-method="handleSpanMethod"
-                :key="tableKey">
+                :key="tableKey"
+                style="width: 100%"
+                table-layout="auto">
         <el-table-column type="selection" width="55" />
         <el-table-column label="序号" width="70" align="center">
           <template #default="{ $index }">
             {{ $index + 1 }}
           </template>
         </el-table-column>
-        <el-table-column prop="fieldCode" label="字段编码" width="150">
+        <el-table-column prop="fieldCode" label="字段编码" width="120">
           <template #default="{ row }">
             <span>{{ row.fieldCode }}</span>
             <el-tag v-if="row.isTopLevel === 1" type="danger" size="small" style="margin-left: 5px">末级</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="columnName" label="列名" width="150" />
-        <el-table-column prop="fieldComment" label="列中文名" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="columnName" label="列名" width="120" />
+        <el-table-column prop="fieldComment" label="列中文名" min-width="120" show-overflow-tooltip />
         <el-table-column prop="fieldType" label="字段类型" width="100" />
-        <el-table-column label="枚举数量" width="100" align="center">
+        <el-table-column label="枚举数量" width="90" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.enumCount != null" type="primary" size="small">
               {{ row.enumCount }}
