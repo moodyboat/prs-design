@@ -22,7 +22,6 @@ public class DimFieldDef {
     private String fieldType;
     private String fieldComment;
     private String dimensionName; // 维度名称（用于显示和UI）
-    private Integer isPrimaryKey;
     private Integer isDimension; // 是否为维度：1=是维度，0=普通字段
 
     // 同质维度配置字段
@@ -65,9 +64,6 @@ public class DimFieldDef {
 
     public String getDimensionName() { return dimensionName; }
     public void setDimensionName(String dimensionName) { this.dimensionName = dimensionName; }
-
-    public Integer getIsPrimaryKey() { return isPrimaryKey; }
-    public void setIsPrimaryKey(Integer isPrimaryKey) { this.isPrimaryKey = isPrimaryKey; }
 
     public Integer getIsDimension() { return isDimension; }
     public void setIsDimension(Integer isDimension) { this.isDimension = isDimension; }

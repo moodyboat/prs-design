@@ -80,12 +80,6 @@
         <el-table-column prop="columnName" label="列名" width="150" />
         <el-table-column prop="fieldComment" label="列中文名" min-width="150" show-overflow-tooltip />
         <el-table-column prop="fieldType" label="字段类型" width="100" />
-        <el-table-column label="主键" width="80">
-          <template #default="{ row }">
-            <el-tag v-if="row.isPrimaryKey === 1" type="success">是</el-tag>
-            <el-tag v-else type="info">否</el-tag>
-          </template>
-        </el-table-column>
         <el-table-column label="枚举数量" width="100" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.enumCount != null" type="primary" size="small">
@@ -249,7 +243,6 @@ const handleSave = async () => {
         columnName: row.columnName,
         fieldComment: row.fieldComment,
         fieldType: row.fieldType,
-        isPrimaryKey: row.isPrimaryKey,
         isDimension: row.isDimension || 0,
         dimensionName: row.dimensionName || row.fieldComment || row.fieldCode
       }

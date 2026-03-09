@@ -588,7 +588,6 @@ public class DimFieldDefController {
                     fieldDef.setColumnName(columnName);
                     fieldDef.setFieldType(dataType);
                     fieldDef.setFieldComment(columnComment);
-                    fieldDef.setIsPrimaryKey("PRI".equals(columnKey) ? 1 : 0);
                     fieldDef.setIsDimension(0); // 默认不为维度
                     fieldDef.setDimensionName(columnComment); // 维度名称默认使用列注释
 
