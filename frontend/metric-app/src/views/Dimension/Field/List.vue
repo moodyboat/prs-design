@@ -66,6 +66,7 @@
               v-model="row.isDimension"
               size="small"
               placeholder="请选择"
+              clearable
               @change="handleFieldTypeChange(row)"
             >
               <el-option label="维度" :value="1" />
@@ -181,7 +182,7 @@ const handleSave = async () => {
         columnName: row.columnName,
         fieldComment: row.fieldComment,
         fieldType: row.fieldType,
-        isDimension: row.isDimension || 0
+        isDimension: row.isDimension === null || row.isDimension === undefined ? null : row.isDimension
       }
 
       // 维度字段设置维度名称，属性字段清空维度名称
@@ -242,7 +243,7 @@ const handleFieldTypeChange = (row) => {
       row.dimensionName = dimensionName
     }
   } else {
-    // 选择"属性"：清空维度名称
+    // 选择"属性"或清空：清空维度名称
     row.dimensionName = null
   }
 }
@@ -261,7 +262,7 @@ const loadData = async () => {
     tableData.value = (res.records || []).map(row => ({
       ...row,
       dimensionName: row.dimensionName || null,
-      isDimension: row.isDimension || 0
+      isDimension: row.isDimension // 保留原始值，可能是 null、undefined、0、1
     }))
 
     total.value = res.total || 0
