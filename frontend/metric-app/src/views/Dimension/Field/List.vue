@@ -250,11 +250,11 @@ const handleSave = async () => {
       if (row.isDimension === 1) {
         updateData.dimensionName = row.dimensionName || row.fieldComment || row.fieldCode
       } else {
-        // 非维度字段清空维度名称
+        // 非维度字段清空维度名称（必须显式发送 null，不过滤）
         updateData.dimensionName = null
       }
 
-      // 只有当字段有值时才添加到更新数据中
+      // 其他字段：只有当有值时才添加（dimensionName 已在上面处理）
       if (row.displayFieldCode !== undefined && row.displayFieldCode !== null) {
         updateData.displayFieldCode = row.displayFieldCode
       }

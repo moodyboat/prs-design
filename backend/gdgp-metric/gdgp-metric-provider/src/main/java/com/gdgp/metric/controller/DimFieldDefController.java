@@ -1,6 +1,7 @@
 package com.gdgp.metric.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.gdgp.metric.entity.DimFieldDef;
@@ -422,6 +423,42 @@ public class DimFieldDefController {
     @PutMapping("/{id}")
     public boolean update(@PathVariable Long id, @RequestBody DimFieldDef dimFieldDef) {
         dimFieldDef.setId(id);
+
+        // ⚠️ 特殊处理：如果明确传递了 dimensionName（包括 null），需要强制更新
+        // 因为 MyBatis-Plus 的 updateById 默认跳过 null 值
+        if (dimFieldDef.getDimensionName() != null ||
+            (dimFieldDef.getIsDimension() != null && dimFieldDef.getIsDimension() == 0)) {
+            // 非维度字段，强制清空 dimension_name
+            LambdaUpdateWrapper<DimFieldDef> updateWrapper = new LambdaUpdateWrapper<>();
+            updateWrapper.eq(DimFieldDef::getId, id);
+
+            // 更新基本字段
+            updateWrapper.set(DimFieldDef::getTableCode, dimFieldDef.getTableCode());
+            updateWrapper.set(DimFieldDef::getFieldCode, dimFieldDef.getFieldCode());
+            updateWrapper.set(DimFieldDef::getColumnName, dimFieldDef.getColumnName());
+            updateWrapper.set(DimFieldDef::getFieldComment, dimFieldDef.getFieldComment());
+            updateWrapper.set(DimFieldDef::getFieldType, dimFieldDef.getFieldType());
+            updateWrapper.set(DimFieldDef::getIsDimension, dimFieldDef.getIsDimension());
+
+            // 强制更新 dimensionName（包括设置为 null）
+            if (dimFieldDef.getDimensionName() != null) {
+                updateWrapper.set(DimFieldDef::getDimensionName, dimFieldDef.getDimensionName());
+            } else if (dimFieldDef.getIsDimension() != null && dimFieldDef.getIsDimension() == 0) {
+                // 非维度字段，强制清空
+                updateWrapper.set(DimFieldDef::getDimensionName, null);
+            }
+
+            // 更新可选字段
+            if (dimFieldDef.getDisplayFieldCode() != null) {
+                updateWrapper.set(DimFieldDef::getDisplayFieldCode, dimFieldDef.getDisplayFieldCode());
+            }
+            if (dimFieldDef.getRelatedGroupKey() != null) {
+                updateWrapper.set(DimFieldDef::getRelatedGroupKey, dimFieldDef.getRelatedGroupKey());
+            }
+
+            return dimFieldDefService.update(updateWrapper);
+        }
+
         return dimFieldDefService.updateById(dimFieldDef);
     }
 
