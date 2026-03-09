@@ -60,18 +60,27 @@
             <span v-else style="color: #999; font-size: 12px">-</span>
           </template>
         </el-table-column>
-        <el-table-column label="字段类型" width="120" align="center">
+        <el-table-column label="字段类型" width="150" align="center">
           <template #default="{ row }">
             <el-select
               v-model="row.isDimension"
               size="small"
               placeholder="请选择"
-              clearable
               @change="handleFieldTypeChange(row)"
             >
               <el-option label="维度" :value="1" />
               <el-option label="属性" :value="0" />
             </el-select>
+            <el-button
+              v-if="row.isDimension !== null && row.isDimension !== undefined"
+              link
+              type="danger"
+              size="small"
+              style="margin-left: 5px"
+              @click="clearFieldType(row)"
+            >
+              <el-icon><Close /></el-icon>
+            </el-button>
           </template>
         </el-table-column>
         <el-table-column label="维度名称" width="180">
@@ -114,7 +123,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
-import { Refresh, Check } from '@element-plus/icons-vue'
+import { Refresh, Check, Close } from '@element-plus/icons-vue'
 import { listDimFields, updateDimField, syncTableFields } from '@/api/dimField.js'
 
 const route = useRoute()
@@ -233,6 +242,12 @@ const handleCurrentChange = (val) => {
 const relatedDimensions = computed(() => {
   return tableData.value.filter(f => f.isDimension === 1)
 })
+
+// 清空字段类型
+const clearFieldType = (row) => {
+  row.isDimension = null
+  row.dimensionName = null
+}
 
 // 切换字段类型（维度/属性）
 const handleFieldTypeChange = (row) => {
