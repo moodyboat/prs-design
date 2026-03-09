@@ -103,8 +103,9 @@
         </el-table-column>
         <el-table-column label="维度名称" width="180">
           <template #default="{ row }">
+            <!-- 维度：手动输入维度名称 -->
             <el-input
-              v-if="row.isDimension === 1 || row.isDimension === 2"
+              v-if="row.isDimension === 1"
               v-model="row.dimensionName"
               placeholder="请输入维度名称（必填）"
               size="small"
@@ -115,6 +116,24 @@
                 <span style="color: #f56c6; font-weight: bold">*</span>
               </template>
             </el-input>
+            <!-- 继承维度：下拉选择已存在的维度 -->
+            <el-select
+              v-if="row.isDimension === 2"
+              v-model="row.inheritedDimensionName"
+              placeholder="请选择继承的维度"
+              size="small"
+              clearable
+              filterable
+              :class="{ 'required-field': !row.inheritedDimensionName || row.inheritedDimensionName.trim() === '' }"
+            >
+              <el-option
+                v-for="dim in availableDimensions"
+                :key="dim.dimensionName"
+                :label="`${dim.dimensionName} (${dim.tableCode}.${dim.fieldCode})`"
+                :value="dim.dimensionName"
+              />
+            </el-select>
+            <!-- 度量：显示横线 -->
             <span v-else style="color: #999; font-size: 12px">-</span>
           </template>
         </el-table-column>
@@ -181,10 +200,29 @@ const saving = ref(false)
 const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
+const availableDimensions = ref([]) // 可继承的维度列表
 
 // 返回
 const handleBack = () => {
   router.back()
+}
+
+// 加载可继承的维度列表（所有isDimension=1的维度）
+const loadAvailableDimensions = async () => {
+  try {
+    const res = await listDimFields({
+      isDimension: 1,
+      current: 1,
+      size: 1000 // 获取所有维度
+    })
+    // 过滤出有维度名称的记录
+    availableDimensions.value = (res.records || []).filter(
+      dim => dim.dimensionName && dim.dimensionName.trim() !== ''
+    )
+    console.log('[可继承维度] 加载成功，共', availableDimensions.value.length, '个维度')
+  } catch (error) {
+    console.error('加载可继承维度失败:', error)
+  }
 }
 
 // 同步元数据
@@ -212,25 +250,42 @@ const handleSave = async () => {
         // 每一行独立同步
         targetRow.isDimension = displayRow.isDimension
         targetRow.dimensionName = displayRow.dimensionName
+        targetRow.inheritedDimensionName = displayRow.inheritedDimensionName
         // displayFieldCode已经在handleUpdateDisplayField中同步了，这里不需要再同步
       }
     })
 
-    // 验证：所有设置为维度或继承维度的字段必须有维度名称
+    // 验证：维度和继承维度的必填项
     const dimensionFields = tableData.value.filter(row => row.isDimension === 1 || row.isDimension === 2)
     const emptyDimensionNames = []
+    const emptyInheritedDimensions = []
 
     for (const field of dimensionFields) {
-      if (!field.dimensionName || field.dimensionName.trim() === '') {
-        const fieldType = field.isDimension === 1 ? '维度' : '继承维度'
-        emptyDimensionNames.push(`字段 [${field.fieldCode}] (${fieldType})`)
+      // 维度：必须填写维度名称
+      if (field.isDimension === 1) {
+        if (!field.dimensionName || field.dimensionName.trim() === '') {
+          emptyDimensionNames.push(`字段 [${field.fieldCode}] (维度)`)
+        }
+      }
+      // 继承维度：必须选择继承的维度
+      if (field.isDimension === 2) {
+        if (!field.inheritedDimensionName || field.inheritedDimensionName.trim() === '') {
+          emptyInheritedDimensions.push(`字段 [${field.fieldCode}] (继承维度)`)
+        }
       }
     }
 
-    // 如果有维度字段缺少名称，显示错误并阻止保存
-    if (emptyDimensionNames.length > 0) {
+    // 如果有必填项为空，显示错误并阻止保存
+    if (emptyDimensionNames.length > 0 || emptyInheritedDimensions.length > 0) {
+      let errorMsg = ''
+      if (emptyDimensionNames.length > 0) {
+        errorMsg += `以下维度字段必须填写维度名称：\n${emptyDimensionNames.join('\n')}\n\n`
+      }
+      if (emptyInheritedDimensions.length > 0) {
+        errorMsg += `以下继承维度必须选择继承的维度：\n${emptyInheritedDimensions.join('\n')}`
+      }
       ElMessage.error({
-        message: `以下维度字段必须填写维度名称：\n${emptyDimensionNames.join('\n')}`,
+        message: errorMsg,
         duration: 5000,
         showClose: true
       })
@@ -250,15 +305,22 @@ const handleSave = async () => {
         isDimension: row.isDimension || 0
       }
 
-      // ⚠️ 只有维度字段才设置维度名称
-      if (row.isDimension === 1 || row.isDimension === 2) {
+      // ⚠️ 维度字段设置维度名称，继承维度字段设置继承维度名称
+      if (row.isDimension === 1) {
+        // 维度：保存维度名称
         updateData.dimensionName = row.dimensionName || row.fieldComment || row.fieldCode
-      } else {
-        // 度量字段清空维度名称（必须显式发送 null，不过滤）
+        updateData.inheritedDimensionName = null
+      } else if (row.isDimension === 2) {
+        // 继承维度：保存继承的维度名称，清空维度名称
         updateData.dimensionName = null
+        updateData.inheritedDimensionName = row.inheritedDimensionName || null
+      } else {
+        // 度量：清空所有
+        updateData.dimensionName = null
+        updateData.inheritedDimensionName = null
       }
 
-      // 其他字段：只有当有值时才添加（dimensionName 已在上面处理）
+      // 其他字段：只有当有值时才添加
       if (row.displayFieldCode !== undefined && row.displayFieldCode !== null) {
         updateData.displayFieldCode = row.displayFieldCode
       }
@@ -266,7 +328,7 @@ const handleSave = async () => {
         updateData.relatedGroupKey = row.relatedGroupKey
       }
 
-      console.log(`[保存] 字段 ID=${row.id}, fieldCode=${row.fieldCode}, isDimension=${updateData.isDimension}, dimensionName=${updateData.dimensionName}`)
+      console.log(`[保存] 字段 ID=${row.id}, fieldCode=${row.fieldCode}, isDimension=${updateData.isDimension}, dimensionName=${updateData.dimensionName}, inheritedDimensionName=${updateData.inheritedDimensionName}`)
 
       return updateDimField(row.id, updateData)
     })
@@ -359,12 +421,13 @@ const relatedDimensions = computed(() => {
 
 // 切换字段类型（维度/继承维度/度量）
 const handleFieldTypeChange = (row) => {
-  if (row.isDimension === 1 || row.isDimension === 2) {
-    // 选择"维度"或"继承维度"：自动填充维度名称（如果为空）
+  if (row.isDimension === 1) {
+    // 选择"维度"：自动填充维度名称（如果为空），清空继承维度
     if (!row.dimensionName || row.dimensionName.trim() === '') {
       const dimensionName = row.fieldComment || row.fieldCode
       row.dimensionName = dimensionName
     }
+    row.inheritedDimensionName = null
 
     // 如果是合并行，需要同步到tableData中的所有相关字段
     if (row._isMerged && row._relatedFields) {
@@ -372,11 +435,26 @@ const handleFieldTypeChange = (row) => {
       if (targetField) {
         targetField.isDimension = row.isDimension
         targetField.dimensionName = row.dimensionName
+        targetField.inheritedDimensionName = null
+      }
+    }
+  } else if (row.isDimension === 2) {
+    // 选择"继承维度"：清空维度名称，等待用户选择继承的维度
+    row.dimensionName = null
+    // 不自动清空 inheritedDimensionName，保留用户可能已选择的内容
+
+    // 如果是合并行，需要同步到tableData中的所有相关字段
+    if (row._isMerged && row._relatedFields) {
+      const targetField = row._relatedFields.find(f => f.id === row.id)
+      if (targetField) {
+        targetField.isDimension = row.isDimension
+        targetField.dimensionName = null
       }
     }
   } else {
-    // 选择"度量"：清空维度名称（度量字段不应该有维度名称）
+    // 选择"度量"：清空维度名称和继承维度
     row.dimensionName = null
+    row.inheritedDimensionName = null
 
     // 如果是合并行，同步到tableData中的相关字段
     if (row._isMerged && row._relatedFields) {
@@ -384,6 +462,7 @@ const handleFieldTypeChange = (row) => {
       if (targetField) {
         targetField.isDimension = 0
         targetField.dimensionName = null
+        targetField.inheritedDimensionName = null
       }
     }
   }
@@ -522,7 +601,7 @@ const mergeHomogeneousDimensions = () => {
 // 表格单元格合并方法
 const handleSpanMethod = ({ row, column, rowIndex, columnIndex }) => {
   // 使用 column.label 来识别需要合并的列
-  const mergeColumns = ['枚举数量', '是否为维度', '维度名称', '维度配置']
+  const mergeColumns = ['枚举数量', '字段类型', '维度名称', '维度配置']
 
   if (row._isMerged && mergeColumns.includes(column.label)) {
     if (row._isGroupMain) {
@@ -539,6 +618,7 @@ const handleSpanMethod = ({ row, column, rowIndex, columnIndex }) => {
 }
 
 onMounted(() => {
+  loadAvailableDimensions()
   loadData()
 })
 </script>

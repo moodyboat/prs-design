@@ -29,6 +29,9 @@ public class DimFieldDef {
     private String displayFieldCode;   // 业务展示维度编码（用于UI显示）
     private String relatedGroupKey;    // 关联组标识（同质维度用同一个key）
 
+    // 继承维度配置字段
+    private String inheritedDimensionName; // 继承的维度名称（当isDimension=2时使用）
+
     private String createdBy;
     private LocalDateTime createdTime;
     private String updatedBy;
@@ -76,6 +79,9 @@ public class DimFieldDef {
 
     public String getRelatedGroupKey() { return relatedGroupKey; }
     public void setRelatedGroupKey(String relatedGroupKey) { this.relatedGroupKey = relatedGroupKey; }
+
+    public String getInheritedDimensionName() { return inheritedDimensionName; }
+    public void setInheritedDimensionName(String inheritedDimensionName) { this.inheritedDimensionName = inheritedDimensionName; }
 
     public Long getEnumCount() { return enumCount; }
     public void setEnumCount(Long enumCount) { this.enumCount = enumCount; }
