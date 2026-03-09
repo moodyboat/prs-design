@@ -30,7 +30,6 @@ public class DimFieldDef {
     private String displayFieldCode;   // 业务展示维度编码（用于UI显示）
     private String relatedGroupKey;    // 关联组标识（同质维度用同一个key）
 
-    private Integer isActive;
     private String createdBy;
     private LocalDateTime createdTime;
     private String updatedBy;
@@ -87,9 +86,6 @@ public class DimFieldDef {
 
     public Integer getIsTopLevel() { return isTopLevel; }
     public void setIsTopLevel(Integer isTopLevel) { this.isTopLevel = isTopLevel; }
-
-    public Integer getIsActive() { return isActive; }
-    public void setIsActive(Integer isActive) { this.isActive = isActive; }
 
     public String getCreatedBy() { return createdBy; }
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
