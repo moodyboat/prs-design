@@ -67,9 +67,7 @@ public class DimFieldDefController {
         if (tableCode != null && !tableCode.isEmpty()) {
             queryWrapper.eq(DimFieldDef::getTableCode, tableCode);
         }
-        // 维度字段优先显示，然后按ID排序
-        queryWrapper.orderByDesc(DimFieldDef::getIsDimension)
-                    .orderByAsc(DimFieldDef::getId);
+        // 不排序，按数据库原始顺序返回
 
         // 查询基础数据
         IPage<DimFieldDef> result = dimFieldDefService.page(page, queryWrapper);
