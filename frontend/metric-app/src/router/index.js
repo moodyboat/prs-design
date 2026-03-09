@@ -20,11 +20,6 @@ const routes = [
     name: 'DimTableForm',
     component: () => import('@/views/Dimension/Table/Form.vue')
   },
-  {
-    path: '/dimension/field',
-    name: 'DimFieldList',
-    component: () => import('@/views/Dimension/Field/List.vue')
-  },
   // {
   //   path: '/dimension/relation',
   //   name: 'DimensionRelationList',
