@@ -88,20 +88,23 @@
             <span v-else style="color: #999; font-size: 12px">-</span>
           </template>
         </el-table-column>
-        <el-table-column label="是否为维度" width="100" align="center">
+        <el-table-column label="字段类型" width="120" align="center">
           <template #default="{ row }">
-            <el-switch
+            <el-select
               v-model="row.isDimension"
-              :active-value="1"
-              :inactive-value="0"
-              @change="handleToggleDimension(row)"
-            />
+              size="small"
+              @change="handleFieldTypeChange(row)"
+            >
+              <el-option label="维度" :value="1" />
+              <el-option label="继承维度" :value="2" />
+              <el-option label="度量" :value="0" />
+            </el-select>
           </template>
         </el-table-column>
         <el-table-column label="维度名称" width="180">
           <template #default="{ row }">
             <el-input
-              v-if="row.isDimension === 1"
+              v-if="row.isDimension === 1 || row.isDimension === 2"
               v-model="row.dimensionName"
               placeholder="请输入维度名称（必填）"
               size="small"
@@ -213,13 +216,14 @@ const handleSave = async () => {
       }
     })
 
-    // 验证：所有设置为维度的字段必须有维度名称
-    const dimensionFields = tableData.value.filter(row => row.isDimension === 1)
+    // 验证：所有设置为维度或继承维度的字段必须有维度名称
+    const dimensionFields = tableData.value.filter(row => row.isDimension === 1 || row.isDimension === 2)
     const emptyDimensionNames = []
 
     for (const field of dimensionFields) {
       if (!field.dimensionName || field.dimensionName.trim() === '') {
-        emptyDimensionNames.push(`字段 [${field.fieldCode}]`)
+        const fieldType = field.isDimension === 1 ? '维度' : '继承维度'
+        emptyDimensionNames.push(`字段 [${field.fieldCode}] (${fieldType})`)
       }
     }
 
@@ -247,10 +251,10 @@ const handleSave = async () => {
       }
 
       // ⚠️ 只有维度字段才设置维度名称
-      if (row.isDimension === 1) {
+      if (row.isDimension === 1 || row.isDimension === 2) {
         updateData.dimensionName = row.dimensionName || row.fieldComment || row.fieldCode
       } else {
-        // 非维度字段清空维度名称（必须显式发送 null，不过滤）
+        // 度量字段清空维度名称（必须显式发送 null，不过滤）
         updateData.dimensionName = null
       }
 
@@ -350,29 +354,28 @@ const handleCurrentChange = (val) => {
 
 // 计算属性：关联维度列表
 const relatedDimensions = computed(() => {
-  return displayData.value.filter(f => f.isDimension === 1)
+  return displayData.value.filter(f => f.isDimension === 1 || f.isDimension === 2)
 })
 
-// 切换维度状态
-const handleToggleDimension = (row) => {
-  if (row.isDimension === 1) {
-    // 开启维度：自动填充维度名称（如果为空）
+// 切换字段类型（维度/继承维度/度量）
+const handleFieldTypeChange = (row) => {
+  if (row.isDimension === 1 || row.isDimension === 2) {
+    // 选择"维度"或"继承维度"：自动填充维度名称（如果为空）
     if (!row.dimensionName || row.dimensionName.trim() === '') {
       const dimensionName = row.fieldComment || row.fieldCode
       row.dimensionName = dimensionName
     }
 
     // 如果是合并行，需要同步到tableData中的所有相关字段
-    // 但每一行可以独立设置为维度
     if (row._isMerged && row._relatedFields) {
       const targetField = row._relatedFields.find(f => f.id === row.id)
       if (targetField) {
-        targetField.isDimension = 1
+        targetField.isDimension = row.isDimension
         targetField.dimensionName = row.dimensionName
       }
     }
   } else {
-    // ⚠️ 关闭维度：清空维度名称（非维度字段不应该有维度名称）
+    // 选择"度量"：清空维度名称（度量字段不应该有维度名称）
     row.dimensionName = null
 
     // 如果是合并行，同步到tableData中的相关字段
