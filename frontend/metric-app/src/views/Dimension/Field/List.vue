@@ -66,7 +66,7 @@
                 :span-method="handleSpanMethod"
                 :key="tableKey"
                 style="width: 100%"
-                table-layout="auto">
+                table-layout="fixed">
         <el-table-column type="selection" width="55" />
         <el-table-column label="序号" width="70" align="center">
           <template #default="{ $index }">
@@ -80,7 +80,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="columnName" label="列名" width="120" />
-        <el-table-column prop="fieldComment" label="列中文名" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="fieldComment" label="列中文名" width="180" show-overflow-tooltip />
         <el-table-column prop="fieldType" label="字段类型" width="100" />
         <el-table-column label="枚举数量" width="90" align="center">
           <template #default="{ row }">
