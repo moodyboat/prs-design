@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import java.time.LocalDateTime;
 
 /**
@@ -22,7 +23,9 @@ public class DimFieldDef {
     private String fieldType;
     private String fieldComment;
     private String dimensionName; // 维度名称（用于显示和UI）
-    private Integer isDimension; // 是否为维度：1=是维度，0=普通字段
+
+    @TableField(updateStrategy = FieldStrategy.IGNORED)
+    private Integer isDimension; // 是否为维度：1=是维度，0=普通字段，null=未选择
 
     // 同质维度配置字段
     private String technicalFieldCode; // 技术维度字段编码（用于JOIN和关联）
