@@ -28,31 +28,30 @@
           <strong>📝 维度配置说明</strong>
         </template>
         <div style="margin-top: 8px; font-size: 13px; line-height: 1.6">
-          <div>• <strong>字段类型</strong>可选择：维度、属性、请选择（默认）</div>
+          <div>• <strong>字段用途</strong>可选择：维度、属性、请选择（默认）</div>
           <div>• <strong>维度</strong>：作为分析维度使用，必须填写维度名称</div>
           <div>• <strong>属性</strong>：作为属性字段使用，不需要维度名称</div>
         </div>
       </el-alert>
 
       <el-table :data="tableData" v-loading="loading" border
-                style="width: 100%"
-                table-layout="fixed">
-        <el-table-column type="selection" width="55" />
-        <el-table-column label="序号" width="70" align="center">
+                style="width: 100%">
+        <el-table-column type="selection" width="55" fixed />
+        <el-table-column label="序号" min-width="70" align="center">
           <template #default="{ $index }">
             {{ $index + 1 }}
           </template>
         </el-table-column>
-        <el-table-column prop="fieldCode" label="字段编码" width="120">
+        <el-table-column prop="fieldCode" label="字段编码" min-width="120">
           <template #default="{ row }">
             <span>{{ row.fieldCode }}</span>
             <el-tag v-if="row.isTopLevel === 1" type="danger" size="small" style="margin-left: 5px">末级</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="columnName" label="列名" width="120" />
-        <el-table-column prop="fieldComment" label="列中文名" width="180" show-overflow-tooltip />
-        <el-table-column prop="fieldType" label="字段类型" width="100" />
-        <el-table-column label="枚举数量" width="90" align="center">
+        <el-table-column prop="columnName" label="列名" min-width="120" />
+        <el-table-column prop="fieldComment" label="列中文名" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="fieldType" label="字段类型" min-width="100" />
+        <el-table-column label="枚举数量" min-width="90" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.enumCount != null" type="primary" size="small">
               {{ row.enumCount }}
@@ -60,25 +59,25 @@
             <span v-else style="color: #999; font-size: 12px">-</span>
           </template>
         </el-table-column>
-        <el-table-column label="字段类型" width="120" align="center">
+        <el-table-column label="字段用途" min-width="120" align="center">
           <template #default="{ row }">
             <el-select
-              v-model="row.isDimension"
+              v-model="row.fieldUsageType"
               size="small"
               placeholder="请选择"
               clearable
               @change="handleFieldTypeChange(row)"
             >
-              <el-option label="维度" :value="1" />
-              <el-option label="属性" :value="0" />
+              <el-option label="维度" value="维度" />
+              <el-option label="属性" value="属性" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="维度名称" width="180">
+        <el-table-column label="维度名称" min-width="180">
           <template #default="{ row }">
             <!-- 维度：手动输入维度名称 -->
             <el-input
-              v-if="row.isDimension === 1"
+              v-if="row.fieldUsageType === '维度'"
               v-model="row.dimensionName"
               placeholder="请输入维度名称（必填）"
               size="small"
@@ -153,7 +152,7 @@ const handleSave = async () => {
   saving.value = true
   try {
     // 验证：维度字段必须填写维度名称
-    const dimensionFields = tableData.value.filter(row => row.isDimension === 1)
+    const dimensionFields = tableData.value.filter(row => row.fieldUsageType === '维度')
     const emptyDimensionNames = []
 
     for (const field of dimensionFields) {
@@ -182,17 +181,17 @@ const handleSave = async () => {
         columnName: row.columnName,
         fieldComment: row.fieldComment,
         fieldType: row.fieldType,
-        isDimension: row.isDimension === null || row.isDimension === undefined ? null : row.isDimension
+        fieldUsageType: row.fieldUsageType || null // 保存为null或"维度"/"属性"
       }
 
-      // 维度字段设置维度名称，属性字段清空维度名称
-      if (row.isDimension === 1) {
+      // 维度字段设置维度名称，非维度字段清空维度名称
+      if (row.fieldUsageType === '维度') {
         updateData.dimensionName = row.dimensionName || row.fieldComment || row.fieldCode
       } else {
         updateData.dimensionName = null
       }
 
-      console.log(`[保存] 字段 ID=${row.id}, fieldCode=${row.fieldCode}, isDimension=${updateData.isDimension}, dimensionName=${updateData.dimensionName}`)
+      console.log(`[保存] 字段 ID=${row.id}, fieldCode=${row.fieldCode}, fieldUsageType=${updateData.fieldUsageType}, dimensionName=${updateData.dimensionName}`)
 
       return updateDimField(row.id, updateData)
     })
@@ -236,7 +235,7 @@ const relatedDimensions = computed(() => {
 
 // 切换字段类型（维度/属性）
 const handleFieldTypeChange = (row) => {
-  if (row.isDimension === 1) {
+  if (row.fieldUsageType === '维度') {
     // 选择"维度"：自动填充维度名称（如果为空）
     if (!row.dimensionName || row.dimensionName.trim() === '') {
       const dimensionName = row.fieldComment || row.fieldCode
@@ -258,11 +257,11 @@ const loadData = async () => {
       size: pageSize.value
     })
 
-    // 为每行数据初始化dimensionName字段
+    // 为每行数据初始化dimensionName和fieldUsageType字段
     tableData.value = (res.records || []).map(row => ({
       ...row,
       dimensionName: row.dimensionName || null,
-      isDimension: row.isDimension // 保留原始值，可能是 null、undefined、0、1
+      fieldUsageType: row.fieldUsageType || null // 保留原始值，可能是 null、"维度"、"属性"
     }))
 
     total.value = res.total || 0

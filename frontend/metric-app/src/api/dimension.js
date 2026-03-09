@@ -73,3 +73,46 @@ export const previewDimTable = (id) => {
     method: 'get'
   })
 }
+
+/**
+ * 查询维度列表（包括维度和属性）
+ */
+export const getDimensionList = () => {
+  return baseInstance({
+    url: '/v1/dimension/table/dimension-list',
+    method: 'get'
+  })
+}
+
+/**
+ * 生成维度查询SQL
+ */
+export const generateDimensionSql = (data) => {
+  return baseInstance({
+    url: '/v1/dimension/table/generate-sql',
+    method: 'post',
+    data
+  })
+}
+
+/**
+ * 执行维度SQL查询
+ */
+export const executeDimensionQuery = (data) => {
+  return baseInstance({
+    url: '/v1/dimension/table/execute-query',
+    method: 'post',
+    data
+  })
+}
+
+/**
+ * 生成维度脊柱SQL
+ */
+export const generateDimensionSpineSql = (data) => {
+  return baseInstance({
+    url: '/v1/dimension/table/generate-spine-sql',
+    method: 'post',
+    data
+  })
+}

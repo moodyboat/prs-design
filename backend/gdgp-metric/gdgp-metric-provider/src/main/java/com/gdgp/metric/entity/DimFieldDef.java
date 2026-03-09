@@ -25,15 +25,7 @@ public class DimFieldDef {
     private String dimensionName; // 维度名称（用于显示和UI）
 
     @TableField(updateStrategy = FieldStrategy.IGNORED)
-    private Integer isDimension; // 是否为维度：1=是维度，0=普通字段，null=未选择
-
-    // 同质维度配置字段
-    private String technicalFieldCode; // 技术维度字段编码（用于JOIN和关联）
-    private String displayFieldCode;   // 业务展示维度编码（用于UI显示）
-    private String relatedGroupKey;    // 关联组标识（同质维度用同一个key）
-
-    // 继承维度配置字段
-    private String inheritedDimensionName; // 继承的维度名称（当isDimension=2时使用）
+    private String fieldUsageType; // 字段用途类型：维度、属性、null（未选择）
 
     private String createdBy;
     private LocalDateTime createdTime;
@@ -71,20 +63,8 @@ public class DimFieldDef {
     public String getDimensionName() { return dimensionName; }
     public void setDimensionName(String dimensionName) { this.dimensionName = dimensionName; }
 
-    public Integer getIsDimension() { return isDimension; }
-    public void setIsDimension(Integer isDimension) { this.isDimension = isDimension; }
-
-    public String getTechnicalFieldCode() { return technicalFieldCode; }
-    public void setTechnicalFieldCode(String technicalFieldCode) { this.technicalFieldCode = technicalFieldCode; }
-
-    public String getDisplayFieldCode() { return displayFieldCode; }
-    public void setDisplayFieldCode(String displayFieldCode) { this.displayFieldCode = displayFieldCode; }
-
-    public String getRelatedGroupKey() { return relatedGroupKey; }
-    public void setRelatedGroupKey(String relatedGroupKey) { this.relatedGroupKey = relatedGroupKey; }
-
-    public String getInheritedDimensionName() { return inheritedDimensionName; }
-    public void setInheritedDimensionName(String inheritedDimensionName) { this.inheritedDimensionName = inheritedDimensionName; }
+    public String getFieldUsageType() { return fieldUsageType; }
+    public void setFieldUsageType(String fieldUsageType) { this.fieldUsageType = fieldUsageType; }
 
     public Long getEnumCount() { return enumCount; }
     public void setEnumCount(Long enumCount) { this.enumCount = enumCount; }

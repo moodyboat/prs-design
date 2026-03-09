@@ -99,6 +99,40 @@ console.log('[TEST] FormEnhanced mounted')
 // Check browser console for output
 ```
 
+### 5. 🏷️ 字段用途类型 (CRITICAL - Updated 2026-03-09)
+**Symptom:** Field type logic fails, dimension names not cleared properly
+
+**Background:** Dimension field management was refactored from `is_dimension` (Integer: 1/0/null) to `field_usage_type` (String: "维度"/"属性"/null)
+
+**Critical Rules:**
+```java
+// ❌ WRONG: Old is_dimension field (DO NOT USE)
+if (entity.getIsDimension() == 1) { ... }
+
+// ✅ CORRECT: New field_usage_type field
+if ("维度".equals(entity.getFieldUsageType())) { ... }
+```
+
+**Data Consistency Rule:**
+- When `field_usage_type = "维度"` → `dimension_name` MUST have value
+- When `field_usage_type = "属性"` or `null` → `dimension_name` MUST be null
+
+**Frontend-Backend Alignment:**
+```javascript
+// Frontend: Use Chinese strings
+<el-select v-model="row.fieldUsageType">
+  <el-option label="维度" value="维度" />
+  <el-option label="属性" value="属性" />
+</el-select>
+
+// Backend: Handle Chinese values
+if ("维度".equals(fieldUsageType)) {
+    updateWrapper.set(DimFieldDef::getDimensionName, dimensionName);
+} else {
+    updateWrapper.set(DimFieldDef::getDimensionName, null);
+}
+```
+
 **MANDATORY Pre-Modification Checklist:**
 
 **Frontend Component Changes:**
@@ -306,6 +340,40 @@ The following routes have been **deprecated** and may return 404:
 - ✅ **向上追溯** - 从 L0 → L1 → L2 → L3+ 逐层自动计算
 - ✅ **交集算法** - 公共维度 = Dimension1 ∩ Dimension2 ∩ ... ∩ DimensionN
 - ❌ **禁止硬编码** - 不要在代码中硬编码维度关系
+
+### 🏷️ 字段用途类型 (field_usage_type)
+
+**重要更新 (2026-03-09)**: 维度字段管理已重构为更语义化的设计
+
+**字段定义**:
+- `field_usage_type` (VARCHAR): 字段用途类型
+  - `"维度"` - 作为分析维度使用，必须有 `dimension_name`
+  - `"属性"` - 作为属性字段使用，`dimension_name` 为 null
+  - `null` - 未选择（默认状态）
+
+**数据规则**:
+```java
+// ✅ CORRECT: 维度字段必须有维度名称
+if ("维度".equals(fieldUsageType)) {
+    // dimensionName 不能为空
+    updateWrapper.set(DimFieldDef::getDimensionName, dimensionName);
+} else {
+    // 属性或未选择：强制清空维度名称
+    updateWrapper.set(DimFieldDef::getDimensionName, null);
+}
+```
+
+**前端处理**:
+```javascript
+// el-select 使用字符串值
+<el-select v-model="row.fieldUsageType">
+  <el-option label="维度" value="维度" />
+  <el-option label="属性" value="属性" />
+</el-select>
+
+// 条件渲染
+<el-input v-if="row.fieldUsageType === '维度'" v-model="row.dimensionName" />
+```
 
 ### 🎯 维度继承链
 
@@ -825,7 +893,7 @@ The system uses a consolidated menu structure to organize related functionality:
 
 **Access Patterns:**
 - **Dimension Fields**: Use "管理字段" button in `/dimension/table` → NOT a separate menu item
-- **Dimension Relations**: Use "维度关系维护" tab in `/dimension/table` → NOT a separate route
+- **Dimension List Query**: Use "维度列表查询" tab in `/dimension/table` → NOT a separate route
 - **Fact Table Fields**: Use "字段列表" link in `/fact-table` → NOT a separate menu item
 
 ### Tab-Based Interfaces
@@ -840,16 +908,11 @@ Tab 1: 维度表管理 (Dimension Table Management)
   - Preview table data
   - Manage fields (navigate to field list)
 
-Tab 2: 维度关系维护 (Dimension Relation Management)
-  - View/edit dimension JOIN relationships
-  - Configure JOIN conditions
-  - Validate configuration
-  - Table/Visual view toggle
-
-Tab 3: 维度列表查询 (Dimension List Query) ⭐ 预留功能
-  - Status: 功能开发中，敬请期待
-  - Purpose: 未来扩展维度查询和统计分析功能
-  - Current: 显示空状态提示，提供返回按钮
+Tab 2: 维度列表查询 (Dimension List Query) ⭐ 新增功能
+  - View all defined dimensions grouped by table
+  - See attributes for each dimension
+  - Statistics: total tables, dimensions, attributes
+  - Field details: enum count, field type, comments
 ```
 
 **Component Reusability Pattern:**
@@ -893,7 +956,7 @@ Tab 3: 维度列表查询 (Dimension List Query) ⭐ 预留功能
 - `/datasource` - Step 1 (under "数据管理" menu)
 - `/dimension/table` - Step 2 (under "数据管理" menu)
   - Tab 1: 维度表管理
-  - Tab 2: 维度关系维护
+  - Tab 2: 维度列表查询 (NEW - view all dimensions and attributes)
   - "管理字段" button → `/dimension/field` (no menu entry)
 - `/fact-table` - Step 3 (under "数据管理" menu)
 - `/metric` - Steps 4 & 5 (unified entry: base + compound)
@@ -930,5 +993,26 @@ This project is indexed by GitNexus as **prs-design** (3071 symbols, 6299 relati
 <!-- gitnexus:end -->
 
 **Last Updated**: 2026-03-09
-**Project Status**: 95% Complete (25/26 features)
+**Project Status**: 96% Complete (26/26 features - Dimension List Query completed)
 **Tech Stack**: Spring Boot 2.7.17, Vue 3.3.4, MySQL 8.0+, Redis 6.0+
+
+---
+
+## 🔥 Recent Critical Updates (2026-03-09)
+
+### Dimension Field Management Refactoring
+- **Schema Change**: `is_dimension` INTEGER → `field_usage_type` VARCHAR(20)
+- **Value Format**: Numeric (1/0/null) → Chinese ("维度"/"属性"/null)
+- **Logic Enhancement**: Auto-clear `dimension_name` when field is not a dimension
+- **Sorting**: Fields now sorted by `enum_count` DESC (most unique values first)
+
+### Navigation Updates
+- **Removed**: "维度关系维护" tab (functionality deprecated)
+- **Added**: "维度列表查询" tab (view all dimensions and attributes by table)
+- **API**: New endpoint `GET /v1/dimension/table/dimension-list`
+
+### Breaking Changes for Future Development
+- **Backend**: Always use `getFieldUsageType()` / `setFieldUsageType()`
+- **Frontend**: Use Chinese string values for field type selection
+- **Database**: `field_usage_type` is now VARCHAR with Chinese values
+- **Logic**: Non-dimension fields MUST have `dimension_name = null`

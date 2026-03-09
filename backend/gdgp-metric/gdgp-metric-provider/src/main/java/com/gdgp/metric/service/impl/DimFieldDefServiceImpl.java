@@ -43,14 +43,8 @@ public class DimFieldDefServiceImpl extends ServiceImpl<DimFieldDefMapper, DimFi
 
     @Override
     public boolean updateById(DimFieldDef entity) {
-        logger.info("[updateById] 开始更新 ID={}, fieldCode={}, displayFieldCode={}",
-            entity.getId(), entity.getFieldCode(), entity.getDisplayFieldCode());
-
-        DimFieldDef oldEntity = getById(entity.getId());
-
-        if (oldEntity != null) {
-            logger.info("[updateById] 更新前: displayFieldCode={}", oldEntity.getDisplayFieldCode());
-        }
+        logger.info("[updateById] 开始更新 ID={}, fieldCode={}",
+            entity.getId(), entity.getFieldCode());
 
         boolean result = super.updateById(entity);
 
@@ -58,6 +52,7 @@ public class DimFieldDefServiceImpl extends ServiceImpl<DimFieldDefMapper, DimFi
             logger.info("[updateById] 更新成功");
 
             // 失效旧表和新表的缓存
+            DimFieldDef oldEntity = getById(entity.getId());
             if (oldEntity != null && oldEntity.getTableCode() != null) {
                 cacheService.invalidate(oldEntity.getTableCode());
             }
@@ -68,7 +63,7 @@ public class DimFieldDefServiceImpl extends ServiceImpl<DimFieldDefMapper, DimFi
 
             // 立即查询验证
             DimFieldDef updated = getById(entity.getId());
-            logger.info("[updateById] 更新后查询: displayFieldCode={}", updated != null ? updated.getDisplayFieldCode() : "NULL");
+            logger.info("[updateById] 更新后查询成功");
         } else {
             logger.warn("[updateById] 更新失败");
         }
