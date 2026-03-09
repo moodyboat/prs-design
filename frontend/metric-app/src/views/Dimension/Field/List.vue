@@ -37,11 +37,28 @@
             size="small"
             style="margin-right: 5px; margin-bottom: 5px"
           >
-            {{ dim.fieldComment || dim.fieldCode }}
+            {{ dim.dimensionName || dim.fieldComment || dim.fieldCode }}
           </el-tag>
           <div style="margin-top: 8px; font-size: 12px; color: #666">
             ✓ 这些维度来自同一张表，生成维度脊柱时只会CROSS JOIN一次，不会重复取表
           </div>
+        </div>
+      </el-alert>
+
+      <!-- 同质维度配置说明 -->
+      <el-alert
+        type="warning"
+        :closable="false"
+        style="margin-bottom: 15px"
+      >
+        <template #title>
+          <strong>📝 维度配置说明</strong>
+        </template>
+        <div style="margin-top: 8px; font-size: 13px; line-height: 1.6">
+          <div>• <strong>同质字段组</strong>（枚举数相同的字段）会自动合并为一行显示</div>
+          <div>• <strong>每一行都可以独立选择是否作为维度</strong>，根据业务需求决定</div>
+          <div>• <strong>维度配置</strong>列用于选择该维度使用哪个字段作为显示字段（用于UI展示）</div>
+          <div>• 配置维度时必须填写<strong>维度名称</strong>（如"年维度"、"季度维度"等）</div>
         </div>
       </el-alert>
 
@@ -95,8 +112,12 @@
               placeholder="请输入维度名称（必填）"
               size="small"
               clearable
-              required
-            />
+              :class="{ 'required-field': !row.dimensionName || row.dimensionName.trim() === '' }"
+            >
+              <template #prefix>
+                <span style="color: #f56c6; font-weight: bold">*</span>
+              </template>
+            </el-input>
             <span v-else style="color: #999; font-size: 12px">-</span>
           </template>
         </el-table-column>
@@ -187,6 +208,38 @@ const handleSyncMetadata = async () => {
 const handleSave = async () => {
   saving.value = true
   try {
+    // 同步displayData的配置到tableData
+    displayData.value.forEach(displayRow => {
+      const targetRow = tableData.value.find(r => r.id === displayRow.id)
+      if (targetRow) {
+        // 每一行独立同步
+        targetRow.isDimension = displayRow.isDimension
+        targetRow.dimensionName = displayRow.dimensionName
+        // displayFieldCode已经在handleUpdateDisplayField中同步了，这里不需要再同步
+      }
+    })
+
+    // 验证：所有设置为维度的字段必须有维度名称
+    const dimensionFields = tableData.value.filter(row => row.isDimension === 1)
+    const emptyDimensionNames = []
+
+    for (const field of dimensionFields) {
+      if (!field.dimensionName || field.dimensionName.trim() === '') {
+        emptyDimensionNames.push(`字段 [${field.fieldCode}]`)
+      }
+    }
+
+    // 如果有维度字段缺少名称，显示错误并阻止保存
+    if (emptyDimensionNames.length > 0) {
+      ElMessage.error({
+        message: `以下维度字段必须填写维度名称：\n${emptyDimensionNames.join('\n')}`,
+        duration: 5000,
+        showClose: true
+      })
+      saving.value = false
+      return
+    }
+
     // 批量更新所有字段
     const updatePromises = tableData.value.map((row) => {
       // 构建更新数据，过滤掉 undefined 和 null 值
@@ -209,16 +262,26 @@ const handleSave = async () => {
         updateData.relatedGroupKey = row.relatedGroupKey
       }
 
+      console.log(`[保存] 字段 ID=${row.id}, fieldCode=${row.fieldCode}, isDimension=${updateData.isDimension}, dimensionName=${updateData.dimensionName}`)
+
       return updateDimField(row.id, updateData)
     })
 
     await Promise.all(updatePromises)
 
     ElMessage.success('保存成功')
-    loadData()
+
+    // ⚠️ 关键修复：等待数据重新加载完成
+    await loadData()
+
   } catch (error) {
     console.error('保存失败:', error)
-    ElMessage.error('保存失败：' + (error.message || '未知错误'))
+    console.error('错误详情:', error.response?.data || error.message)
+    ElMessage.error({
+      message: '保存失败：' + (error.response?.data?.message || error.message || '未知错误'),
+      duration: 5000,
+      showClose: true
+    })
   } finally {
     saving.value = false
   }
@@ -246,10 +309,21 @@ const handleUpdateRelatedGroup = (row) => {
 
 // 更新维度显示字段配置
 const handleUpdateDisplayField = (row) => {
+  console.log(`[维度配置更新] fieldCode=${row.fieldCode}, displayFieldCode=${row.displayFieldCode}`)
+
+  // ⚠️ 关键修复：立即同步到tableData
+  const targetRow = tableData.value.find(r => r.id === row.id)
+  if (targetRow) {
+    targetRow.displayFieldCode = row.displayFieldCode
+    console.log(`  → 立即同步到tableData: id=${row.id}, displayFieldCode=${row.displayFieldCode}`)
+  }
+
   if (row._isMerged && row._relatedFields) {
     // 更新同组所有字段的displayFieldCode
+    // 由于_relatedFields现在是对tableData的引用，所以修改会自动同步
     row._relatedFields.forEach(field => {
       field.displayFieldCode = row.displayFieldCode
+      console.log(`  → 更新_relatedFields: id=${field.id}, displayFieldCode=${row.displayFieldCode}`)
     })
   } else if (row.relatedGroupKey) {
     // 如果是普通行，查找并更新同组字段
@@ -281,24 +355,24 @@ const relatedDimensions = computed(() => {
 
 // 切换维度状态
 const handleToggleDimension = (row) => {
-  if (row.isDimension === 1 && !row.dimensionName) {
-    // 自动填充维度名称
-    const dimensionName = row.fieldComment || row.fieldCode
-    row.dimensionName = dimensionName
-
-    // 如果是合并行，同时更新所有相关字段
-    if (row._isMerged && row._relatedFields) {
-      row._relatedFields.forEach(field => {
-        field.isDimension = 1
-        field.dimensionName = dimensionName
-      })
+  if (row.isDimension === 1) {
+    // 开启维度：自动填充维度名称（如果为空）
+    if (!row.dimensionName || row.dimensionName.trim() === '') {
+      const dimensionName = row.fieldComment || row.fieldCode
+      row.dimensionName = dimensionName
     }
-  } else if (row.isDimension === 0 && row._isMerged && row._relatedFields) {
-    // 如果关闭维度开关，同时关闭所有相关字段
-    row._relatedFields.forEach(field => {
-      field.isDimension = 0
-    })
+
+    // 如果是合并行，需要同步到tableData中的所有相关字段
+    // 但每一行可以独立设置为维度
+    if (row._isMerged && row._relatedFields) {
+      const targetField = row._relatedFields.find(f => f.id === row.id)
+      if (targetField) {
+        targetField.isDimension = 1
+        targetField.dimensionName = row.dimensionName
+      }
+    }
   }
+  // 关闭维度不做额外处理，保持用户配置
 }
 
 // 加载数据
@@ -311,12 +385,25 @@ const loadData = async () => {
       size: pageSize.value
     })
 
+    console.log('[loadData] API返回数据:', res.records?.map(r => ({
+      id: r.id,
+      fieldCode: r.fieldCode,
+      displayFieldCode: r.displayFieldCode,
+      relatedGroupKey: r.relatedGroupKey
+    })))
+
     // 为每行数据初始化dimensionName字段
     tableData.value = (res.records || []).map(row => ({
       ...row,
       dimensionName: row.dimensionName || row.fieldComment || row.fieldCode,
       isDimension: row.isDimension || 0
     }))
+
+    console.log('[loadData] tableData赋值后:', tableData.value.map(r => ({
+      id: r.id,
+      fieldCode: r.fieldCode,
+      displayFieldCode: r.displayFieldCode
+    })))
 
     // 合并同质维度
     mergeHomogeneousDimensions()
@@ -333,6 +420,13 @@ const loadData = async () => {
 const spanMap = ref({}) // 存储单元格合并信息
 
 const mergeHomogeneousDimensions = () => {
+  console.log('[mergeHomogeneousDimensions] 开始合并，tableData前5条:', tableData.value.slice(0, 5).map(r => ({
+    id: r.id,
+    fieldCode: r.fieldCode,
+    displayFieldCode: r.displayFieldCode,
+    isTopLevel: r.isTopLevel
+  })))
+
   // 先按枚举数量从大到小排序，然后按ID排序
   const sortedData = [...tableData.value].sort((a, b) => {
     // 优先排序：枚举数量降序
@@ -365,13 +459,26 @@ const mergeHomogeneousDimensions = () => {
         if (relatedFields.length > 1) {
           // 为每个字段创建一行，但标记为合并组
           relatedFields.forEach((field, fieldIndex) => {
+            // 创建displayRow，其中_relatedFields保存对tableData的引用
             const displayRow = {
-              ...field,
+              ...field,  // 复制所有字段（包括displayFieldCode）
               _isMerged: true,
               _isGroupMain: fieldIndex === 0, // 是否为组的主行
               _groupSize: relatedFields.length, // 组的大小
-              _relatedFields: relatedFields
+              _relatedFields: relatedFields.map(f => {
+                // 返回tableData中的原始对象引用，而不是副本
+                return tableData.value.find(t => t.id === f.id) || f
+              })
             }
+
+            if (fieldIndex === 0) {
+              console.log('[mergeHomogeneousDimensions] 创建合并组主行:', {
+                fieldCode: displayRow.fieldCode,
+                displayFieldCode: displayRow.displayFieldCode,
+                id: displayRow.id
+              })
+            }
+
             merged.push(displayRow)
           })
         } else {
@@ -389,6 +496,12 @@ const mergeHomogeneousDimensions = () => {
   })
 
   displayData.value = merged
+  console.log('[mergeHomogeneousDimensions] displayData前3条:', displayData.value.slice(0, 3).map(r => ({
+    id: r.id,
+    fieldCode: r.fieldCode,
+    displayFieldCode: r.displayFieldCode
+  })))
+
   tableKey.value++ // 强制表格重新渲染
 }
 
@@ -450,5 +563,14 @@ onMounted(() => {
 /* 移除合并单元格内部的伪元素边框 */
 :deep(.el-table__body td::after) {
   display: none;
+}
+
+/* 必填字段为空时的红色边框提示 */
+.required-field:deep(.el-input__wrapper) {
+  box-shadow: 0 0 0 1px #f56c6c inset !important;
+}
+
+.required-field:deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px #f56c6c inset !important;
 }
 </style>

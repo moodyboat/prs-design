@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 import java.sql.*;
 import java.util.*;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,6 @@ import java.util.Queue;
 import java.util.LinkedList;
 import java.util.Set;
 import java.util.HashSet;
-import java.util.Map;
 
 /**
  * 维度字段管理Controller
@@ -75,6 +75,9 @@ public class DimFieldDefController {
 
         // 增强数据：添加枚举数量、同质维度识别等信息
         if (result.getRecords() != null && !result.getRecords().isEmpty() && tableCode != null) {
+            // ⚠️ 先清空所有isTopLevel字段，确保使用动态计算的值
+            result.getRecords().forEach(f -> f.setIsTopLevel(null));
+
             enhanceFieldData(result.getRecords(), tableCode);
         }
 
@@ -265,10 +268,14 @@ public class DimFieldDefController {
                         }
                     }
 
-                    // 为组内所有字段设置显示字段
+                    // 为组内所有字段设置显示字段（仅当用户未设置时）
                     for (DimFieldDef f : fields) {
                         if (group.contains(f.getId())) {
-                            f.setDisplayFieldCode(displayField);
+                            // ⚠️ 只在用户未设置displayFieldCode时才自动设置
+                            // 如果用户已经配置了displayFieldCode，保留用户配置
+                            if (f.getDisplayFieldCode() == null || f.getDisplayFieldCode().trim().isEmpty()) {
+                                f.setDisplayFieldCode(displayField);
+                            }
                         }
                     }
 
@@ -339,28 +346,45 @@ public class DimFieldDefController {
 
     /**
      * 标记末级维度（枚举数量最大的）
+     *
+     * 规则：同一张维度表中，枚举数量最大的字段标记为末级
      */
     private void markTopLevelDimensions(List<DimFieldDef> fields) {
-        // 只检查已标记为维度的字段
-        List<DimFieldDef> dimensionFields = fields.stream()
-                .filter(f -> f.getIsDimension() != null && f.getIsDimension() == 1 &&
-                           f.getEnumCount() != null)
+        System.out.println("========== [markTopLevelDimensions] 开始标记末级维度，总字段数: " + fields.size() + " ==========");
+
+        // 先清除所有字段的末级标记
+        fields.forEach(f -> f.setIsTopLevel(null));
+
+        // 过滤掉没有枚举数量的字段
+        List<DimFieldDef> fieldsWithEnumCount = fields.stream()
+                .filter(f -> f.getEnumCount() != null)
                 .toList();
 
-        if (dimensionFields.isEmpty()) {
+        if (fieldsWithEnumCount.isEmpty()) {
+            System.out.println("[markTopLevelDimensions] 没有字段有枚举数量");
             return;
         }
 
-        // 找到最大枚举数量
-        Long maxCount = dimensionFields.stream()
+        // 找到整张表中最大的枚举数量
+        Long maxCount = fieldsWithEnumCount.stream()
                 .map(DimFieldDef::getEnumCount)
                 .max(Long::compareTo)
                 .orElse(0L);
 
-        // 标记所有枚举数量等于最大值的字段为末级维度
-        dimensionFields.stream()
+        System.out.println("[markTopLevelDimensions] 表内最大枚举数量: " + maxCount);
+
+        // 标记所有枚举数量等于最大值的字段为末级
+        List<DimFieldDef> topLevelFields = fieldsWithEnumCount.stream()
                 .filter(f -> f.getEnumCount().equals(maxCount))
-                .forEach(f -> f.setIsTopLevel(1));
+                .toList();
+
+        topLevelFields.forEach(f -> {
+            f.setIsTopLevel(1);
+            System.out.println("[markTopLevelDimensions] 标记为末级: " + f.getFieldCode() + " (枚举=" + f.getEnumCount() + ")");
+        });
+
+        System.out.println("[markTopLevelDimensions] 标记完成，共标记 " + topLevelFields.size() + " 个字段为末级");
+        System.out.println("===========================================================");
     }
 
     /**
@@ -491,13 +515,48 @@ public class DimFieldDefController {
                 throw new RuntimeException("表不存在: " + actualTableName);
             }
 
-            // 6. 删除已不存在的字段
+            // 6. 清理重复记录（同一个tableCode + columnName对应多条fieldCode）
+            logger.info("开始检测并清理重复的字段配置...");
+            Map<String, List<DimFieldDef>> columnGroups = new HashMap<>();
+            for (DimFieldDef field : dimFieldDefService.list(
+                new LambdaQueryWrapper<DimFieldDef>()
+                    .eq(DimFieldDef::getTableCode, tableCode)
+                    .eq(DimFieldDef::getIsDeleted, 0))) {
+                String columnName = field.getColumnName();
+                columnGroups.computeIfAbsent(columnName, k -> new ArrayList<>()).add(field);
+            }
+
+            // 删除重复记录（保留每组中ID最小的）
+            int duplicateDeletedCount = 0;
+            for (Map.Entry<String, List<DimFieldDef>> entry : columnGroups.entrySet()) {
+                List<DimFieldDef> group = entry.getValue();
+                if (group.size() > 1) {
+                    // 按ID排序，保留最小的，删除其他的
+                    group.sort(Comparator.comparing(DimFieldDef::getId));
+                    DimFieldDef keep = group.get(0);
+                    for (int i = 1; i < group.size(); i++) {
+                        DimFieldDef duplicate = group.get(i);
+                        logger.warn("发现重复字段配置并删除: tableCode={}, columnName={}, " +
+                                   "保留fieldCode={}, 删除fieldCode={}",
+                                   tableCode, entry.getKey(), keep.getFieldCode(), duplicate.getFieldCode());
+                        dimFieldDefService.removeById(duplicate.getId());
+                        duplicateDeletedCount++;
+                    }
+                }
+            }
+
+            if (duplicateDeletedCount > 0) {
+                logger.info("清理重复字段配置完成: 删除了{}条重复记录", duplicateDeletedCount);
+            }
+
+            // 7. 删除已不存在的字段（只删除未逻辑删除的记录）
             List<String> existingColumnNames = columns.stream()
                     .map(col -> (String) col.get("COLUMN_NAME"))
                     .toList();
 
             LambdaQueryWrapper<DimFieldDef> deleteWrapper = new LambdaQueryWrapper<>();
             deleteWrapper.eq(DimFieldDef::getTableCode, tableCode);
+            deleteWrapper.eq(DimFieldDef::getIsDeleted, 0); // ⚠️ 关键：只删除未逻辑删除的记录
             deleteWrapper.notIn(DimFieldDef::getColumnName, existingColumnNames);
             dimFieldDefService.remove(deleteWrapper);
 
@@ -553,9 +612,10 @@ public class DimFieldDefController {
             result.put("added", addedCount);
             result.put("updated", updatedCount);
             result.put("deleted", deletedCount);
+            result.put("duplicateDeleted", duplicateDeletedCount); // 清理的重复记录数
 
-            logger.info("同步表字段成功: 总计={}, 新增={}, 更新={}, 删除={}",
-                    columns.size(), addedCount, updatedCount, deletedCount);
+            logger.info("同步表字段成功: 总计={}, 新增={}, 更新={}, 删除={}, 清理重复={}",
+                    columns.size(), addedCount, updatedCount, deletedCount, duplicateDeletedCount);
 
         } catch (Exception e) {
             logger.error("同步表字段失败: {}", e.getMessage(), e);
