@@ -1,74 +1,58 @@
 <template>
-  <div class="datasource-list">
-    <el-card>
-      <template #header>
-        <div class="card-header">
-          <span>数据源管理</span>
-          <el-button type="primary" @click="handleAdd">新增数据源</el-button>
-        </div>
-      </template>
+  <StandardListLayout
+    title="数据源管理"
+    add-button-text="新增数据源"
+    :search-form="searchForm"
+    :table-data="tableData"
+    :loading="loading"
+    :pagination="pagination"
+    @add="handleAdd"
+    @search="handleQuery"
+    @reset="handleReset"
+    @size-change="handleSizeChange"
+    @current-change="handleCurrentChange"
+  >
+    <template #search-form>
+      <el-form-item label="数据源名称">
+        <el-input v-model="searchForm.sourceName" placeholder="请输入数据源名称" clearable style="width: 200px" />
+      </el-form-item>
+    </template>
 
-      <!-- 查询表单 -->
-      <el-form :inline="true" class="search-form">
-        <el-form-item label="数据源名称">
-          <el-input v-model="searchForm.sourceName" placeholder="请输入数据源名称" clearable />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleQuery">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
-      </el-form>
+    <template #table-columns>
+      <el-table-column prop="sourceName" label="数据源名称" min-width="180" show-overflow-tooltip />
+      <el-table-column prop="sourceType" label="数据源类型" min-width="100" />
+      <el-table-column prop="host" label="主机地址" min-width="150" show-overflow-tooltip />
+      <el-table-column prop="port" label="端口" width="90" />
+      <el-table-column prop="databaseName" label="数据库名" min-width="130" show-overflow-tooltip />
+      <el-table-column prop="username" label="用户名" min-width="110" />
+      <el-table-column label="状态" width="90" align="center">
+        <template #default="scope">
+          <el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : 'info'">
+            {{ scope.row.statusName || '未激活' }}
+          </el-tag>
+        </template>
+      </el-table-column>
+    </template>
 
-      <!-- 数据表格 -->
-      <el-table :data="tableData" v-loading="loading" border style="width: 100%">
-        <el-table-column prop="sourceName" label="数据源名称" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="sourceType" label="数据源类型" min-width="100" />
-        <el-table-column prop="host" label="主机地址" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="port" label="端口" width="90" />
-        <el-table-column prop="databaseName" label="数据库名" min-width="130" show-overflow-tooltip />
-        <el-table-column prop="username" label="用户名" min-width="110" />
-        <el-table-column label="状态" width="90" align="center">
-          <template #default="scope">
-            <el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : 'info'">
-              {{ scope.row.statusName || '未激活' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="300" fixed="right" align="center">
-          <template #default="scope">
-            <div class="operation-buttons">
-              <el-button link type="primary" @click="handleTest(scope.row)">测试连接</el-button>
-              <el-button link type="primary" @click="handleEdit(scope.row)">编辑</el-button>
-              <el-button link type="danger" @click="handleDelete(scope.row)">删除</el-button>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+    <template #row-actions="{ row }">
+      <el-button link type="primary" @click="handleTest(row)">测试连接</el-button>
+      <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+      <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+    </template>
+  </StandardListLayout>
 
-      <!-- 分页 -->
-      <el-pagination
-        v-model:current-page="pagination.current"
-        v-model:page-size="pagination.size"
-        :total="pagination.total"
-        :page-sizes="[10, 20, 50, 100]"
-        layout="total, sizes, prev, pager, next, jumper"
-        @size-change="fetchData"
-        @current-change="fetchData"
-      />
-    </el-card>
-
-    <!-- 新增/编辑对话框 -->
-    <DataSourceForm
-      v-model="formVisible"
-      :data="currentRow"
-      @save="handleSave"
-    />
-  </div>
+  <!-- 新增/编辑对话框 -->
+  <DataSourceForm
+    v-model="formVisible"
+    :data="currentRow"
+    @save="handleSave"
+  />
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import StandardListLayout from '@/components/common/StandardListLayout.vue'
 import DataSourceForm from './Form.vue'
 import * as api from '@/api/datasource'
 
@@ -163,28 +147,17 @@ const handleDelete = async (row) => {
   }
 }
 
+const handleSizeChange = (size) => {
+  pagination.size = size
+  fetchData()
+}
+
+const handleCurrentChange = (current) => {
+  pagination.current = current
+  fetchData()
+}
+
 onMounted(() => {
   fetchData()
 })
 </script>
-
-<style scoped>
-.datasource-list {
-  padding: 20px;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.search-form {
-  margin-bottom: 20px;
-}
-
-.el-pagination {
-  margin-top: 20px;
-  justify-content: flex-end;
-}
-</style>

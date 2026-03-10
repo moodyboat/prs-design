@@ -1,73 +1,52 @@
 <template>
-  <div class="dim-table-list">
-    <el-card>
-      <template #header>
-        <el-tabs v-model="activeTab" class="dimension-tabs">
-          <el-tab-pane label="维度表管理" name="table">
-            <!-- 维度表管理内容 -->
-          </el-tab-pane>
-          <el-tab-pane label="维度列表查询" name="query">
-            <!-- 维度列表查询内容 -->
-          </el-tab-pane>
-        </el-tabs>
-      </template>
+  <el-card>
+    <template #header>
+      <el-tabs v-model="activeTab" class="dimension-tabs">
+        <el-tab-pane label="维度表管理" name="table">
+          <!-- 维度表管理内容 -->
+        </el-tab-pane>
+        <el-tab-pane label="维度列表查询" name="query">
+          <!-- 维度列表查询内容 -->
+        </el-tab-pane>
+      </el-tabs>
+    </template>
 
-      <!-- 维度表管理内容 -->
-      <div v-show="activeTab === 'table'">
-        <div class="tab-header">
-          <el-button type="primary" @click="handleAdd">新增维度表</el-button>
-        </div>
+    <!-- 维度表管理内容 -->
+    <div v-show="activeTab === 'table'" class="dimension-table-content">
+      <StandardListLayout
+        title=""
+        add-button-text="新增维度表"
+        :search-form="filterForm"
+        :table-data="tableData"
+        :loading="loading"
+        :pagination="pagination"
+        :actions-width="280"
+        @add="handleAdd"
+        @search="handleSearch"
+        @reset="handleReset"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+      >
+        <template #search-form>
+          <el-form-item label="表编码">
+            <el-input v-model="filterForm.tableCode" placeholder="请输入表编码" clearable style="width: 200px" />
+          </el-form-item>
+          <el-form-item label="表名称">
+            <el-input v-model="filterForm.tableName" placeholder="请输入表名称" clearable style="width: 200px" />
+          </el-form-item>
+          <el-form-item label="表中文名">
+            <el-input v-model="filterForm.tableComment" placeholder="请输入表中文名" clearable style="width: 200px" />
+          </el-form-item>
+          <el-form-item label="表类型">
+            <el-select v-model="filterForm.tableType" placeholder="请选择表类型" clearable style="width: 150px">
+              <el-option label="全部" value="" />
+              <el-option label="默认" value="default" />
+              <el-option label="自定义" value="custom" />
+            </el-select>
+          </el-form-item>
+        </template>
 
-        <!-- 筛选查询区域 -->
-        <div class="filter-section">
-          <el-form :inline="true" :model="filterForm" class="filter-form">
-            <el-form-item label="表编码">
-              <el-input
-                v-model="filterForm.tableCode"
-                placeholder="请输入表编码"
-                clearable
-                @keyup.enter="handleSearch"
-                style="width: 200px"
-              />
-            </el-form-item>
-            <el-form-item label="表名称">
-              <el-input
-                v-model="filterForm.tableName"
-                placeholder="请输入表名称"
-                clearable
-                @keyup.enter="handleSearch"
-                style="width: 200px"
-              />
-            </el-form-item>
-            <el-form-item label="表中文名">
-              <el-input
-                v-model="filterForm.tableComment"
-                placeholder="请输入表中文名"
-                clearable
-                @keyup.enter="handleSearch"
-                style="width: 200px"
-              />
-            </el-form-item>
-            <el-form-item label="表类型">
-              <el-select
-                v-model="filterForm.tableType"
-                placeholder="请选择表类型"
-                clearable
-                style="width: 150px"
-              >
-                <el-option label="全部" value="" />
-                <el-option label="默认" value="default" />
-                <el-option label="自定义" value="custom" />
-              </el-select>
-            </el-form-item>
-            <el-form-item>
-              <el-button type="primary" @click="handleSearch">查询</el-button>
-              <el-button @click="handleReset">重置</el-button>
-            </el-form-item>
-          </el-form>
-        </div>
-
-        <el-table :data="tableData" v-loading="loading" border style="width: 100%">
+        <template #table-columns>
           <el-table-column prop="tableCode" label="表编码" min-width="130" show-overflow-tooltip />
           <el-table-column prop="tableName" label="表名称" min-width="160" show-overflow-tooltip />
           <el-table-column prop="tableComment" label="表中文名" min-width="200" show-overflow-tooltip />
@@ -78,286 +57,273 @@
             </template>
           </el-table-column>
           <el-table-column prop="sourceName" label="数据源" min-width="150" show-overflow-tooltip />
-          <el-table-column label="操作" width="280" align="center">
-            <template #default="{ row }">
-              <div class="operation-buttons">
-                <el-button link type="primary" @click="handlePreview(row)">预览</el-button>
-                <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-                <el-button link type="primary" @click="handleManageFields(row)">字段</el-button>
-                <el-popconfirm
-                  title="确定删除该维度表吗？"
-                  confirm-button-text="确定"
-                  cancel-button-text="取消"
-                  @confirm="handleDelete(row)"
-                >
-                  <template #reference>
-                    <el-button link type="danger">删除</el-button>
-                  </template>
-                </el-popconfirm>
-              </div>
+        </template>
+
+        <template #row-actions="{ row }">
+          <el-button link type="primary" @click="handlePreview(row)">预览</el-button>
+          <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+          <el-button link type="primary" @click="handleManageFields(row)">字段</el-button>
+          <el-popconfirm
+            title="确定删除该维度表吗？"
+            confirm-button-text="确定"
+            cancel-button-text="取消"
+            @confirm="handleDelete(row)"
+          >
+            <template #reference>
+              <el-button link type="danger">删除</el-button>
             </template>
-          </el-table-column>
-        </el-table>
+          </el-popconfirm>
+        </template>
+      </StandardListLayout>
+    </div>
 
-        <div class="pagination">
-          <el-pagination
-            v-model:current-page="currentPage"
-            v-model:page-size="pageSize"
-            :total="total"
-            :page-sizes="[10, 20, 50, 100]"
-            layout="total, sizes, prev, pager, next, jumper"
-            @size-change="handleSizeChange"
-            @current-change="handleCurrentChange"
-          />
-        </div>
-      </div>
-
-      <!-- 维度列表查询内容 -->
-      <div v-show="activeTab === 'query'">
-        <div class="query-container">
-          <!-- 统计信息 -->
-          <div class="stats-section">
-            <el-row :gutter="20">
-              <el-col :span="6">
-                <el-card class="stat-card">
-                  <div class="stat-content">
-                    <div class="stat-value">{{ dimensionListStats.tableCount }}</div>
-                    <div class="stat-label">维度表数量</div>
-                  </div>
-                </el-card>
-              </el-col>
-              <el-col :span="6">
-                <el-card class="stat-card">
-                  <div class="stat-content">
-                    <div class="stat-value">{{ dimensionListStats.totalDimensionCount }}</div>
-                    <div class="stat-label">维度总数</div>
-                  </div>
-                </el-card>
-              </el-col>
-              <el-col :span="6">
-                <el-card class="stat-card">
-                  <div class="stat-content">
-                    <div class="stat-value">{{ dimensionListStats.totalAttributeCount }}</div>
-                    <div class="stat-label">属性总数</div>
-                  </div>
-                </el-card>
-              </el-col>
-              <el-col :span="6">
-                <el-card class="stat-card">
+    <!-- 维度列表查询内容 -->
+    <div v-show="activeTab === 'query'">
+      <div class="query-container">
+        <!-- 统计信息 -->
+        <div class="stats-section">
+          <el-row :gutter="20">
+            <el-col :span="6">
+              <el-card class="stat-card">
+                <div class="stat-content">
+                  <div class="stat-value">{{ dimensionListStats.tableCount }}</div>
+                  <div class="stat-label">维度表数量</div>
+                </div>
+              </el-card>
+            </el-col>
+            <el-col :span="6">
+              <el-card class="stat-card">
+                <div class="stat-content">
+                  <div class="stat-value">{{ dimensionListStats.totalDimensionCount }}</div>
+                  <div class="stat-label">维度总数</div>
+                </div>
+              </el-card>
+            </el-col>
+            <el-col :span="6">
+              <el-card class="stat-card">
+                <div class="stat-content">
+                  <div class="stat-value">{{ dimensionListStats.totalAttributeCount }}</div>
+                  <div class="stat-label">属性总数</div>
+                </div>
+              </el-card>
+            </el-col>
+            <el-col :span="6">
+              <el-card class="stat-card">
+                <div class="stat-content">
                   <el-button type="primary" @click="loadDimensionList" :loading="queryLoading">
                     <el-icon><Refresh /></el-icon>
                     刷新数据
                   </el-button>
-                </el-card>
-              </el-col>
-            </el-row>
-          </div>
+                </div>
+              </el-card>
+            </el-col>
+          </el-row>
+        </div>
 
-          <!-- 主内容区：左右分栏 -->
-          <div class="dimension-query-content">
-            <!-- 左侧：维度列表 -->
-            <div class="dimension-sidebar">
-              <div class="sidebar-header">
-                <h4>维度列表</h4>
-                <el-input
-                  v-model="dimensionSearch"
-                  placeholder="搜索维度..."
-                  clearable
+        <!-- 主内容区：左右分栏 -->
+        <div class="dimension-query-content">
+          <!-- 左侧：维度列表 -->
+          <div class="dimension-sidebar">
+            <div class="sidebar-header">
+              <h4>维度列表</h4>
+              <el-input
+                v-model="dimensionSearch"
+                placeholder="搜索维度..."
+                clearable
+                size="small"
+                style="margin-top: 10px"
+              >
+                <template #prefix>
+                  <el-icon><Search /></el-icon>
+                </template>
+              </el-input>
+              <div class="sidebar-actions" style="margin-top: 10px">
+                <el-button
+                  type="primary"
                   size="small"
-                  style="margin-top: 10px"
+                  :disabled="selectedDimensions.length === 0"
+                  @click="generateDimensionSpine"
+                  :loading="generatingSpine"
                 >
-                  <template #prefix>
-                    <el-icon><Search /></el-icon>
-                  </template>
-                </el-input>
-                <div class="sidebar-actions" style="margin-top: 10px">
-                  <el-button
-                    type="primary"
-                    size="small"
-                    :disabled="selectedDimensions.length === 0"
-                    @click="generateDimensionSpine"
-                    :loading="generatingSpine"
-                  >
-                    <el-icon><Operation /></el-icon>
-                    生成维度脊柱 ({{ selectedDimensions.length }})
-                  </el-button>
-                  <el-button size="small" @click="clearSelection">
-                    清空选择
-                  </el-button>
-                </div>
-              </div>
-              <div class="dimension-list-items">
-                <div
-                  v-for="dimension in filteredDimensions"
-                  :key="dimension.id"
-                  :class="['dimension-item', { active: selectedDimension?.id === dimension.id }]"
-                >
-                  <el-checkbox
-                    :model-value="isDimensionSelected(dimension)"
-                    @change="toggleDimensionSelection(dimension, $event)"
-                    class="dimension-checkbox"
-                  />
-                  <div class="dimension-item-main" @click="selectDimension(dimension)">
-                    <el-icon class="dimension-icon"><Grid /></el-icon>
-                    <span class="dimension-name">{{ dimension.dimensionName || dimension.fieldComment }}</span>
-                    <el-tag size="small" type="success" style="margin-left: auto">{{ dimension.tableCode }}</el-tag>
-                  </div>
-                </div>
-                <el-empty v-if="filteredDimensions.length === 0" description="暂无维度" :image-size="80" />
+                  <el-icon><Operation /></el-icon>
+                  生成维度脊柱 ({{ selectedDimensions.length }})
+                </el-button>
+                <el-button size="small" @click="clearSelection">
+                  清空选择
+                </el-button>
               </div>
             </div>
-
-            <!-- 右侧：SQL预览和查询结果 -->
-            <div class="dimension-detail-panel">
-              <el-empty v-if="!selectedDimension && !isSpineMode" description="请选择左侧维度查看详情" :image-size="120" />
-
-              <div v-else class="dimension-detail-content">
-                <!-- SQL预览区 -->
-                <div class="sql-preview-section">
-                  <div class="section-header">
-                    <h4>SQL预览</h4>
-                    <el-button-group>
-                      <el-button size="small" @click="copySql">
-                        <el-icon><DocumentCopy /></el-icon>
-                        复制
-                      </el-button>
-                      <el-button size="small" type="primary" @click="executeSql" :loading="executingSql">
-                        <el-icon><VideoPlay /></el-icon>
-                        执行查询
-                      </el-button>
-                    </el-button-group>
-                  </div>
-                  <div class="sql-preview-content">
-                    <el-input
-                      type="textarea"
-                      :model-value="currentSql"
-                      :rows="8"
-                      readonly
-                      placeholder="点击维度后显示SQL预览..."
-                    />
-                  </div>
+            <div class="dimension-list-items">
+              <div
+                v-for="dimension in filteredDimensions"
+                :key="dimension.id"
+                :class="['dimension-item', { active: selectedDimension?.id === dimension.id }]"
+              >
+                <el-checkbox
+                  :model-value="isDimensionSelected(dimension)"
+                  @change="toggleDimensionSelection(dimension, $event)"
+                  class="dimension-checkbox"
+                />
+                <div class="dimension-item-main" @click="selectDimension(dimension)">
+                  <el-icon class="dimension-icon"><Grid /></el-icon>
+                  <span class="dimension-name">{{ dimension.dimensionName || dimension.fieldComment }}</span>
+                  <el-tag size="small" type="success" style="margin-left: auto">{{ dimension.tableCode }}</el-tag>
                 </div>
+              </div>
+              <el-empty v-if="filteredDimensions.length === 0" description="暂无维度" :image-size="80" />
+            </div>
+          </div>
 
-                <!-- SQL查询结果 -->
-                <div class="sql-result-section">
-                  <div class="section-header">
-                    <h4>查询结果</h4>
-                    <el-tag v-if="queryResult.length > 0" type="info" size="small">
-                      共 {{ queryResult.length }} 条记录
-                    </el-tag>
-                  </div>
-                  <div class="sql-result-content">
-                    <el-table
-                      :data="queryResult"
-                      border
-                      stripe
-                      size="small"
-                      max-height="400"
-                      v-loading="executingSql"
-                    >
-                      <el-table-column
-                        v-for="(column, index) in queryResultColumns"
-                        :key="index"
-                        :prop="column"
-                        :label="column"
-                        min-width="120"
-                        show-overflow-tooltip
-                      />
-                      <el-empty v-if="queryResult.length === 0 && !executingSql" description='点击"执行查询"按钮查看结果' />
-                    </el-table>
-                  </div>
+          <!-- 右侧：SQL预览和查询结果 -->
+          <div class="dimension-detail-panel">
+            <el-empty v-if="!selectedDimension && !isSpineMode" description="请选择左侧维度查看详情" :image-size="120" />
+
+            <div v-else class="dimension-detail-content">
+              <!-- SQL预览区 -->
+              <div class="sql-preview-section">
+                <div class="section-header">
+                  <h4>SQL预览</h4>
+                  <el-button-group>
+                    <el-button size="small" @click="copySql">
+                      <el-icon><DocumentCopy /></el-icon>
+                      复制
+                    </el-button>
+                    <el-button size="small" type="primary" @click="executeSql" :loading="executingSql">
+                      <el-icon><VideoPlay /></el-icon>
+                      执行查询
+                    </el-button>
+                  </el-button-group>
+                </div>
+                <div class="sql-preview-content">
+                  <el-input
+                    type="textarea"
+                    :model-value="currentSql"
+                    :rows="8"
+                    readonly
+                    placeholder="点击维度后显示SQL预览..."
+                  />
+                </div>
+              </div>
+
+              <!-- SQL查询结果 -->
+              <div class="sql-result-section">
+                <div class="section-header">
+                  <h4>查询结果</h4>
+                  <el-tag v-if="queryResult.length > 0" type="info" size="small">
+                    共 {{ queryResult.length }} 条记录
+                  </el-tag>
+                </div>
+                <div class="sql-result-content">
+                  <el-table
+                    :data="queryResult"
+                    border
+                    stripe
+                    size="small"
+                    max-height="400"
+                    v-loading="executingSql"
+                  >
+                    <el-table-column
+                      v-for="(column, index) in queryResultColumns"
+                      :key="index"
+                      :prop="column"
+                      :label="column"
+                      min-width="120"
+                      show-overflow-tooltip
+                    />
+                    <el-empty v-if="queryResult.length === 0 && !executingSql" description='点击"执行查询"按钮查看结果' />
+                  </el-table>
                 </div>
               </div>
             </div>
           </div>
         </div>
       </div>
-    </el-card>
+    </div>
+  </el-card>
 
-    <!-- 新增/编辑对话框 -->
-    <el-dialog
-      v-model="dialogVisible"
-      :title="dialogTitle"
-      width="800px"
-      @close="handleDialogClose"
-    >
-      <UniversalTableForm
-        table-type="dimension"
-        :model-value="formData"
-        :is-edit="!!formData.id"
-        @save="handleSave"
-        @cancel="handleCancel"
-      />
-    </el-dialog>
+  <!-- 新增/编辑对话框 -->
+  <el-dialog
+    v-model="dialogVisible"
+    :title="dialogTitle"
+    width="800px"
+    @close="handleDialogClose"
+  >
+    <UniversalTableForm
+      table-type="dimension"
+      :model-value="formData"
+      :is-edit="!!formData.id"
+      @save="handleSave"
+      @cancel="handleCancel"
+    />
+  </el-dialog>
 
-    <!-- 预览对话框 -->
-    <el-dialog
-      v-model="previewDialogVisible"
-      title="维度表预览"
-      width="90%"
-      @close="handlePreviewDialogClose"
-    >
-      <div v-loading="previewLoading">
-        <!-- 表基本信息 -->
-        <el-descriptions :column="2" border class="preview-section">
-          <el-descriptions-item label="表编码">{{ previewData.tableCode }}</el-descriptions-item>
-          <el-descriptions-item label="表名称">{{ previewData.tableName }}</el-descriptions-item>
-          <el-descriptions-item label="表中文名">{{ previewData.tableComment || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="数据源">{{ previewData.sourceName || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="记录数">
-            <el-tag type="success">{{ previewRecordCount }}</el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="状态">
-            <el-tag :type="previewData.isActive === 1 ? 'success' : 'info'">
-              {{ previewData.isActive === 1 ? '启用' : '停用' }}
-            </el-tag>
-          </el-descriptions-item>
-        </el-descriptions>
+  <!-- 预览对话框 -->
+  <el-dialog
+    v-model="previewDialogVisible"
+    title="维度表预览"
+    width="90%"
+    @close="handlePreviewDialogClose"
+  >
+    <div v-loading="previewLoading">
+      <!-- 表基本信息 -->
+      <el-descriptions :column="2" border class="preview-section">
+        <el-descriptions-item label="表编码">{{ previewData.tableCode }}</el-descriptions-item>
+        <el-descriptions-item label="表名称">{{ previewData.tableName }}</el-descriptions-item>
+        <el-descriptions-item label="表中文名">{{ previewData.tableComment || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="数据源">{{ previewData.sourceName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="记录数">
+          <el-tag type="success">{{ previewRecordCount }}</el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="状态">
+          <el-tag :type="previewData.isActive === 1 ? 'success' : 'info'">
+            {{ previewData.isActive === 1 ? '启用' : '停用' }}
+          </el-tag>
+        </el-descriptions-item>
+      </el-descriptions>
 
-        <!-- 字段列表 -->
-        <div class="preview-section">
-          <h4>配置字段列表 ({{ previewFields.length }}个)</h4>
-          <el-table :data="previewFields" border size="small" max-height="300">
-            <el-table-column prop="fieldCode" label="字段编码" width="150" />
-            <el-table-column prop="columnName" label="列名" width="150" />
-            <el-table-column prop="fieldType" label="字段类型" width="100" />
-            <el-table-column prop="fieldComment" label="字段说明" show-overflow-tooltip />
-            <el-table-column label="主键" width="80" align="center">
-              <template #default="{ row }">
-                <el-tag v-if="row.isPrimaryKey === 1" type="success" size="small">是</el-tag>
-                <el-tag v-else type="info" size="small">否</el-tag>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
-
-        <!-- 示例数据 -->
-        <div class="preview-section">
-          <h4>示例数据 (前10条)</h4>
-          <el-table :data="previewSampleData" border size="small" max-height="400">
-            <el-table-column
-              v-for="(key, index) in previewSampleColumns"
-              :key="index"
-              :prop="key"
-              :label="key"
-              min-width="120"
-              show-overflow-tooltip
-            />
-          </el-table>
-          <el-empty v-if="previewSampleData.length === 0" description="暂无数据" />
-        </div>
-
-        <!-- 错误信息 -->
-        <el-alert
-          v-if="previewError"
-          type="error"
-          :title="previewError"
-          :closable="false"
-          class="preview-section"
-        />
+      <!-- 字段列表 -->
+      <div class="preview-section">
+        <h4>配置字段列表 ({{ previewFields.length }}个)</h4>
+        <el-table :data="previewFields" border size="small" max-height="300">
+          <el-table-column prop="fieldCode" label="字段编码" width="150" />
+          <el-table-column prop="columnName" label="列名" width="150" />
+          <el-table-column prop="fieldType" label="字段类型" width="100" />
+          <el-table-column prop="fieldComment" label="字段说明" show-overflow-tooltip />
+          <el-table-column label="主键" width="80" align="center">
+            <template #default="{ row }">
+              <el-tag v-if="row.isPrimaryKey === 1" type="success" size="small">是</el-tag>
+              <el-tag v-else type="info" size="small">否</el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
       </div>
-    </el-dialog>
-  </div>
+
+      <!-- 示例数据 -->
+      <div class="preview-section">
+        <h4>示例数据 (前10条)</h4>
+        <el-table :data="previewSampleData" border size="small" max-height="400">
+          <el-table-column
+            v-for="(key, index) in previewSampleColumns"
+            :key="index"
+            :prop="key"
+            :label="key"
+            min-width="120"
+            show-overflow-tooltip
+          />
+        </el-table>
+        <el-empty v-if="previewSampleData.length === 0" description="暂无数据" />
+      </div>
+
+      <!-- 错误信息 -->
+      <el-alert
+        v-if="previewError"
+        type="error"
+        :title="previewError"
+        :closable="false"
+        class="preview-section"
+      />
+    </div>
+  </el-dialog>
 </template>
 
 <script setup>
@@ -366,6 +332,7 @@ import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { Refresh, Grid, List, Search, DocumentCopy, VideoPlay, Operation } from '@element-plus/icons-vue'
 import { listDimTables, createDimTable, updateDimTable, deleteDimTable, previewDimTable, getDimensionList, generateDimensionSql, executeDimensionQuery, generateDimensionSpineSql } from '@/api/dimension.js'
+import StandardListLayout from '@/components/common/StandardListLayout.vue'
 import UniversalTableForm from '@/components/UniversalTableForm/index.vue'
 
 const router = useRouter()
@@ -378,16 +345,16 @@ const dimensionList = ref([])
 const queryLoading = ref(false)
 const dimensionSearch = ref('')
 const selectedDimension = ref(null)
-const selectedDimensions = ref([]) // 多选维度列表
+const selectedDimensions = ref([])
 const currentSql = ref('')
-const spineTableCode = ref('') // 维度脊柱的主tableCode（用于获取数据源配置）
-const isSpineMode = ref(false) // 标识当前是否是脊柱SQL模式
+const spineTableCode = ref('')
+const isSpineMode = ref(false)
 const queryResult = ref([])
 const queryResultColumns = ref([])
 const executingSql = ref(false)
 const generatingSpine = ref(false)
 
-// 扁平化的维度列表（用于左侧显示）
+// 扁平化的维度列表
 const flatDimensions = computed(() => {
   const result = []
   let idCounter = 1
@@ -424,116 +391,6 @@ const filteredDimensions = computed(() => {
 
   return result
 })
-
-// 将按表分组的维度列表转换为树形结构
-const dimensionTreeData = computed(() => {
-  const result = []
-  let idCounter = 1
-
-  // 用于记录已经处理过的表的属性
-  const processedTableAttributes = new Set()
-
-  for (const table of dimensionList.value) {
-    // 处理维度（作为父节点）
-    if (table.dimensions && table.dimensions.length > 0) {
-      for (let i = 0; i < table.dimensions.length; i++) {
-        const dimension = table.dimensions[i]
-        const isFirstDimension = i === 0
-
-        const dimensionNode = {
-          id: `dimension-${idCounter++}`,
-          isDimension: true,
-          hasChildren: true, // 标记有子节点
-          fieldName: dimension.dimensionName || dimension.fieldComment,
-          fieldCode: dimension.fieldCode,
-          columnName: dimension.columnName,
-          tableCode: table.tableCode,
-          tableName: table.tableName,
-          tableComment: table.tableComment,
-          dimensionName: dimension.dimensionName,
-          fieldComment: dimension.fieldComment,
-          fieldType: dimension.fieldType,
-          enumCount: dimension.enumCount,
-          children: []
-        }
-
-        // 只在第一个维度下添加属性（避免重复）
-        if (isFirstDimension && table.attributes && table.attributes.length > 0) {
-          for (const attribute of table.attributes) {
-            const attributeNode = {
-              id: `attribute-${idCounter++}`,
-              isDimension: false,
-              fieldName: attribute.fieldComment || attribute.fieldCode,
-              fieldCode: attribute.fieldCode,
-              columnName: attribute.columnName,
-              tableCode: table.tableCode,
-              tableName: table.tableName,
-              tableComment: table.tableComment,
-              dimensionName: null,
-              fieldComment: attribute.fieldComment,
-              fieldType: attribute.fieldType,
-              enumCount: attribute.enumCount
-            }
-            dimensionNode.children.push(attributeNode)
-          }
-          processedTableAttributes.add(table.tableCode)
-        }
-
-        result.push(dimensionNode)
-      }
-    }
-
-    // 如果某个表只有属性没有维度，也要显示
-    if ((!table.dimensions || table.dimensions.length === 0) &&
-        (table.attributes && table.attributes.length > 0)) {
-      for (const attribute of table.attributes) {
-        result.push({
-          id: `attribute-only-${idCounter++}`,
-          isDimension: false,
-          hasChildren: false,
-          fieldName: attribute.fieldComment || attribute.fieldCode,
-          fieldCode: attribute.fieldCode,
-          columnName: attribute.columnName,
-          tableCode: table.tableCode,
-          tableName: table.tableName,
-          tableComment: table.tableComment,
-          dimensionName: null,
-          fieldComment: attribute.fieldComment,
-          fieldType: attribute.fieldType,
-          enumCount: attribute.enumCount
-        })
-      }
-    }
-  }
-
-  return result
-})
-
-// 筛选后的树形数据
-const filteredDimensionTree = computed(() => {
-  let result = dimensionTreeData.value
-
-  // 按表名称筛选
-  if (queryFilterForm.value.tableName) {
-    const searchLower = queryFilterForm.value.tableName.toLowerCase()
-    result = result.filter(node => {
-      const tableMatch = (node.tableName && node.tableName.toLowerCase().includes(searchLower)) ||
-                       (node.tableComment && node.tableComment.toLowerCase().includes(searchLower))
-      return tableMatch
-    })
-  }
-
-  return result
-})
-
-// 展开行控制
-const expandedRows = ref([])
-
-const handleExpandChange = (row, expandedRows) => {
-  // 可以在这里添加展开逻辑
-}
-
-// 移除旧的 flatDimensionFields 和 filteredDimensionFields
 
 const dimensionListStats = computed(() => {
   const tableCount = dimensionList.value.length
@@ -620,14 +477,12 @@ const loadData = async () => {
     // 排序：默认表在前，自定义表在后
     const records = res.records || []
     records.sort((a, b) => {
-      // 默认表(default)排在自定义表(custom)前面
       if (a.tableType === 'default' && b.tableType === 'custom') {
         return -1
       }
       if (a.tableType === 'custom' && b.tableType === 'default') {
         return 1
       }
-      // 相同类型按ID排序
       return a.id - b.id
     })
     tableData.value = records
@@ -679,7 +534,6 @@ const handleEdit = (row) => {
 
 // 管理字段
 const handleManageFields = (row) => {
-  // 跳转到字段管理页面
   router.push({
     path: '/dimension/field',
     query: {
@@ -704,7 +558,6 @@ const handleDelete = async (row) => {
 const handleSave = async (data) => {
   try {
     if (formData.value.id) {
-      // 编辑模式：将id合并到data对象中
       await updateDimTable({ id: formData.value.id, ...data })
       ElMessage.success('修改成功')
     } else {
@@ -793,7 +646,6 @@ const loadDimensionList = async () => {
 
 // 选择维度
 const selectDimension = async (dimension) => {
-  // 如果当前是脊柱模式，退出脊柱模式
   if (isSpineMode.value) {
     isSpineMode.value = false
     spineTableCode.value = ''
@@ -801,8 +653,6 @@ const selectDimension = async (dimension) => {
   }
 
   selectedDimension.value = dimension
-
-  // 调用后端API生成SQL预览，而不是前端硬编码
   await generateSqlPreview(dimension)
   queryResult.value = []
   queryResultColumns.value = []
@@ -815,24 +665,12 @@ const isDimensionSelected = (dimension) => {
 
 // 切换维度选择状态
 const toggleDimensionSelection = (dimension, checked) => {
-  console.log('toggleDimensionSelection调用:', {
-    dimensionId: dimension.id,
-    dimensionName: dimension.dimensionName,
-    checked: checked,
-    dimensionTableCode: dimension.tableCode
-  })
-
   if (checked) {
-    // 选中时，添加维度及其所有属性
     const tableWithAttributes = dimensionList.value.find(t => t.tableCode === dimension.tableCode)
-    console.log('查找对应的表:', tableWithAttributes ? tableWithAttributes.tableCode : '未找到')
 
     if (tableWithAttributes && tableWithAttributes.attributes && tableWithAttributes.attributes.length > 0) {
-      // 添加维度
       selectedDimensions.value.push(dimension)
-      console.log('添加维度到selectedDimensions')
 
-      // 添加该维度的所有属性
       tableWithAttributes.attributes.forEach(attr => {
         selectedDimensions.value.push({
           id: `attr-${dimension.id}-${attr.fieldCode}`,
@@ -844,27 +682,19 @@ const toggleDimensionSelection = (dimension, checked) => {
           parentDimensionId: dimension.id
         })
       })
-      console.log('添加属性后，selectedDimensions总数:', selectedDimensions.value.length)
 
       ElMessage.success(`已选择维度"${dimension.dimensionName || dimension.fieldComment}"及其${tableWithAttributes.attributes.length}个属性`)
     } else {
       selectedDimensions.value.push(dimension)
-      console.log('表无属性，直接添加维度。selectedDimensions总数:', selectedDimensions.value.length)
     }
   } else {
-    // 取消选中时，移除维度及其所有属性
-    const beforeCount = selectedDimensions.value.length
     selectedDimensions.value = selectedDimensions.value.filter(d => {
-      // 保留不属于该维度的项
       if (d.id !== dimension.id && d.parentDimensionId !== dimension.id) {
         return true
       }
       return false
     })
-    console.log('取消选择，从', beforeCount, '减少到', selectedDimensions.value.length)
   }
-
-  console.log('最终selectedDimensions:', selectedDimensions.value.length)
 }
 
 // 清空选择
@@ -875,9 +705,6 @@ const clearSelection = () => {
 
 // 生成维度脊柱
 const generateDimensionSpine = async () => {
-  console.log('开始生成维度脊柱...')
-  console.log('selectedDimensions.value.length:', selectedDimensions.value.length)
-
   if (selectedDimensions.value.length === 0) {
     ElMessage.warning('请先选择至少一个维度')
     return
@@ -885,54 +712,36 @@ const generateDimensionSpine = async () => {
 
   generatingSpine.value = true
   try {
-    // 提取选中的维度（用于检查）
     const selectedDimensionsOnly = selectedDimensions.value.filter(d => !d.isAttribute)
-    console.log('筛选后的维度（不含属性）:', selectedDimensionsOnly.length)
 
     if (selectedDimensionsOnly.length === 0) {
       ElMessage.warning('请至少选择一个维度（不能只选择属性）')
       return
     }
 
-    // 调用后端API生成维度脊柱SQL（包含维度和所有属性）
     const dimensionFields = selectedDimensions.value.map(d => ({
       tableCode: d.tableCode,
       columnName: d.columnName,
       dimensionName: d.dimensionName || d.fieldComment || d.columnName
     }))
 
-    console.log('调用API生成脊柱SQL，包含维度和属性，总字段数:', dimensionFields.length)
-
     const res = await generateDimensionSpineSql({ dimensionFields })
-    console.log('API返回结果:', res)
 
     if (res && res.sql) {
       currentSql.value = res.sql
-      console.log('脊柱SQL已生成并设置到currentSql:', res.sql.substring(0, 100))
-
-      // 保存脊柱的主tableCode（第一个维度的tableCode）
       spineTableCode.value = selectedDimensionsOnly[0].tableCode
-
-      // 标记为脊柱模式
       isSpineMode.value = true
-      console.log('isSpineMode已设置为: true')
-
-      // 不要设置selectedDimension，避免触发selectDimension方法重新生成单维度SQL
 
       ElMessage.success(`维度脊柱SQL已生成，包含${selectedDimensionsOnly.length}个维度和${dimensionFields.length - selectedDimensionsOnly.length}个属性`)
     } else {
-      console.error('API返回失败，res:', res)
       ElMessage.error('生成维度脊柱SQL失败')
     }
   } catch (error) {
-    console.error('生成维度脊柱异常:', error)
     ElMessage.error('生成维度脊柱失败：' + (error.message || '未知错误'))
   } finally {
     generatingSpine.value = false
   }
 }
-
-// 删除前端临时实现的generateSpineSqlPreview方法
 
 const generateSqlPreview = async (dimension) => {
   try {
@@ -948,7 +757,6 @@ const generateSqlPreview = async (dimension) => {
       currentSql.value = 'SQL生成失败'
     }
   } catch (error) {
-    console.error('生成SQL失败:', error)
     currentSql.value = 'SQL生成失败: ' + (error.message || '未知错误')
   }
 }
@@ -964,20 +772,13 @@ const copySql = () => {
 
 // 执行SQL查询
 const executeSql = async () => {
-  // 脊柱模式下只需要spineTableCode，单维度模式下需要selectedDimension
   if (isSpineMode.value && !spineTableCode.value) return
   if (!isSpineMode.value && !selectedDimension.value) return
 
   executingSql.value = true
   try {
-    // 如果是脊柱SQL，使用spineTableCode；否则使用selectedDimension的tableCode
     const tableCode = spineTableCode.value || selectedDimension.value.tableCode
 
-    console.log('执行查询 - SQL模式:', isSpineMode.value ? '脊柱SQL' : '单维度SQL')
-    console.log('执行查询 - tableCode:', tableCode)
-    console.log('执行查询 - SQL前100字符:', currentSql.value.substring(0, 100))
-
-    // 调用后端API执行SQL查询
     const res = await executeDimensionQuery({
       sql: currentSql.value,
       tableCode: tableCode
@@ -1018,61 +819,41 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
-.dim-table-list {
-  padding: 20px;
-}
-
+<style scoped lang="scss">
 .dimension-tabs {
   margin-bottom: 0;
 }
 
-.tab-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-}
+/* 维度表管理页面样式优化 - 增大显示区域 */
+.dimension-table-content {
+  :deep(.standard-list-layout) {
+    padding: 12px;
+  }
 
-.filter-section {
-  margin-bottom: 20px;
-  padding: 20px;
-  background-color: #f5f7fa;
-  border-radius: 4px;
-}
+  :deep(.el-card) {
+    min-height: calc(100vh - 180px);
+  }
 
-.filter-form {
-  margin: 0;
-}
+  :deep(.el-card__body) {
+    padding: 16px;
+  }
 
-.pagination {
-  margin-top: 20px;
-  display: flex;
-  justify-content: flex-end;
-}
+  :deep(.search-section) {
+    padding: 16px;
+    margin-bottom: 16px;
+  }
 
-.preview-section {
-  margin-bottom: 20px;
-}
+  :deep(.table-section) {
+    margin-bottom: 16px;
 
-.preview-section h4 {
-  margin: 15px 0 10px;
-  color: #303133;
-  font-size: 14px;
-  font-weight: 600;
-}
+    .el-table {
+      min-height: 500px;
+    }
+  }
 
-/* 修复页签样式 */
-:deep(.el-tabs__header) {
-  margin-bottom: 0;
-}
-
-:deep(.el-tabs__content) {
-  display: none;
-}
-
-:deep(.el-card__body) {
-  padding-top: 0;
+  :deep(.pagination-section) {
+    margin-top: 16px;
+  }
 }
 
 /* 维度列表查询样式 */
@@ -1188,17 +969,6 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.dimension-item-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.enum-count {
-  font-size: 12px;
-  color: #909399;
-}
-
 .dimension-detail-panel {
   flex: 1;
   display: flex;
@@ -1239,6 +1009,30 @@ onMounted(() => {
 
 .sql-result-content {
   flex: 1;
+}
+
+.preview-section {
+  margin-bottom: 20px;
+}
+
+.preview-section h4 {
+  margin: 15px 0 10px;
+  color: #303133;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* 修复页签样式 */
+:deep(.el-tabs__header) {
+  margin-bottom: 0;
+}
+
+:deep(.el-tabs__content) {
+  display: none;
+}
+
+:deep(.el-card__body) {
+  padding-top: 0;
 }
 
 :deep(.el-empty) {
