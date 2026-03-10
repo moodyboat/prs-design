@@ -1,6 +1,7 @@
 package com.gdgp.metric.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -11,10 +12,24 @@ import java.time.LocalDateTime;
  * 样式配置值实体类
  */
 @TableName("style_config_value")
-public class StyleConfigValue {
+public class StyleConfigValue extends BaseEntity {
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
+    // 覆盖 BaseEntity 的审计字段，标记为不存在于数据库
+    @TableField(exist = false)
+    private String createdBy;
+
+    @TableField(exist = false)
+    private LocalDateTime createdTime;
+
+    @TableField(exist = false)
+    private String updatedBy;
+
+    @TableField(exist = false)
+    private LocalDateTime updatedTime;
+
+    @TableField(exist = false)
+    private Integer isDeleted;
+
 
     /**
      * 分组编码
@@ -44,29 +59,18 @@ public class StyleConfigValue {
     /**
      * 创建人
      */
-    private String createdBy;
-
     /**
      * 创建时间
      */
-    private LocalDateTime createdTime;
-
     /**
      * 更新人
      */
-    private String updatedBy;
-
     /**
      * 更新时间
      */
-    private LocalDateTime updatedTime;
-
     /**
      * 是否删除（逻辑删除）
      */
-    @TableLogic
-    private Integer isDeleted;
-
     // Getters and Setters
 
     public Long getId() {
@@ -115,46 +119,6 @@ public class StyleConfigValue {
 
     public void setIsActive(Integer isActive) {
         this.isActive = isActive;
-    }
-
-    public String getCreatedBy() {
-        return createdBy;
-    }
-
-    public void setCreatedBy(String createdBy) {
-        this.createdBy = createdBy;
-    }
-
-    public LocalDateTime getCreatedTime() {
-        return createdTime;
-    }
-
-    public void setCreatedTime(LocalDateTime createdTime) {
-        this.createdTime = createdTime;
-    }
-
-    public String getUpdatedBy() {
-        return updatedBy;
-    }
-
-    public void setUpdatedBy(String updatedBy) {
-        this.updatedBy = updatedBy;
-    }
-
-    public LocalDateTime getUpdatedTime() {
-        return updatedTime;
-    }
-
-    public void setUpdatedTime(LocalDateTime updatedTime) {
-        this.updatedTime = updatedTime;
-    }
-
-    public Integer getIsDeleted() {
-        return isDeleted;
-    }
-
-    public void setIsDeleted(Integer isDeleted) {
-        this.isDeleted = isDeleted;
     }
 
     @Override

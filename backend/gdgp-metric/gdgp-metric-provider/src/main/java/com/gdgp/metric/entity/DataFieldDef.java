@@ -4,46 +4,38 @@ import com.baomidou.mybatisplus.annotation.*;
 import java.time.LocalDateTime;
 
 @TableName("data_field_def")
-public class DataFieldDef {
+public class DataFieldDef extends BaseEntity {
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
-
-    private String tableCode;
+        private String tableCode;
     private String fieldCode;
-    private String fieldAlias;
     private String columnName;
-    private String fieldType;
-    private String fieldUsage;
 
-    // 维度关联：只存储dimensionFieldCode，dimensionTableCode通过关联查询获取
-    private String dimensionFieldCode;  // 维度字段编码（数据库有）
-    private String fieldComment;       // 字段说明
-    private Integer displayOrder;      // 显示顺序（数据库有）
-    private Integer isEnable;
-    private Integer isActive;
+    // ✅ 使用MyBatis-Plus默认命名规则（自动驼峰→下划线）
+    private String fieldType;      // → field_type
+    private String fieldComment;   // → field_comment
+    private String fieldUsage;     // → field_usage
 
-    // 前端展示字段，不存储到数据库
-    @TableField(exist = false)
-    private String dimensionTableCode;  // 前端级联选择用，通过dimensionFieldCode关联查询得到
-    @TableField(exist = false)
-    private String fieldPurpose;       // 字段用途：DIM/MEASURE/UNUSED
-    @TableField(exist = false)
-    private String dataType;          // 数据类型
-    @TableField(exist = false)
-    private Integer fieldLength;       // 字段长度
+    // ✅ 移除exist=false，映射到实际数据库列
+    private String fieldAlias;                    // → field_alias ✅
+    private String dimensionFieldCode;            // → dimension_field_code ✅
+    private Integer displayOrder;                 // → display_order ✅
+    private Integer isEnable;                    // → is_enable ✅
+    private Integer isActive;                    // → is_active ✅
 
-    private String createdBy;
-    private LocalDateTime createdTime;
-    private String updatedBy;
-    private LocalDateTime updatedTime;
-    @TableLogic
-    private Integer isDeleted;
+    // ✅ 以下字段为前端辅助字段（不持久化）
+    @TableField(exist = false)
+    private String dimensionTableCode;
+
+    @TableField(exist = false)
+    private String fieldPurpose;
+
+    @TableField(exist = false)
+    private String dataType;
+
+    @TableField(exist = false)
+    private Integer fieldLength;
 
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
     public String getTableCode() { return tableCode; }
     public void setTableCode(String tableCode) { this.tableCode = tableCode; }
 
@@ -89,22 +81,7 @@ public class DataFieldDef {
     public Integer getIsActive() { return isActive; }
     public void setIsActive(Integer isActive) { this.isActive = isActive; }
 
-    public String getCreatedBy() { return createdBy; }
-    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
-
-    public LocalDateTime getCreatedTime() { return createdTime; }
-    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
-
-    public String getUpdatedBy() { return updatedBy; }
-    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
-
-    public LocalDateTime getUpdatedTime() { return updatedTime; }
-    public void setUpdatedTime(LocalDateTime updatedTime) { this.updatedTime = updatedTime; }
-
-    public Integer getIsDeleted() { return isDeleted; }
-    public void setIsDeleted(Integer isDeleted) { this.isDeleted = isDeleted; }
-
-    // Pagination fields (not mapped to database)
+                        // Pagination fields (not mapped to database)
     @TableField(exist = false)
     private Long current;
 

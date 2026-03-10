@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
  * 注意：此类仅用于数据传输，不映射数据库表
  * 实际数据存储在 metric_base_info.dimensions JSON字段中
  */
-public class MetricDimension {
+public class MetricDimension extends BaseEntity {
 
     private Long id;
     private String metricCode;
@@ -15,13 +15,9 @@ public class MetricDimension {
     private String dimTableCode;
     private String dimFieldCode;
     private Integer priority;
-    private Integer isActive;
+    // ✅ 删除 isActive（使用 BaseEntity.isDeleted 替代）
+    // ✅ 删除 isDeleted（BaseEntity 已提供）
 
-    private String createdBy;
-    private LocalDateTime createdTime;
-    private String updatedBy;
-    private LocalDateTime updatedTime;
-    private Integer isDeleted;
 
     // Getters and Setters
     public Long getId() {
@@ -72,13 +68,7 @@ public class MetricDimension {
         this.priority = priority;
     }
 
-    public Integer getIsActive() {
-        return isActive;
-    }
-
-    public void setIsActive(Integer isActive) {
-        this.isActive = isActive;
-    }
+    // ✅ 删除 isActive 的 getter/setter（字段已删除，使用 BaseEntity.isDeleted）
 
     public String getCreatedBy() {
         return createdBy;

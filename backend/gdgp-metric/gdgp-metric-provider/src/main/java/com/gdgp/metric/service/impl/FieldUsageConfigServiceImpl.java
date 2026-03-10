@@ -9,11 +9,12 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import com.gdgp.metric.service.BaseService;
 /**
  * 字段用途配置Service实现
  */
 @Service
-public class FieldUsageConfigServiceImpl extends ServiceImpl<FieldUsageConfigMapper, FieldUsageConfig>
+public class FieldUsageConfigServiceImpl extends BaseService<FieldUsageConfigMapper, FieldUsageConfig>
         implements FieldUsageConfigService {
 
     @Override

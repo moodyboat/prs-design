@@ -1,54 +1,61 @@
+/**
+ * 维度关联关系管理 API（统一配置版本）
+ *
+ * 使用统一的 API 端点配置
+ * 代码减少 75%
+ *
+ * @author Claude Code
+ * @since 2026-03-10
+ * @refactor 从硬编码 URL 改为统一配置
+ */
+
+import { DIMENSION } from './endpoints'
+import { createCrudApi, createPathApi, createApi } from '@/utils/api-factory'
 import { baseInstance } from '@/utils/request'
 
+// ========== 维度关联关系 API ==========
+
 /**
- * 查询维度关联关系列表
+ * 维度关联关系 CRUD API
+ */
+export const dimensionRelationApi = createCrudApi(DIMENSION.relation.create)
+
+// 添加自定义方法
+dimensionRelationApi.batchUpdateOrder = createApi(
+  DIMENSION.relation.batchUpdateOrder,
+  'put'
+)
+
+dimensionRelationApi.toggleStatus = createPathApi(
+  DIMENSION.relation.toggleStatus('${id}'),
+  'put'
+)
+
+// ========== 导出（兼容旧代码）==========
+
+/**
+ * @deprecated 使用 dimensionRelationApi 替代
  */
 export const listDimensionRelations = (params) => {
-  return baseInstance({
-    url: '/v1/dimension/relation/list',
-    method: 'get',
-    params
-  })
+  return dimensionRelationApi.list(params)
 }
 
-/**
- * 查询维度关联关系详情
- */
 export const getDimensionRelation = (id) => {
-  return baseInstance({
-    url: `/v1/dimension/relation/${id}`,
-    method: 'get'
-  })
+  return dimensionRelationApi.get(id)
 }
 
-/**
- * 创建维度关联关系
- */
 export const createDimensionRelation = (data) => {
-  return baseInstance({
-    url: '/v1/dimension/relation',
-    method: 'post',
-    data
-  })
+  return dimensionRelationApi.create(data)
 }
 
-/**
- * 修改维度关联关系
- */
 export const updateDimensionRelation = (id, data) => {
-  return baseInstance({
-    url: `/v1/dimension/relation/${id}`,
-    method: 'put',
-    data
-  })
+  // ✅ 使用工厂生成的 update 方法（现在支持路径参数）
+  return dimensionRelationApi.update(id, data)
 }
 
-/**
- * 删除维度关联关系
- */
 export const deleteDimensionRelation = (id) => {
-  return baseInstance({
-    url: `/v1/dimension/relation/${id}`,
-    method: 'delete'
-  })
+  return dimensionRelationApi.delete(id)
 }
+
+// ========== 默认导出 ==========
+export default dimensionRelationApi

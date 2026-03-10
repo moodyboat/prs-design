@@ -1,41 +1,57 @@
+# 生产环境配置
+server:
+  port: ${SERVER_PORT:21052}
+
 spring:
-  # 数据源配置（生产环境）
+  # 数据源配置 - 生产环境（必须通过环境变量提供密码）
   datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME:ads}?useUnicode=true&characterEncoding=utf8&useSSL=true&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-    hikari:
-      maximum-pool-size: 20
-      minimum-idle: 5
-      connection-timeout: 30000
-      idle-timeout: 600000
-      max-lifetime: 1800000
+    password: ${DB_PASSWORD}  # 生产环境必须设置环境变量
 
-  # Redis配置（生产环境）
+  # Redis配置 - 生产环境
   redis:
     host: ${REDIS_HOST}
     port: ${REDIS_PORT:6379}
     database: ${REDIS_DB:0}
-    password: ${REDIS_PASSWORD}
-    timeout: 10000ms
+    password: ${REDIS_PASSWORD}  # 生产环境建议设置密码
+    timeout: 5000ms
     lettuce:
       pool:
-        max-active: 20
+        max-active: 20  # 生产环境增加连接池大小
         max-wait: -1ms
         max-idle: 10
         min-idle: 5
 
-# 日志配置（生产环境）
+# Neo4j配置 - 生产环境
+neo4j:
+  uri: bolt://${NEO4J_HOST}:7687
+  username: ${NEO4J_USERNAME}
+  password: ${NEO4J_PASSWORD}  # 生产环境必须设置环境变量
+
+# 日志配置 - 生产环境（减少日志）
 logging:
   level:
-    root: WARN
-    com.gdgp.metric: INFO
+    root: ERROR
+    com.gdgp.metric: WARN
   file:
     name: /var/log/gdgp-metric/application.log
     max-size: 100MB
     max-history: 30
-    total-size-cap: 10GB
-  pattern:
-    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n'
-    file: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n'
+
+# 指标系统配置 - 生产环境
+metric:
+  config:
+    cache:
+      ttl: 60           # 生产环境增加缓存时间
+      time-unit: MINUTES
+      max-size: 5000    # 生产环境增加缓存大小
+
+    data-source:
+      host: ${METRIC_DS_HOST}
+      port: ${METRIC_DS_PORT:3306}
+      database: ${METRIC_DS_DATABASE:ads}
+
+# Knife4j配置 - 生产环境关闭
+knife4j:
+  enable: false  # 生产环境关闭API文档

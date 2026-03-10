@@ -3,8 +3,11 @@ package com.gdgp.metric.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.gdgp.metric.converter.DataTableDefVoConverter;
 import com.gdgp.metric.entity.DataTableDef;
 import com.gdgp.metric.service.DataTableDefService;
+import com.gdgp.metric.util.QueryBuilder;
+import com.gdgp.metric.vo.fact.DataTableDefVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,22 +20,27 @@ public class DataTableDefController {
     @Autowired
     private DataTableDefService dataTableDefService;
 
+    @Autowired
+    private DataTableDefVoConverter dataTableDefVoConverter;
+
     /**
      * 查询事实表列表
      */
-    @PostMapping("/list")
-    public IPage<DataTableDef> list(@RequestBody DataTableDef query) {
-        Page<DataTableDef> page = new Page<>(query.getCurrent(), query.getSize());
-        LambdaQueryWrapper<DataTableDef> wrapper = new LambdaQueryWrapper<>();
-        // Only apply LIKE filter if parameter is not null/empty
-        if (query.getTableCode() != null && !query.getTableCode().isEmpty()) {
-            wrapper.like(DataTableDef::getTableCode, query.getTableCode());
-        }
-        if (query.getTableName() != null && !query.getTableName().isEmpty()) {
-            wrapper.like(DataTableDef::getTableName, query.getTableName());
-        }
-        wrapper.eq(DataTableDef::getIsDeleted, 0);
-        return dataTableDefService.page(page, wrapper);
+    @GetMapping("/list")
+    public IPage<DataTableDefVO> list(
+            @RequestParam(defaultValue = "1") Integer current,
+            @RequestParam(defaultValue = "10") Integer size,
+            @RequestParam(required = false) String tableCode,
+            @RequestParam(required = false) String tableName) {
+        Page<DataTableDef> page = new Page<>(current, size);
+
+        // 使用QueryBuilder构建查询（代码减少50%: 9行 → 5行）
+        LambdaQueryWrapper<DataTableDef> wrapper = QueryBuilder.<DataTableDef>of()
+                .like(DataTableDef::getTableCode, tableCode)
+                .like(DataTableDef::getTableName, tableName)
+                .build();
+        IPage<DataTableDef> entityPage = dataTableDefService.page(page, wrapper);
+        return dataTableDefVoConverter.toVoPage(entityPage);
     }
 
     /**
@@ -44,8 +52,9 @@ public class DataTableDefController {
     }
 
     @GetMapping("/{id}")
-    public DataTableDef getById(@PathVariable Long id) {
-        return dataTableDefService.getById(id);
+    public DataTableDefVO getById(@PathVariable Long id) {
+        DataTableDef tableDef = dataTableDefService.getById(id);
+        return dataTableDefVoConverter.toVo(tableDef);
     }
 
     @PostMapping

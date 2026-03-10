@@ -43,3 +43,25 @@ target/
 *_old
 *_backup*
 编译和临时文件
+
+# 环境变量文件（敏感信息）
+.env.local
+.env.*.local
+application-local.yml
+backend/gdgp-metric/gdgp-metric-provider/.env.local
+frontend/metric-app/.env.local
+
+# 日志文件
+*.log
+logs/
+
+# 临时文件
+*.tmp
+*.swp
+*~
+.DS_Store
+
+# IDE配置
+.vscode/
+.idea/
+*.iml

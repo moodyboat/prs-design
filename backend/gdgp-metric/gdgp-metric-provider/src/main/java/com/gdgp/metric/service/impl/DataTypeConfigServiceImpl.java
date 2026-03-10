@@ -9,11 +9,12 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import com.gdgp.metric.service.BaseService;
 /**
  * 数据类型配置Service实现
  */
 @Service
-public class DataTypeConfigServiceImpl extends ServiceImpl<DataTypeConfigMapper, DataTypeConfig>
+public class DataTypeConfigServiceImpl extends BaseService<DataTypeConfigMapper, DataTypeConfig>
         implements DataTypeConfigService {
 
     @Override

@@ -6,10 +6,11 @@ import com.gdgp.metric.mapper.DimensionRelationMapper;
 import com.gdgp.metric.service.DimensionRelationService;
 import org.springframework.stereotype.Service;
 
+import com.gdgp.metric.service.BaseService;
 /**
  * 维度关联关系服务实现
  */
 @Service
-public class DimensionRelationServiceImpl extends ServiceImpl<DimensionRelationMapper, DimensionRelation>
+public class DimensionRelationServiceImpl extends BaseService<DimensionRelationMapper, DimensionRelation>
         implements DimensionRelationService {
 }

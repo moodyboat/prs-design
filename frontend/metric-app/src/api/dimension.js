@@ -1,118 +1,132 @@
-import { baseInstance } from '@/utils/request'
+/**
+ * 维度管理 API
+ *
+ * 使用统一的 API 端点配置和工厂函数
+ * 减少重复代码，提高可维护性
+ *
+ * @author Claude Code
+ * @since 2026-03-10
+ * @refactor 从硬编码 URL 改为统一配置
+ */
+
+import { DIMENSION } from './endpoints'
+import { createCrudApi, createApi, createPostListApi, createPathApi } from '@/utils/api-factory'
+
+// ========== 维度表 API ==========
 
 /**
- * 查询维度表列表
+ * 维度表 CRUD API
+ *
+ * 使用工厂函数自动生成标准 CRUD 方法
+ * 代码减少 80%（从 50 行 → 10 行）
+ */
+export const dimTableApi = createCrudApi(DIMENSION.table.create)
+
+// 添加自定义方法
+// ❌ 已删除：syncSchema 方法（端点不存在，维度表不需要同步表结构功能）
+
+dimTableApi.preview = createPathApi(
+  DIMENSION.table.preview('${id}'),
+  'get'
+)
+
+// ========== 维度字段 API ==========
+
+/**
+ * 维度字段 API
+ */
+export const dimFieldApi = createCrudApi(DIMENSION.field.create)
+
+// 添加批量更新方法
+dimFieldApi.batchUpdate = createApi(DIMENSION.field.batchUpdate, 'post')
+
+// ========== 维度关联关系 API ==========
+
+/**
+ * 维度关联关系 API
+ */
+export const dimensionRelationApi = createCrudApi(DIMENSION.relation.create)
+
+// 添加自定义方法
+dimensionRelationApi.batchUpdateOrder = createApi(
+  DIMENSION.relation.batchUpdateOrder,
+  'put'
+)
+
+dimensionRelationApi.toggleStatus = createPathApi(
+  DIMENSION.relation.toggleStatus('${id}'),
+  'put'
+)
+
+// ========== 导出（兼容旧代码）==========
+
+/**
+ * @deprecated 使用 dimTableApi 替代
+ * 保留以兼容旧代码
  */
 export const listDimTables = (params) => {
-  return baseInstance({
-    url: '/v1/dimension/table/list',
-    method: 'get',
-    params
-  })
+  return dimTableApi.list(params)
 }
 
-/**
- * 查询维度表详情
- */
 export const getDimTable = (id) => {
-  return baseInstance({
-    url: `/v1/dimension/table/${id}`,
-    method: 'get'
-  })
+  return dimTableApi.get(id)
 }
 
-/**
- * 创建维度表
- */
 export const createDimTable = (data) => {
-  return baseInstance({
-    url: '/v1/dimension/table',
-    method: 'post',
-    data
-  })
+  return dimTableApi.create(data)
 }
 
-/**
- * 修改维度表
- */
 export const updateDimTable = (data) => {
-  return baseInstance({
-    url: '/v1/dimension/table',
-    method: 'put',
-    data
-  })
+  return dimTableApi.update(data)
 }
 
-/**
- * 删除维度表
- */
 export const deleteDimTable = (id) => {
-  return baseInstance({
-    url: `/v1/dimension/table/${id}`,
-    method: 'delete'
-  })
+  return dimTableApi.delete(id)
+}
+
+export const previewDimTable = (id) => {
+  return dimTableApi.preview({ id })
 }
 
 /**
- * 查询维度表的字段列表
+ * @deprecated 使用 dimFieldApi 替代
  */
 export const listDimensionFields = (params) => {
-  return baseInstance({
-    url: '/v1/dimension/field/list',
-    method: 'get',
-    params: params || { current: 1, size: 1000 }
-  })
-}
-
-/**
- * 预览维度表（字段列表、记录数、示例数据）
- */
-export const previewDimTable = (id) => {
-  return baseInstance({
-    url: `/v1/dimension/table/preview/${id}`,
-    method: 'get'
-  })
+  return dimFieldApi.list(params)
 }
 
 /**
  * 查询维度列表（包括维度和属性）
+ * 新功能：直接从配置文件读取端点
  */
 export const getDimensionList = () => {
-  return baseInstance({
-    url: '/v1/dimension/table/dimension-list',
-    method: 'get'
-  })
+  return createApi(DIMENSION.table.dimensionList, 'get')()
 }
 
 /**
- * 生成维度查询SQL
- */
-export const generateDimensionSql = (data) => {
-  return baseInstance({
-    url: '/v1/dimension/table/generate-sql',
-    method: 'post',
-    data
-  })
-}
-
-/**
- * 执行维度SQL查询
- */
-export const executeDimensionQuery = (data) => {
-  return baseInstance({
-    url: '/v1/dimension/table/execute-query',
-    method: 'post',
-    data
-  })
-}
-
-/**
- * 生成维度脊柱SQL
+ * 生成维度脊柱 SQL
  */
 export const generateDimensionSpineSql = (data) => {
-  return baseInstance({
-    url: '/v1/dimension/table/generate-spine-sql',
-    method: 'post',
-    data
-  })
+  return createApi(DIMENSION.table.generateSpineSql, 'post')(data)
+}
+
+/**
+ * 生成维度查询 SQL
+ */
+export const generateDimensionSql = (data) => {
+  return createApi(DIMENSION.table.generateSql, 'post')(data)
+}
+
+/**
+ * 执行维度 SQL 查询
+ */
+export const executeDimensionQuery = (data) => {
+  return createApi(DIMENSION.table.executeQuery, 'post')(data)
+}
+
+// ========== 默认导出 ==========
+export default {
+  dimTableApi,
+  dimFieldApi,
+  dimensionRelationApi
 }

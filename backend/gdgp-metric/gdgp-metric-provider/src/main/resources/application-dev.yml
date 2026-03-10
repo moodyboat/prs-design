@@ -1,0 +1,39 @@
+# 开发环境配置
+spring:
+  profiles:
+    active: dev
+
+  # 数据源配置 - 开发环境
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/ads?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:900110}
+
+  # Redis配置 - 开发环境
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    database: ${REDIS_DB:0}
+    password: ${REDIS_PASSWORD:}
+
+# Neo4j配置 - 开发环境
+neo4j:
+  uri: bolt://${NEO4J_HOST:localhost}:7687
+  username: ${NEO4J_USERNAME:neo4j}
+  password: ${NEO4J_PASSWORD:19900110}
+
+# 日志配置 - 开发环境（详细日志）
+logging:
+  level:
+    root: INFO
+    com.gdgp.metric: DEBUG
+    org.springframework.web: DEBUG
+    org.mybatis: DEBUG
+
+# 指标系统配置 - 开发环境
+metric:
+  config:
+    data-source:
+      host: ${METRIC_DS_HOST:localhost}
+      port: ${METRIC_DS_PORT:3306}
+      database: ${METRIC_DS_DATABASE:ads}

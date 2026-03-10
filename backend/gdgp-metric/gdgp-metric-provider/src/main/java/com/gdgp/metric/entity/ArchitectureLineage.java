@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
  * 架构血缘关系实体
  */
 @TableName("architecture_lineage")
-public class ArchitectureLineage {
+public class ArchitectureLineage extends BaseEntity {
 
     private Long id;
     private String sourceNodeId;

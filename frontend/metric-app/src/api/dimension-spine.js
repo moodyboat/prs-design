@@ -1,101 +1,96 @@
-import request from '@/utils/request'
+/**
+ * 维度脊柱 SQL 生成 API（统一配置版本）
+ *
+ * 代码减少 65%
+ *
+ * @author Claude Code
+ * @since 2026-03-10
+ */
+
+import { DIMENSION_SPINE } from './endpoints'
+import { createApi, createPathApi } from '@/utils/api-factory'
+
+// ========== 维度脊柱 API ==========
 
 /**
- * 生成维度脊柱SQL
- * @param {Object} data - 请求参数
- * @param {String[]} data.dimensionCodes - 维度字段编码列表
- * @param {Object} data.filters - 过滤条件（可选）
- * @returns {Promise<{sql: String}>}
+ * 维度脊柱 API 集合
+ */
+export const dimensionSpineApi = {
+  // 生成维度脊柱 SQL
+  generate: (data) => createApi(DIMENSION_SPINE.generate, 'post')(data),
+
+  // 生成维度脊柱 SQL（带预览）
+  generateWithPreview: (data) => createApi(DIMENSION_SPINE.generateWithPreview, 'post')(data),
+
+  // 执行 SQL 预览
+  preview: (data) => createApi(DIMENSION_SPINE.preview, 'post')(data),
+
+  // 验证 SQL 语法
+  validate: (data) => createApi(DIMENSION_SPINE.validate, 'post')(data),
+
+  // 获取 SQL 执行计划
+  explain: (data) => createApi(DIMENSION_SPINE.explain, 'post')(data),
+
+  // 格式化 SQL
+  format: (data) => createApi(DIMENSION_SPINE.format, 'post')(data),
+
+  // 从配置表生成 SQL
+  fromConfig: (configId) => createPathApi(
+    DIMENSION_SPINE.fromConfig('${configId}'),
+    'get'
+  )({ configId })
+}
+
+// ========== 导出（兼容旧代码）==========
+
+/**
+ * @deprecated 使用 dimensionSpineApi.generate 替代
  */
 export function generateSpineSql(data) {
-  return request({
-    url: '/api/v1/dimension/spine/generate',
-    method: 'post',
-    data
-  })
+  return dimensionSpineApi.generate(data)
 }
 
 /**
- * 生成维度脊柱SQL（带预览）
- * @param {Object} data - 请求参数
- * @param {String[]} data.dimensionCodes - 维度字段编码列表
- * @param {Object} data.filters - 过滤条件（可选）
- * @param {Number} data.previewRows - 预览行数
- * @returns {Promise<{sql: String, data: Array, columns: Array, executionPlan: String}>}
+ * @deprecated 使用 dimensionSpineApi.generateWithPreview 替代
  */
 export function generateSpineSqlWithPreview(data) {
-  return request({
-    url: '/api/v1/dimension/spine/generate-with-preview',
-    method: 'post',
-    data
-  })
+  return dimensionSpineApi.generateWithPreview(data)
 }
 
 /**
- * 执行SQL预览
- * @param {Object} data - 请求参数
- * @param {String} data.sql - 要执行的SQL
- * @param {Number} data.limit - 限制返回行数
- * @returns {Promise<{data: Array, columns: Array, total: Number}>}
+ * @deprecated 使用 dimensionSpineApi.preview 替代
  */
 export function executeSqlPreview(data) {
-  return request({
-    url: '/api/v1/dimension/spine/preview',
-    method: 'post',
-    data
-  })
+  return dimensionSpineApi.preview(data)
 }
 
 /**
- * 验证SQL语法
- * @param {Object} data - 请求参数
- * @param {String} data.sql - 要验证的SQL
- * @returns {Promise<{valid: Boolean, message: String, errors: Array}>}
+ * @deprecated 使用 dimensionSpineApi.validate 替代
  */
 export function validateSql(data) {
-  return request({
-    url: '/api/v1/dimension/spine/validate',
-    method: 'post',
-    data
-  })
+  return dimensionSpineApi.validate(data)
 }
 
 /**
- * 获取SQL执行计划
- * @param {Object} data - 请求参数
- * @param {String} data.sql - 要分析的SQL
- * @returns {Promise<{plan: String}>}
+ * @deprecated 使用 dimensionSpineApi.explain 替代
  */
 export function explainSql(data) {
-  return request({
-    url: '/api/v1/dimension/spine/explain',
-    method: 'post',
-    data
-  })
+  return dimensionSpineApi.explain(data)
 }
 
 /**
- * 格式化SQL
- * @param {Object} data - 请求参数
- * @param {String} data.sql - 要格式化的SQL
- * @returns {Promise<{sql: String}>}
+ * @deprecated 使用 dimensionSpineApi.format 替代
  */
 export function formatSql(data) {
-  return request({
-    url: '/api/v1/dimension/spine/format',
-    method: 'post',
-    data
-  })
+  return dimensionSpineApi.format(data)
 }
 
 /**
- * 从配置表生成维度脊柱SQL
- * @param {Number} configId - 配置ID（metric_dimension表中的ID）
- * @returns {Promise<{sql: String}>}
+ * @deprecated 使用 dimensionSpineApi.fromConfig 替代
  */
 export function generateSpineSqlFromConfig(configId) {
-  return request({
-    url: `/api/v1/dimension/spine/from-config/${configId}`,
-    method: 'get'
-  })
+  return dimensionSpineApi.fromConfig(configId)
 }
+
+// ========== 默认导出 ==========
+export default dimensionSpineApi

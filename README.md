@@ -34,6 +34,70 @@ PRS 指标定义系统是一个企业级的数据分析和指标管理平台，�
 
 ## 🚀 快速开始
 
+### ⚙️ 环境配置（首次使用必须）
+
+**首次使用前，请先配置环境变量**：
+
+```bash
+# 快速配置指南
+cat docs/快速开始/QUICKSTART-ENV.md
+```
+
+**简要步骤**:
+1. **后端配置**: 复制 `backend/gdgp-metric/gdgp-metric-provider/.env.template` 为 `.env.local`，填写数据库密码
+2. **前端配置**: 复制 `frontend/metric-app/.env.example` 为 `.env.local`（可选，已有默认配置）
+
+### 🎯 启动服务
+
+```bash
+# 1. 启动后端（端口21050）
+cd backend/gdgp-metric/gdgp-metric-provider && mvn spring-boot:run
+
+# 2. 启动前端（端口5173）
+cd frontend/metric-app && npm run dev
+
+# 3. 访问系统
+open http://localhost:5173  # 前端界面
+open http://localhost:21050/doc.html  # Swagger API文档
+```
+
+### ✅ 功能验证
+
+启动后，访问 [功能验证指南](docs/快速开始/快速验证指南.md) 验证系统功能。
+
+---
+
+## 📚 完整文档
+
+### 📖 文档索引
+
+所有文档的详细索引请查看：**[docs/README.md](docs/README.md)**
+
+### 核心文档
+
+| 文档 | 说明 |
+|------|------|
+| [CLAUDE.md](CLAUDE.md) | 📘 开发指南（Claude Code使用规范） |
+| [TODO.md](TODO.md) | 📝 代码改进任务清单 |
+| [QUICKREF.md](QUICKREF.md) | ⚡ 快速参考（API端点、数据类型等） |
+| [AGENTS.md](AGENTS.md) | 🤖 GitNexus MCP 使用说明 |
+
+### 快速开始
+
+| 文档 | 说明 |
+|------|------|
+| [环境配置指南](docs/快速开始/QUICKSTART-ENV.md) | 🔧 环境搭建（数据库、Redis） |
+| [快速验证指南](docs/快速开始/快速验证指南.md) | ✅ 功能验证步骤 |
+
+### 实施记录
+
+| 文档 | 说明 | 日期 |
+|------|------|------|
+| [字段保存问题修复完成报告](docs/实施记录/字段保存问题修复完成报告.md) | Entity字段映射修复 | 2026-03-10 |
+| [前后端端到端验证报告](docs/实施记录/前后端端到端验证报告.md) | 功能验证测试 | 2026-03-10 |
+| [架构优化实施报告](docs/实施记录/优化实施报告_2026-03-10.md) | 架构优化记录 | 2026-03-10 |
+| [测试验证报告](docs/实施记录/测试验证报告_2026-03-10.md) | 前后端测试 | 2026-03-10 |
+
 ### 环境要求
 
 | 组件 | 版本 | 用途 |

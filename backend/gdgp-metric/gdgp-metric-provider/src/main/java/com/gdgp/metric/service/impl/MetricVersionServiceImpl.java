@@ -10,6 +10,7 @@ import com.gdgp.metric.entity.MetricVersion;
 import com.gdgp.metric.mapper.MetricVersionMapper;
 import com.gdgp.metric.service.MetricBaseInfoService;
 import com.gdgp.metric.service.MetricVersionService;
+import com.gdgp.metric.util.QueryBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -20,11 +21,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.gdgp.metric.service.BaseService;
 /**
  * 指标版本管理服务实现
  */
 @Service
-public class MetricVersionServiceImpl extends ServiceImpl<MetricVersionMapper, MetricVersion>
+public class MetricVersionServiceImpl extends BaseService<MetricVersionMapper, MetricVersion>
         implements MetricVersionService {
 
     private static final Logger logger = LoggerFactory.getLogger(MetricVersionServiceImpl.class);
@@ -83,10 +85,12 @@ public class MetricVersionServiceImpl extends ServiceImpl<MetricVersionMapper, M
 
     @Override
     public IPage<MetricVersion> versionHistory(Page<MetricVersion> page, String metricCode) {
-        LambdaQueryWrapper<MetricVersion> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(MetricVersion::getMetricCode, metricCode)
-               .eq(MetricVersion::getIsDeleted, 0)
-               .orderByDesc(MetricVersion::getVersion);
+        // 使用QueryBuilder简化代码：5行 → 4行
+        LambdaQueryWrapper<MetricVersion> wrapper = QueryBuilder.<MetricVersion>of()
+                .eq(MetricVersion::getMetricCode, metricCode)
+                .eq(MetricVersion::getIsDeleted, 0)
+                .orderByDesc(MetricVersion::getVersion)
+                .build();
 
         return metricVersionMapper.selectPage(page, wrapper);
     }
@@ -94,11 +98,12 @@ public class MetricVersionServiceImpl extends ServiceImpl<MetricVersionMapper, M
     @Override
     @Transactional
     public MetricVersion rollbackToVersion(String metricCode, Integer version, String operator) {
-        // 1. 查询目标版本
-        LambdaQueryWrapper<MetricVersion> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(MetricVersion::getMetricCode, metricCode)
-               .eq(MetricVersion::getVersion, version)
-               .eq(MetricVersion::getIsDeleted, 0);
+        // 1. 查询目标版本（使用QueryBuilder简化代码：5行 → 4行）
+        LambdaQueryWrapper<MetricVersion> wrapper = QueryBuilder.<MetricVersion>of()
+                .eq(MetricVersion::getMetricCode, metricCode)
+                .eq(MetricVersion::getVersion, version)
+                .eq(MetricVersion::getIsDeleted, 0)
+                .build();
 
         MetricVersion targetVersion = metricVersionMapper.selectOne(wrapper);
         if (targetVersion == null) {
@@ -110,9 +115,11 @@ public class MetricVersionServiceImpl extends ServiceImpl<MetricVersionMapper, M
         BeanUtils.copyProperties(targetVersion, metric);
         metric.setId(null);  // 不设置ID，让数据库自动生成
 
-        // 3. 删除或更新现有指标
+        // 3. 删除或更新现有指标（使用QueryBuilder简化代码：4行 → 3行）
         MetricBaseInfo existingMetric = metricBaseInfoService.getOne(
-            new LambdaQueryWrapper<MetricBaseInfo>().eq(MetricBaseInfo::getMetricCode, metricCode)
+            QueryBuilder.<MetricBaseInfo>of()
+                .eq(MetricBaseInfo::getMetricCode, metricCode)
+                .build()
         );
         if (existingMetric != null) {
             metric.setId(existingMetric.getId());
@@ -156,20 +163,22 @@ public class MetricVersionServiceImpl extends ServiceImpl<MetricVersionMapper, M
 
     @Override
     public String compareVersions(String metricCode, Integer version1, Integer version2) {
-        // 1. 查询两个版本
-        LambdaQueryWrapper<MetricVersion> wrapper1 = new LambdaQueryWrapper<>();
-        wrapper1.eq(MetricVersion::getMetricCode, metricCode)
+        // 1. 查询两个版本（使用QueryBuilder简化代码：10行 → 8行）
+        MetricVersion v1 = metricVersionMapper.selectOne(
+            QueryBuilder.<MetricVersion>of()
+                .eq(MetricVersion::getMetricCode, metricCode)
                 .eq(MetricVersion::getVersion, version1)
-                .eq(MetricVersion::getIsDeleted, 0);
+                .eq(MetricVersion::getIsDeleted, 0)
+                .build()
+        );
 
-        MetricVersion v1 = metricVersionMapper.selectOne(wrapper1);
-
-        LambdaQueryWrapper<MetricVersion> wrapper2 = new LambdaQueryWrapper<>();
-        wrapper2.eq(MetricVersion::getMetricCode, metricCode)
+        MetricVersion v2 = metricVersionMapper.selectOne(
+            QueryBuilder.<MetricVersion>of()
+                .eq(MetricVersion::getMetricCode, metricCode)
                 .eq(MetricVersion::getVersion, version2)
-                .eq(MetricVersion::getIsDeleted, 0);
-
-        MetricVersion v2 = metricVersionMapper.selectOne(wrapper2);
+                .eq(MetricVersion::getIsDeleted, 0)
+                .build()
+        );
 
         if (v1 == null || v2 == null) {
             throw new RuntimeException("版本不存在");

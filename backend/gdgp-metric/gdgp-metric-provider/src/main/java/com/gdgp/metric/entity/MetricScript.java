@@ -4,12 +4,9 @@ import com.baomidou.mybatisplus.annotation.*;
 import java.time.LocalDateTime;
 
 @TableName("metric_script")
-public class MetricScript {
+public class MetricScript extends BaseEntity {
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
-
-    private String scriptCode;
+        private String scriptCode;
     private String scriptName;
     private String metricCode;
     private String scriptContent;
@@ -19,17 +16,8 @@ public class MetricScript {
     private String batchCode;
     private Long layerScriptId;
     private Integer isActive;
-    private String createdBy;
-    private LocalDateTime createdTime;
-    private String updatedBy;
-    private LocalDateTime updatedTime;
-    @TableLogic
-    private Integer isDeleted;
-
-    // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public String getScriptCode() { return scriptCode; }
+                        // Getters and Setters
+        public String getScriptCode() { return scriptCode; }
     public void setScriptCode(String scriptCode) { this.scriptCode = scriptCode; }
     public String getScriptName() { return scriptName; }
     public void setScriptName(String scriptName) { this.scriptName = scriptName; }
@@ -43,18 +31,7 @@ public class MetricScript {
     public void setScriptHash(String scriptHash) { this.scriptHash = scriptHash; }
     public Integer getIsActive() { return isActive; }
     public void setIsActive(Integer isActive) { this.isActive = isActive; }
-    public String getCreatedBy() { return createdBy; }
-    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
-    public LocalDateTime getCreatedTime() { return createdTime; }
-    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
-    public String getUpdatedBy() { return updatedBy; }
-    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
-    public LocalDateTime getUpdatedTime() { return updatedTime; }
-    public void setUpdatedTime(LocalDateTime updatedTime) { this.updatedTime = updatedTime; }
-    public Integer getIsDeleted() { return isDeleted; }
-    public void setIsDeleted(Integer isDeleted) { this.isDeleted = isDeleted; }
-
-    public Integer getMetricLevel() { return metricLevel; }
+                        public Integer getMetricLevel() { return metricLevel; }
     public void setMetricLevel(Integer metricLevel) { this.metricLevel = metricLevel; }
 
     public String getBatchCode() { return batchCode; }

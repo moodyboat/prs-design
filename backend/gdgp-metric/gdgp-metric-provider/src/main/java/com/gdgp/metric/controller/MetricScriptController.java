@@ -179,9 +179,7 @@ public class MetricScriptController {
                 script.setScriptContent(sql);
                 script.setScriptType("AUTO");
                 script.setIsActive(1);
-                script.setCreatedBy("system");
-                script.setCreatedTime(java.time.LocalDateTime.now());
-                script.setIsDeleted(0);
+                // ✅ 移除硬编码审计字段，BaseService 会自动填充
 
                 metricScriptService.save(script);
                 result.put("action", "created");

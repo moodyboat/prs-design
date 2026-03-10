@@ -2,9 +2,10 @@ package com.gdgp.metric.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.gdgp.metric.converter.DataSourceConfigVoConverter;
 import com.gdgp.metric.entity.DataSourceConfig;
 import com.gdgp.metric.service.DataSourceConfigService;
-import com.gdgp.metric.util.AesEncryptUtil;
+import com.gdgp.metric.vo.datasource.DataSourceConfigVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,33 +19,29 @@ public class DataSourceConfigController {
     @Autowired
     private DataSourceConfigService dataSourceConfigService;
 
-    private static final String ENCRYPTION_KEY = "12345678901234567890123456789012"; // 32字节
-    private static final String ENCRYPTION_IV = "1234567890123456"; // 16字节
+    @Autowired
+    private DataSourceConfigVoConverter dataSourceConfigVoConverter;
 
     /**
      * 分页查询
      */
     @GetMapping("/list")
-    public IPage<DataSourceConfig> list(
+    public IPage<DataSourceConfigVO> list(
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,
             @RequestParam(required = false) String sourceName) {
         Page<DataSourceConfig> page = new Page<>(current, size);
-        return dataSourceConfigService.queryPage(page, sourceName);
+        IPage<DataSourceConfig> entityPage = dataSourceConfigService.queryPage(page, sourceName);
+        return dataSourceConfigVoConverter.toVoPage(entityPage);
     }
 
     /**
      * 根据ID查询
      */
     @GetMapping("/{id}")
-    public DataSourceConfig getById(@PathVariable Long id) {
+    public DataSourceConfigVO getById(@PathVariable Long id) {
         DataSourceConfig config = dataSourceConfigService.getById(id);
-        if (config != null) {
-            // 使用封装的getPassword()方法解密密码，设置到password字段供前端使用
-            String decryptedPassword = config.getPassword(); // getPassword()会自动解密
-            config.setPassword(decryptedPassword);
-        }
-        return config;
+        return dataSourceConfigVoConverter.toVo(config);
     }
 
     /**

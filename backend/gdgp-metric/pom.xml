@@ -20,7 +20,6 @@
     <description>PRS指标定义模块-父项目</description>
 
     <modules>
-        <module>gdgp-metric-api</module>
         <module>gdgp-metric-provider</module>
     </modules>
 

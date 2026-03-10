@@ -4,10 +4,7 @@ import com.baomidou.mybatisplus.annotation.*;
 import java.time.LocalDateTime;
 
 @TableName("metric_base_info")
-public class MetricBaseInfo {
-
-    @TableId(type = IdType.AUTO)
-    private Long id;
+public class MetricBaseInfo extends BaseEntity {
 
     private String metricCode;
     private String metricName;
@@ -39,12 +36,6 @@ public class MetricBaseInfo {
 
     @TableField(exist = false)
     private java.util.List<String> dimensionCodes;  // 维度编码列表（用于保存维度绑定）
-    private String createdBy;
-    private LocalDateTime createdTime;
-    private String updatedBy;
-    private LocalDateTime updatedTime;
-    @TableLogic
-    private Integer isDeleted;
 
     // Pagination fields (not mapped to database)
     @TableField(exist = false)
@@ -54,9 +45,6 @@ public class MetricBaseInfo {
     private Long size;
 
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
     public String getMetricCode() { return metricCode; }
     public void setMetricCode(String metricCode) { this.metricCode = metricCode; }
 
@@ -110,21 +98,6 @@ public class MetricBaseInfo {
 
     public Integer getIsActive() { return isActive; }
     public void setIsActive(Integer isActive) { this.isActive = isActive; }
-
-    public String getCreatedBy() { return createdBy; }
-    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
-
-    public LocalDateTime getCreatedTime() { return createdTime; }
-    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
-
-    public String getUpdatedBy() { return updatedBy; }
-    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
-
-    public LocalDateTime getUpdatedTime() { return updatedTime; }
-    public void setUpdatedTime(LocalDateTime updatedTime) { this.updatedTime = updatedTime; }
-
-    public Integer getIsDeleted() { return isDeleted; }
-    public void setIsDeleted(Integer isDeleted) { this.isDeleted = isDeleted; }
 
     public Long getCurrent() { return current; }
     public void setCurrent(Long current) { this.current = current; }

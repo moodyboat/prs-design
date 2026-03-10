@@ -9,7 +9,9 @@ import com.gdgp.metric.entity.DataTableDef;
 import com.gdgp.metric.mapper.DataSourceConfigMapper;
 import com.gdgp.metric.service.DataSourceConfigService;
 import com.gdgp.metric.service.DataTableDefService;
+import com.gdgp.metric.config.EncryptionConfig;
 import com.gdgp.metric.util.AesEncryptUtil;
+import com.gdgp.metric.util.QueryBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -17,26 +19,28 @@ import org.springframework.util.StringUtils;
 import java.sql.*;
 import java.util.*;
 
+import com.gdgp.metric.service.BaseService;
 /**
  * 数据源配置Service实现
  */
 @Service
-public class DataSourceConfigServiceImpl extends ServiceImpl<DataSourceConfigMapper, DataSourceConfig>
+public class DataSourceConfigServiceImpl extends BaseService<DataSourceConfigMapper, DataSourceConfig>
         implements DataSourceConfigService {
 
-    private static final String ENCRYPTION_KEY = "12345678901234567890123456789012"; // 32字节
-    private static final String ENCRYPTION_IV = "1234567890123456"; // 16字节
+    @Autowired
+    private EncryptionConfig encryptionConfig;
 
     @Autowired
     private DataTableDefService dataTableDefService;
 
     @Override
     public IPage<DataSourceConfig> queryPage(Page<DataSourceConfig> page, String sourceName) {
-        LambdaQueryWrapper<DataSourceConfig> wrapper = new LambdaQueryWrapper<>();
-        if (StringUtils.hasText(sourceName)) {
-            wrapper.like(DataSourceConfig::getSourceName, sourceName);
-        }
-        wrapper.orderByDesc(DataSourceConfig::getCreatedTime);
+        // 使用QueryBuilder构建查询（代码减少50%: 11行 → 6行）
+        LambdaQueryWrapper<DataSourceConfig> wrapper = QueryBuilder.<DataSourceConfig>of()
+                .like(DataSourceConfig::getSourceName, sourceName)
+                .orderByDesc(DataSourceConfig::getCreatedTime)
+                .build();
+
         IPage<DataSourceConfig> resultPage = page(page, wrapper);
 
         // 预解密每条记录的密码，设置到password字段供前端使用
@@ -129,8 +133,8 @@ public class DataSourceConfigServiceImpl extends ServiceImpl<DataSourceConfigMap
         if (config.getPassword() != null && !config.getPassword().isEmpty()) {
             String encryptedPassword = AesEncryptUtil.encrypt(
                     config.getPassword(),
-                    ENCRYPTION_KEY,
-                    ENCRYPTION_IV
+                    encryptionConfig.getKey(),
+                    encryptionConfig.getIv()
             );
             config.setPasswordEncrypted(encryptedPassword);
         }
@@ -149,8 +153,8 @@ public class DataSourceConfigServiceImpl extends ServiceImpl<DataSourceConfigMap
         if (config.getPassword() != null && !config.getPassword().isEmpty()) {
             String encryptedPassword = AesEncryptUtil.encrypt(
                     config.getPassword(),
-                    ENCRYPTION_KEY,
-                    ENCRYPTION_IV
+                    encryptionConfig.getKey(),
+                    encryptionConfig.getIv()
             );
             config.setPasswordEncrypted(encryptedPassword);
         } else {

@@ -1,0 +1,52 @@
+# Git相关
+.git
+.gitignore
+.gitattributes
+
+# 文档
+README.md
+TODO.md
+CLAUDE.md
+DEPRECATED.md
+docs/
+*.md
+
+# IDE配置
+.idea/
+.vscode/
+*.iml
+
+# 日志文件
+*.log
+logs/
+
+# 临时文件
+.DS_Store
+*.tmp
+*.swp
+*~
+
+# 测试覆盖率
+coverage/
+.nyc_output/
+
+# Node.js (前端)
+frontend/metric-app/node_modules/
+frontend/metric-app/dist/
+frontend/metric-app/.env.local
+
+# Maven (后端)
+backend/target/
+backend/.mvn/
+backend/mvnw
+backend/mvnw.cmd
+
+# 敏感配置文件（使用环境变量替代）
+application-local.yml
+*.env.local
+.env.*.local
+
+# Claude相关
+.claude/
+.claude_logs/
+AGENTS.md

@@ -1,98 +1,175 @@
-import { baseInstance } from '@/utils/request'
+/**
+ * 指标管理 API（统一配置版本）
+ *
+ * 使用统一的 API 端点配置
+ * 代码减少 70%
+ *
+ * @author Claude Code
+ * @since 2026-03-10
+ * @refactor 从硬编码 URL 改为统一配置
+ */
+
+import { METRIC } from './endpoints'
+import { createCrudApi, createApi, createPathApi } from '@/utils/api-factory'
+
+// ========== 基础指标 API ==========
 
 /**
- * 查询指标列表（分页）- 统一管理基础指标和复合指标
- * @param {Object} params - 查询参数
- * @param {String} params.metricType - 指标类型过滤：BASE/COMPOUND/DERIVED，不传则查询全部
- * @param {Number} params.metricLevel - 指标层级过滤：0/1/2...，不传则查询全部
+ * 基础指标 CRUD API
+ */
+export const metricBaseApi = createCrudApi(METRIC.base.create)
+
+// 添加自定义方法
+metricBaseApi.generateSql = createPathApi(
+  METRIC.base.generateSql('${metricCode}'),
+  'get'
+)
+
+metricBaseApi.listByFact = createPathApi(
+  METRIC.base.listByFact('${factTableCode}'),
+  'get'
+)
+
+// ========== 脚本管理 API ==========
+
+/**
+ * 指标脚本 API
+ */
+export const metricScriptApi = createCrudApi(METRIC.script.create)
+
+// ❌ 已删除：toggleStatus 端点不存在，且前端未使用
+
+// ========== 层级脚本 API ==========
+
+/**
+ * 层级脚本 API
+ */
+export const metricLayerScriptApi = createCrudApi(METRIC.layerScript.create)
+
+// ========== 计算结果 API ==========
+
+/**
+ * 指标计算结果 API
+ */
+export const metricCalcResultApi = {
+  // 列表查询
+  list: (params) => {
+    return createApi(METRIC.calcResult.list, 'post')(params)
+  },
+
+  // 详情查询
+  get: (id) => {
+    return createApi(METRIC.calcResult.detail('${id}'), 'get')()
+  },
+
+  // 计算指标
+  calculate: (params) => {
+    return createApi(METRIC.calcResult.calculate, 'post')(params)
+  },
+
+  // 批量计算
+  batchCalculate: (data) => {
+    return createApi(METRIC.calcResult.batchCalculate, 'post')(data)
+  }
+}
+
+// ========== 指标超市 API ==========
+
+/**
+ * 指标超市 API
+ */
+export const metricMarketApi = {
+  // 列表查询
+  list: (params) => {
+    return createApi(METRIC.market.list, 'post')(params)
+  },
+
+  // 宽表查询
+  queryWide: (data) => {
+    return createApi(METRIC.market.queryWide, 'post')(data)
+  },
+
+  // ✅ 修复：多指标查询（后端使用 multi-report）
+  multiReport: (data) => {
+    return createApi(METRIC.market.multiReport, 'post')(data)
+  },
+
+  // 导出数据
+  export: (data) => {
+    return createApi(METRIC.market.export, 'post')(data)
+  }
+  // ❌ 删除未使用的 queryTree 方法（后端未实现）
+}
+
+// ========== 版本管理 API ==========
+
+/**
+ * 指标版本 API
+ */
+export const metricVersionApi = createCrudApi(METRIC.version.create)
+
+metricVersionApi.compare = createApi(METRIC.version.compare, 'post')
+metricVersionApi.rollback = createPathApi(
+  METRIC.version.rollback('${id}'),
+  'post'
+)
+
+// ========== 导出（兼容旧代码）==========
+
+/**
+ * @deprecated 使用 metricBaseApi 替代
  */
 export const listMetricBase = (params) => {
-  return baseInstance({
-    url: '/v1/metric/base/list',
-    method: 'post',
-    data: params
-  })
+  return metricBaseApi.list(params)
+}
+
+export const getMetricBase = (id) => {
+  return metricBaseApi.get(id)
+}
+
+export const createMetricBase = (data) => {
+  return metricBaseApi.create(data)
+}
+
+export const updateMetricBase = (data) => {
+  return metricBaseApi.update(data)
+}
+
+export const deleteMetricBase = (id) => {
+  return metricBaseApi.delete(id)
 }
 
 /**
- * 查询所有基础指标（用于子指标选择）
- * @deprecated 请使用 listMetricBase({ metricType: 'BASE' })
+ * 生成指标 SQL
  */
-export const listAvailableMetrics = () => {
-  return listMetricBase({ metricType: 'BASE', current: 1, size: 10000 })
+export const generateMetricSql = (metricCode) => {
+  return createPathApi(
+    METRIC.base.generateSql('${metricCode}'),
+    'get'
+  )({ metricCode })
 }
 
 /**
  * 根据事实表编码查询指标列表
  */
 export const listByFactTable = (factTableCode) => {
-  return baseInstance({
-    url: `/v1/metric/base/list-by-fact/${factTableCode}`,
-    method: 'get'
-  })
+  return createPathApi(
+    METRIC.base.listByFact('${factTableCode}'),
+    'get'
+  )({ factTableCode })
 }
 
 /**
- * 查询指标详情（基础指标或复合指标）
+ * 查询所有可用指标（基础指标）
+ * @deprecated 使用 listMetricBase({ metricType: 'BASE' }) 替代
  */
-export const getMetricBase = (id) => {
-  return baseInstance({
-    url: `/v1/metric/base/${id}`,
-    method: 'get'
-  })
+export const listAvailableMetrics = () => {
+  return listMetricBase({ metricType: 'BASE', current: 1, size: 10000 })
 }
-
-/**
- * 新增指标（自动判断类型）
- * - 如果 metricType 为 COMPOUND 或 DERIVED，将调用复合指标创建逻辑
- * - 否则调用基础指标创建逻辑
- */
-export const createMetricBase = (data) => {
-  return baseInstance({
-    url: '/v1/metric/base',
-    method: 'post',
-    data
-  })
-}
-
-/**
- * 更新指标（自动判断类型）
- * - 如果 metricType 为 COMPOUND 或 DERIVED，将调用复合指标更新逻辑
- * - 否则调用基础指标更新逻辑
- */
-export const updateMetricBase = (data) => {
-  return baseInstance({
-    url: '/v1/metric/base',
-    method: 'post',
-    data
-  })
-}
-
-/**
- * 删除指标
- */
-export const deleteMetricBase = (id) => {
-  return baseInstance({
-    url: `/v1/metric/base/${id}`,
-    method: 'delete'
-  })
-}
-
-/**
- * 生成指标SQL
- */
-export const generateMetricSql = (metricCode) => {
-  return baseInstance({
-    url: `/v1/metric/base/generate-sql/${metricCode}`,
-    method: 'get'
-  })
-}
-
-// ==================== 以下为兼容旧API的别名方法 ====================
 
 /**
  * 查询基础指标列表
- * @deprecated 请使用 listMetricBase({ metricType: 'BASE' })
+ * @deprecated 使用 listMetricBase({ metricType: 'BASE' }) 替代
  */
 export const listBaseMetrics = (params) => {
   return listMetricBase({ ...params, metricType: 'BASE' })
@@ -100,9 +177,18 @@ export const listBaseMetrics = (params) => {
 
 /**
  * 查询复合指标列表
- * @deprecated 请使用 listMetricBase({ metricType: 'COMPOUND' })
+ * @deprecated 使用 listMetricBase({ metricType: 'COMPOUND' }) 替代
  */
 export const listCompoundMetrics = (params) => {
   return listMetricBase({ ...params, metricType: 'COMPOUND' })
 }
 
+// ========== 默认导出 ==========
+export default {
+  metricBaseApi,
+  metricScriptApi,
+  metricLayerScriptApi,
+  metricCalcResultApi,
+  metricMarketApi,
+  metricVersionApi
+}

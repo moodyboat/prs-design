@@ -6,12 +6,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @TableName("metric_calc_result")
-public class MetricCalcResult {
+public class MetricCalcResult extends BaseEntity {
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
-
-    private String metricCode;
+        private String metricCode;
     private String metricName;
     private Integer metricLevel;
     private String metricType;
@@ -38,15 +35,8 @@ public class MetricCalcResult {
     private LocalDateTime calcTime;
     @TableField("data_source")
     private String dataSource;
-    private String createdBy;
-    private LocalDateTime createdTime;
-    @TableLogic
-    private Integer isDeleted;
-
-    // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public String getMetricCode() { return metricCode; }
+                // Getters and Setters
+        public String getMetricCode() { return metricCode; }
     public void setMetricCode(String metricCode) { this.metricCode = metricCode; }
     public String getMetricName() { return metricName; }
     public void setMetricName(String metricName) { this.metricName = metricName; }
@@ -74,10 +64,4 @@ public class MetricCalcResult {
     public void setCalcTime(LocalDateTime calcTime) { this.calcTime = calcTime; }
     public String getDataSource() { return dataSource; }
     public void setDataSource(String dataSource) { this.dataSource = dataSource; }
-    public String getCreatedBy() { return createdBy; }
-    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
-    public LocalDateTime getCreatedTime() { return createdTime; }
-    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
-    public Integer getIsDeleted() { return isDeleted; }
-    public void setIsDeleted(Integer isDeleted) { this.isDeleted = isDeleted; }
-}
+            }

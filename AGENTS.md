@@ -1,7 +1,7 @@
 <!-- gitnexus:start -->
 # GitNexus MCP
 
-This project is indexed by GitNexus as **prs-design** (3071 symbols, 6299 relationships, 143 execution flows).
+This project is indexed by GitNexus as **prs-design** (3414 symbols, 7427 relationships, 181 execution flows).
 
 ## Always Start Here
 

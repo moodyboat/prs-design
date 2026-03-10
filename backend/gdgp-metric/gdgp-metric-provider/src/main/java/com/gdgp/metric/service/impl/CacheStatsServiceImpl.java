@@ -6,6 +6,7 @@ import com.gdgp.metric.service.FieldMappingCacheService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.lang.management.ManagementFactory;
@@ -26,6 +27,12 @@ public class CacheStatsServiceImpl implements CacheStatsService {
     @Autowired
     private FieldMappingCacheService fieldMappingCacheService;
 
+    @Value("${spring.redis.host:localhost}")
+    private String redisHost;
+
+    @Value("${spring.redis.port:6379}")
+    private int redisPort;
+
     @Override
     public CacheStatsInfo getCacheStats() {
         logger.info("Getting cache statistics");
@@ -43,11 +50,11 @@ public class CacheStatsServiceImpl implements CacheStatsService {
         caffeineStats.setHitRate(0.0);
         stats.setCaffeineStats(caffeineStats);
 
-        // Redis统计（简化版 - 未配置）
+        // Redis统计（从配置读取）
         CacheStatsInfo.RedisStats redisStats = new CacheStatsInfo.RedisStats();
         redisStats.setConnected(false);
-        redisStats.setHost("localhost");
-        redisStats.setPort(6379);
+        redisStats.setHost(redisHost);
+        redisStats.setPort(redisPort);
         redisStats.setDatabase(0);
         stats.setRedisStats(redisStats);
 

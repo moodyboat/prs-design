@@ -25,6 +25,80 @@ open http://localhost:21050/doc.html                  # Swagger API documentatio
 
 ---
 
+## 🏗️ Architecture Overview (Updated 2026-03-10)
+
+### Project Structure
+
+```
+prs-design/
+├── backend/gdgp-metric/gdgp-metric-provider/  # Spring Boot后端（单模块）
+│   ├── src/main/java/com/gdgp/metric/
+│   │   ├── controller/    # 23个REST控制器
+│   │   ├── service/       # 业务逻辑层
+│   │   │   ├── BaseService.java (通用基类)
+│   │   │   └── impl/        # 24个Service实现
+│   │   ├── entity/        # JPA实体（全部继承BaseEntity）
+│   │   ├── mapper/        # MyBatis-Plus mappers
+│   │   ├── dto/           # 请求/响应DTO
+│   │   ├── vo/           # 视图对象
+│   │   ├── config/       # Spring配置
+│   │   ├── util/         # 工具类
+│   │   └── constants/   # 常量定义
+│   └── src/main/resources/
+│       ├── application.yml
+│       └── sql/schema/  # 数据库脚本
+│
+└── frontend/metric-app/   # Vue 3前端
+    ├── src/
+    │   ├── api/          # API层（统一配置）
+    │   │   └── endpoints.js  # ⭐ 统一API端点配置
+    │   ├── components/   # 可复用组件
+    │   │   └── common/     # ⭐ 通用组件库（StatusTag等）
+    │   ├── views/        # 页面组件
+    │   ├── stores/       # Pinia状态管理
+    │   ├── router/       # Vue Router配置
+    │   ├── utils/        # 工具函数
+    │   └── constants/    # 前端常量
+    └── docs/            # 前端文档
+```
+
+### Key Architectural Patterns
+
+**1. 配置驱动的SQL生成引擎**
+- 前端配置 → 保存到配置表 → 后端读取配置 → 动态生成SQL
+- 核心配置表：`dimension_relation`, `dim_table_def`, `dim_field_def`, `metric_base_info`
+- 维度脊（Dimension Spine）是动态生成的SQL子查询，不是物理表
+
+**2. 统一API架构**
+- 所有API通过 `src/api/endpoints.js` 集中管理
+- 支持参数化URL生成：`detail: (id) => \`/v1/resource/${id}\``
+- 通过 `metricType` 参数区分基础指标和复合指标
+
+**3. 字段用途类型系统（2026-03-10重构）**
+```java
+// 字段用途类型（String类型）
+field_usage_type:
+  - "维度" - 作为分析维度使用，必须有dimension_name
+  - "属性" - 作为属性字段使用，dimension_name为null
+  - null - 未选择状态
+
+// 数据一致性规则
+if ("维度".equals(fieldUsageType)) {
+    // dimensionName 必须有值
+} else {
+    // dimensionName 必须为null
+}
+```
+
+**4. Service层继承模式**
+- CRUD型Service：继承 `BaseService<Mapper, Entity>`
+- 工具型Service：可以不继承（如CacheStatsServiceImpl）
+- BaseService提供：自动填充、DTO转换、软删除过滤
+
+---
+
+---
+
 ## ⚠️ Critical Warnings - READ THIS FIRST
 
 ### 1. ServiceImpl Infinite Recursion (Most Critical)
@@ -47,6 +121,34 @@ public IPage<Entity> page(Page<Entity> page, LambdaQueryWrapper<Entity> wrapper)
 
 **Rule:** Applies to `page()`, `list()`, `getById()`, and all inherited IService methods.
 
+### 4. API Endpoint Configuration (CRITICAL - Updated 2026-03-10)
+**Symptom:** JavaScript error `TypeError: METRIC.version.rollback is not a function`
+
+**Always use function form for endpoints with parameters:**
+```javascript
+// ❌ WRONG - String form (cannot accept parameters)
+export const METRIC = {
+  version: {
+    rollback: `${API_VERSION}/metric/version/rollback`,
+    // This will fail when called as METRIC.version.rollback('${id}')
+  }
+}
+
+// ✅ CORRECT - Function form (accepts parameters)
+export const METRIC = {
+  version: {
+    rollback: (id) => `${API_VERSION}/metric/version/rollback/${id}`,
+    // Now METRIC.version.rollback('${id}') works correctly
+  }
+}
+```
+
+**Pattern:**
+- Static URLs (no parameters): `create: '/v1/resource'`
+- Dynamic URLs (with parameters): `detail: (id) => '/v1/resource/${id}'`
+
+---
+
 ### 2. MyBatis-Plus Conditional Filters with Null
 **Symptom:** Query returns empty results even though database has records
 
@@ -60,19 +162,77 @@ if (name != null && !name.isEmpty()) {
 }
 ```
 
-### 3. Entity Timestamp Fields Required
+### 3. Entity Timestamp Fields Required (Updated 2026-03-10)
 **Symptom:** API 500 error, MyBatis-Plus mapping failure
 
-**All entities must include timestamp fields (no BaseEntity class):**
+**All entities must extend BaseEntity (v2.0.0架构):**
 ```java
 @TableName("table_name")
-public class EntityName {
+public class EntityName extends BaseEntity {  // ✅ 继承BaseEntity
     // ... business fields ...
-    private LocalDateTime createdTime;  // ✅ Required
-    private LocalDateTime updatedTime;  // ✅ Required
-    private Integer isDeleted;          // ✅ Required (logic delete)
+    // 不需要手动定义：createdTime, updatedTime, createdBy, updatedBy, isDeleted
+    // 这些字段已由BaseEntity提供
 }
 ```
+
+**BaseEntity提供的公共字段：**
+```java
+public abstract class BaseEntity {
+    @TableId(type = IdType.AUTO)
+    protected Long id;
+
+    @TableField(fill = FieldFill.INSERT)  // 自动填充
+    protected String createdBy;
+
+    @TableField(fill = FieldFill.INSERT)  // 自动填充
+    protected LocalDateTime createdTime;
+
+    @TableField(fill = FieldFill.UPDATE)  // 自动填充
+    protected String updatedBy;
+
+    @TableField(fill = FieldFill.UPDATE)  // 自动填充
+    protected LocalDateTime updatedTime;
+
+    @TableLogic  // 逻辑删除
+    protected Integer isDeleted;
+}
+```
+
+**Service层自动填充机制：**
+```java
+// ✅ 正确：继承BaseService，自动填充字段
+public class SomeServiceImpl extends BaseService<SomeMapper, SomeEntity> {
+
+    public boolean save(SomeEntity entity) {
+        // BaseService会自动填充：
+        // - createdBy = UserContext.getCurrentUsername()
+        // - createdTime = LocalDateTime.now()
+        // - isDeleted = 0
+        return super.save(entity);  // 自动填充生效
+    }
+
+    public boolean updateById(SomeEntity entity) {
+        // BaseService会自动填充：
+        // - updatedBy = UserContext.getCurrentUsername()
+        // - updatedTime = LocalDateTime.now()
+        return super.updateById(entity);  // 自动填充生效
+    }
+}
+
+// ❌ 错误：手动设置字段
+public boolean save(SomeEntity entity) {
+    entity.setCreatedBy("admin");  // 不要手动设置！
+    entity.setCreatedTime(LocalDateTime.now());  // 不要手动设置！
+    return baseMapper.insert(entity);
+}
+```
+
+**关键改进（v2.0.0）：**
+- ✅ 所有Entity继承BaseEntity
+- ✅ 所有Service继承BaseService
+- ✅ 自动填充createdBy/updatedBy/createdTime/updatedTime
+- ✅ 移除了22处硬编码setCreatedBy/setUpdatedBy
+- ✅ 移除了4处@Lazy循环依赖
 
 ### 4. 🔥 NEVER Modify Unused Code (IRON RULE)
 **Symptom:** "Fixed" code has no effect, problem still exists
@@ -568,35 +728,112 @@ prs-design/
 
 ---
 
-## 🔒 Backend Architecture Pattern
+## 🔒 Backend Architecture Pattern (Updated 2026-03-10)
 
 **Standard Layered Architecture:** Entity → Mapper → Service → Controller
 
-**Entity Pattern:**
-- Each entity defines its own `createdTime`, `updatedTime`, `isDeleted` fields
-- NO inheritance from BaseEntity class (causes issues)
-- Use `@TableName` annotation for table mapping
+**Entity Pattern (v2.0.0重构):**
+- ✅ All entities extend `BaseEntity` class
+- ✅ BaseEntity contains: id, createdBy, createdTime, updatedBy, updatedTime, isDeleted
+- ✅ Uses MyBatis-Plus `@TableLogic` for soft delete
+- ✅ Uses `@FieldFill` for auto-fill
+- ✅ No need to manually define audit fields in each entity
 
-**Service Pattern:**
-- Service interface extends `IService<T>`
-- ServiceImpl extends `ServiceImpl<Mapper, Entity>` implements Service
-- ⚠️ **CRITICAL**: Never override inherited methods and call `this.method()` (infinite recursion)
-- Only add custom methods in Service interface
-
-**Query Wrapper Pattern:**
+**Example Entity:**
 ```java
-// Always check null/empty before conditional filters
+@TableName("metric_base_info")
+public class MetricBaseInfo extends BaseEntity {  // ✅ 继承BaseEntity
+    private String metricCode;
+    private String metricName;
+    // 业务字段...
+    // createdTime, updatedTime等已由BaseEntity提供
+}
+```
+
+**Service Pattern (v2.0.0重构):**
+- ✅ ServiceImpl extends `BaseService<Mapper, Entity>` implements Service
+- ✅ BaseService auto-fills: createdBy, updatedBy, createdTime, updatedTime
+- ✅ Supports Entity ↔ DTO ↔ VO conversion
+- ⚠️ **CRITICAL**: Never override inherited methods and call `this.method()` (infinite recursion)
+- ⚠️ **CRITICAL**: Call `super.save()` and `super.updateById()` to enable auto-fill
+
+**Service Inheritance Example:**
+```java
+// ✅ 正确的Service实现
+@Service
+public class MetricBaseInfoServiceImpl extends BaseService<MetricBaseInfoMapper, MetricBaseInfo>
+        implements MetricBaseInfoService {
+
+    // 不需要重写save()，BaseService会自动填充字段
+    // 如果需要自定义逻辑，调用super.save()
+    public boolean createWithValidation(MetricBaseInfo entity) {
+        validate(entity);
+        return super.save(entity);  // 自动填充createdBy/createdTime
+    }
+}
+```
+
+**Query Wrapper Pattern (v2.0.0重构):**
+```java
+// ✅ 推荐：使用QueryBuilder（自动处理null值）
+import com.gdgp.metric.util.QueryBuilder;
+
+LambdaQueryWrapper<Entity> wrapper = QueryBuilder.of()
+    .like(Entity::getName, name)  // 自动判断null
+    .eq(Entity::getType, type)    // 自动判断null
+    .eq(Entity::getIsDeleted, 0)
+    .orderByDesc(Entity::getCreatedTime)
+    .build();  // 代码减少42%
+
+// ❌ 不推荐：手动判断null值（代码重复）
 LambdaQueryWrapper<Entity> wrapper = new LambdaQueryWrapper<>();
 if (StringUtils.hasText(name)) {
     wrapper.like(Entity::getName, name);
 }
+if (type != null) {
+    wrapper.eq(Entity::getType, type);
+}
 wrapper.eq(Entity::getIsDeleted, 0);
+wrapper.orderByDesc(Entity::getCreatedTime);
 ```
 
 **DTO Pattern:**
 - Request DTOs: Validate and encapsulate API input parameters
 - Response DTOs: Structure API responses with proper field naming
 - Located in `dto/` package
+
+**Event-Driven Pattern (v2.0.10新增):**
+- Service之间使用Spring Events解耦
+- 消除循环依赖（移除了4处@Lazy）
+- 事件类：`MetricCreatedEvent`, `MetricUpdatedEvent`, `MetricDeletedEvent`
+- 监听器：`MetricEventListener`
+
+**Example Event-Driven:**
+```java
+// ✅ 发布事件（解耦）
+@Service
+public class MetricBaseInfoServiceImpl extends BaseService<...> {
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
+
+    public boolean save(MetricBaseInfo entity) {
+        super.save(entity);
+        // 发布事件，不直接依赖MetricScriptService
+        eventPublisher.publishEvent(new MetricCreatedEvent(this, entity.getMetricCode()));
+        return true;
+    }
+}
+
+// ✅ 监听事件（解耦）
+@Component
+public class MetricEventListener {
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void handleMetricCreated(MetricCreatedEvent event) {
+        // 自动生成SQL脚本
+        scriptService.generate(event.getMetricCode());
+    }
+}
+```
 
 ---
 
@@ -970,7 +1207,7 @@ Tab 2: 维度列表查询 (Dimension List Query) ⭐ 新增功能
 <!-- gitnexus:start -->
 # GitNexus MCP
 
-This project is indexed by GitNexus as **prs-design** (3071 symbols, 6299 relationships, 143 execution flows).
+This project is indexed by GitNexus as **prs-design** (3414 symbols, 7427 relationships, 181 execution flows).
 
 ## Always Start Here
 
@@ -990,6 +1227,7 @@ This project is indexed by GitNexus as **prs-design** (3071 symbols, 6299 relati
 | Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
 | Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
 | Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
+
 <!-- gitnexus:end -->
 
 **Last Updated**: 2026-03-09

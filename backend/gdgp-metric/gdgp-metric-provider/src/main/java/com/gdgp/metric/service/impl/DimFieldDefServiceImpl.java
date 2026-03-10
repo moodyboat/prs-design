@@ -15,11 +15,12 @@ import org.springframework.stereotype.Service;
 
 import java.io.Serializable;
 
+import com.gdgp.metric.service.BaseService;
 /**
  * 维度字段服务实现
  */
 @Service
-public class DimFieldDefServiceImpl extends ServiceImpl<DimFieldDefMapper, DimFieldDef>
+public class DimFieldDefServiceImpl extends BaseService<DimFieldDefMapper, DimFieldDef>
         implements DimFieldDefService {
 
     private static final Logger logger = LoggerFactory.getLogger(DimFieldDefServiceImpl.class);

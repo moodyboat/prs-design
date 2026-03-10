@@ -4,12 +4,9 @@ import com.baomidou.mybatisplus.annotation.*;
 import java.time.LocalDateTime;
 
 @TableName("data_table_def")
-public class DataTableDef {
+public class DataTableDef extends BaseEntity {
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
-
-    private String tableCode;
+        private String tableCode;
     private String tableName;
     private String tableComment;
     private Long sourceId;
@@ -18,18 +15,8 @@ public class DataTableDef {
     private transient String sourceName;
 
     private Integer isActive;
-    private String createdBy;
-    private LocalDateTime createdTime;
-    private String updatedBy;
-    private LocalDateTime updatedTime;
-    @TableLogic
-    private Integer isDeleted;
-
-    // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
-    public String getTableCode() { return tableCode; }
+                        // Getters and Setters
+        public String getTableCode() { return tableCode; }
     public void setTableCode(String tableCode) { this.tableCode = tableCode; }
 
     public String getTableName() { return tableName; }
@@ -47,22 +34,7 @@ public class DataTableDef {
     public Integer getIsActive() { return isActive; }
     public void setIsActive(Integer isActive) { this.isActive = isActive; }
 
-    public String getCreatedBy() { return createdBy; }
-    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
-
-    public LocalDateTime getCreatedTime() { return createdTime; }
-    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
-
-    public String getUpdatedBy() { return updatedBy; }
-    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
-
-    public LocalDateTime getUpdatedTime() { return updatedTime; }
-    public void setUpdatedTime(LocalDateTime updatedTime) { this.updatedTime = updatedTime; }
-
-    public Integer getIsDeleted() { return isDeleted; }
-    public void setIsDeleted(Integer isDeleted) { this.isDeleted = isDeleted; }
-
-    // Pagination fields (not mapped to database)
+                        // Pagination fields (not mapped to database)
     @TableField(exist = false)
     private Long current;
 

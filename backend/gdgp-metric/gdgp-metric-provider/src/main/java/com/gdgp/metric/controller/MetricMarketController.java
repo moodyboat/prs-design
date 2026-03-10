@@ -51,16 +51,18 @@ public class MetricMarketController {
      * 查询指标列表（用于选择器）
      */
     @ApiOperation(value = "查询指标列表", notes = "支持关键词搜索和类型过滤，用于指标选择器")
-    @PostMapping("/list")
+    @GetMapping("/list")
     public IPage<MetricBaseInfo> listMetrics(
-            @ApiParam(value = "查询请求参数", required = true)
-            @Valid @RequestBody MetricQueryRequest request) {
-        log.info("Querying metrics with request: {}", request);
-        Page<MetricBaseInfo> page = new Page<>(request.getCurrent(), request.getSize());
+            @RequestParam(defaultValue = "1") Integer current,
+            @RequestParam(defaultValue = "10") Integer size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String metricType) {
+        log.info("Querying metrics with keyword={}, metricType={}", keyword, metricType);
+        Page<MetricBaseInfo> page = new Page<>(current, size);
         IPage<MetricBaseInfo> result = metricBaseInfoService.queryPage(
                 page,
-                request.getKeyword(),
-                request.getMetricType()
+                keyword,
+                metricType
         );
         log.info("Found {} metrics", result.getRecords().size());
         return result;

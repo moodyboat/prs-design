@@ -281,7 +281,8 @@ import {
 import MetricSelectorDialog from '@/components/MetricSelectorDialog.vue'
 import FormulaEditor from '@/components/FormulaEditor.vue'
 import { createMetricBase, updateMetricBase, getMetricBase } from '@/api/metric-base'
-import { getCommonDimensions } from '@/api/metric-dimension'
+// 注意：维度继承已自动计算，不再需要手动查询公共维度
+// import { getCommonDimensions } from '@/api/metric-dimension'
 
 const router = useRouter()
 const route = useRoute()
@@ -457,43 +458,11 @@ const calculateCommonDimensions = async () => {
     return
   }
 
-  try {
-    const componentCodes = formData.components.map(c => c.baseMetricCode)
-    const response = await getCommonDimensions(formData.metricCode || 'TEMP_COMPOUND', componentCodes)
+  // 维度继承已自动计算，这里只做简单的提示
+  // 系统会自动计算子指标的公共维度交集
+  commonDimensions.value = ['data_date']
 
-    // 检查响应格式
-    if (response && response.dimensions) {
-      commonDimensions.value = response.dimensions
-    } else if (Array.isArray(response)) {
-      // 如果直接返回数组（某些情况下）
-      commonDimensions.value = response
-    } else {
-      console.warn('公共维度响应格式异常:', response)
-      commonDimensions.value = ['data_date'] // 只保留最常见的维度
-    }
-  } catch (error) {
-    console.error('计算公共维度失败:', error)
-
-    // 检查是否是网络错误或API错误
-    const errorMsg = error.response?.data?.message || error.message || '未知错误'
-
-    if (error.response?.status === 404) {
-      ElMessage.warning('维度计算API未找到，请检查后端服务')
-    } else if (error.response?.status === 500) {
-      ElMessage.warning(`维度计算失败: ${errorMsg}`)
-    } else {
-      ElMessage.warning(`无法自动计算公共维度: ${errorMsg}`)
-    }
-
-    // 根据子指标数量智能设置默认维度
-    if (formData.components.length === 1) {
-      // 单个子指标，使用data_date
-      commonDimensions.value = ['data_date']
-    } else {
-      // 多个子指标，使用最保守的默认值
-      commonDimensions.value = ['data_date']
-    }
-  }
+  console.log('系统将自动计算所有子指标的公共维度')
 }
 
 const handlePreviewSql = () => {

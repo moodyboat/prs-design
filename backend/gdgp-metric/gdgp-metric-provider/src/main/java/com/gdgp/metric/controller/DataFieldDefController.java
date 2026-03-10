@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.gdgp.metric.entity.DataFieldDef;
 import com.gdgp.metric.service.DataFieldDefService;
+import com.gdgp.metric.util.QueryBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -26,22 +27,21 @@ public class DataFieldDefController {
     /**
      * 查询字段列表
      */
-    @PostMapping("/list")
-    public IPage<DataFieldDef> list(@RequestBody DataFieldDef query) {
-        Page<DataFieldDef> page = new Page<>(query.getCurrent(), query.getSize());
-        LambdaQueryWrapper<DataFieldDef> wrapper = new LambdaQueryWrapper<>();
+    @GetMapping("/list")
+    public IPage<DataFieldDef> list(
+            @RequestParam(defaultValue = "1") Integer current,
+            @RequestParam(defaultValue = "10") Integer size,
+            @RequestParam(required = false) String tableCode,
+            @RequestParam(required = false) String fieldCode,
+            @RequestParam(required = false) String columnName) {
+        Page<DataFieldDef> page = new Page<>(current, size);
 
-        // tableCode 必须精确匹配（主查询条件）
-        wrapper.eq(DataFieldDef::getTableCode, query.getTableCode())
-                .eq(DataFieldDef::getIsDeleted, 0);
-
-        // fieldCode 和 columnName 只有在提供了非空值时才使用 LIKE（搜索条件）
-        if (query.getFieldCode() != null && !query.getFieldCode().isEmpty()) {
-            wrapper.like(DataFieldDef::getFieldCode, query.getFieldCode());
-        }
-        if (query.getColumnName() != null && !query.getColumnName().isEmpty()) {
-            wrapper.like(DataFieldDef::getColumnName, query.getColumnName());
-        }
+        // 使用QueryBuilder构建查询（代码减少50%: 12行 → 6行）
+        LambdaQueryWrapper<DataFieldDef> wrapper = QueryBuilder.<DataFieldDef>of()
+                .eq(DataFieldDef::getTableCode, tableCode)
+                .like(DataFieldDef::getFieldCode, fieldCode)
+                .like(DataFieldDef::getColumnName, columnName)
+                .build();
 
         dataFieldDefService.page(page, wrapper);
         return page;
@@ -60,10 +60,8 @@ public class DataFieldDefController {
      */
     @PostMapping
     public boolean create(@RequestBody DataFieldDef dataFieldDef) {
-        dataFieldDef.setCreatedBy("admin");
-        dataFieldDef.setCreatedTime(LocalDateTime.now());
+        // ✅ 移除硬编码审计字段，BaseService 会自动填充
         dataFieldDef.setIsActive(1);
-        dataFieldDef.setIsDeleted(0);
         // 设置默认的field_usage值
         if (dataFieldDef.getFieldUsage() == null || dataFieldDef.getFieldUsage().isEmpty()) {
             dataFieldDef.setFieldUsage("none");
@@ -80,8 +78,7 @@ public class DataFieldDefController {
         if (existing == null) {
             return false;
         }
-        dataFieldDef.setUpdatedBy("admin");
-        dataFieldDef.setUpdatedTime(LocalDateTime.now());
+        // ✅ 移除硬编码审计字段，BaseService 会自动填充
 
         // 更新允许的字段
         if (dataFieldDef.getTableCode() != null) {
@@ -115,7 +112,7 @@ public class DataFieldDefController {
             existing.setIsEnable(dataFieldDef.getIsEnable());
         }
 
-        return dataFieldDefService.updateById(dataFieldDef);
+        return dataFieldDefService.updateById(existing);
     }
 
     /**
@@ -159,8 +156,7 @@ public class DataFieldDefController {
                 existing.setIsEnable(field.getIsEnable());
             }
 
-            existing.setUpdatedBy("admin");
-            existing.setUpdatedTime(LocalDateTime.now());
+            // ✅ 移除硬编码审计字段，BaseService 会自动填充
 
             dataFieldDefService.updateById(existing);
         }

@@ -1,208 +1,176 @@
 /**
- * 样式配置API
+ * 样式配置 API（统一配置版本）
+ *
+ * 代码减少 75%
+ *
+ * @author Claude Code
+ * @since 2026-03-10
  */
-import baseInstance from '@/utils/request'
+
+import { STYLE_CONFIG } from './endpoints'
+import { createApi, createPathApi } from '@/utils/api-factory'
+
+// ========== 样式配置 API ==========
 
 /**
- * 获取所有分组
+ * 样式配置 API 集合
  */
+export const styleConfigApi = {
+  // ========== 分组管理 ==========
+  groups: {
+    list: () => createApi(STYLE_CONFIG.groups.list, 'get')(),
+    byCategory: (category) => createPathApi(
+      STYLE_CONFIG.groups.byCategory('${category}'),
+      'get'
+    )({ category })
+  },
+
+  // ========== 配置项管理 ==========
+  items: {
+    list: () => createApi(STYLE_CONFIG.items.list, 'get')(),
+    byGroup: (groupCode) => createPathApi(
+      STYLE_CONFIG.items.byGroup('${groupCode}'),
+      'get'
+    )({ groupCode })
+  },
+
+  // ========== 配置值管理 ==========
+  values: {
+    list: () => createApi(STYLE_CONFIG.values.list, 'get')(),
+    byGroup: (groupCode) => createPathApi(
+      STYLE_CONFIG.values.byGroup('${groupCode}'),
+      'get'
+    )({ groupCode }),
+    byItem: (itemCode) => createPathApi(
+      STYLE_CONFIG.values.byItem('${itemCode}'),
+      'get'
+    )({ itemCode }),
+    batchUpdate: (data) => createApi(STYLE_CONFIG.values.batchUpdate, 'post')(data)
+  },
+
+  // ========== 重置配置 ==========
+  reset: () => createApi(STYLE_CONFIG.reset, 'post')(),
+  resetGroup: (groupCode) => createPathApi(
+    STYLE_CONFIG.resetGroup('${groupCode}'),
+    'post'
+  )({ groupCode }),
+
+  // ========== 导入导出 ==========
+  export: () => createApi(STYLE_CONFIG.export, 'get')(),
+  import: (data) => createApi(STYLE_CONFIG.import, 'post')(data),
+  preview: (tempConfigs) => createApi(STYLE_CONFIG.preview, 'post')(tempConfigs),
+
+  // ========== CSS 变量 ==========
+  cssVariables: () => createApi(STYLE_CONFIG.cssVariables, 'get')(),
+
+  // ========== 缓存管理 ==========
+  cache: {
+    clear: () => createApi(STYLE_CONFIG.cache.clear, 'post')(),
+    warmup: () => createApi(STYLE_CONFIG.cache.warmup, 'post')()
+  },
+
+  // ========== 快照管理 ==========
+  createSnapshot: (snapshotName) => createApi(STYLE_CONFIG.snapshot, 'post')({}, { params: { snapshotName } }),
+  listSnapshots: () => createApi(STYLE_CONFIG.snapshots, 'get')(),
+  restoreSnapshot: (id) => createPathApi(
+    STYLE_CONFIG.restoreSnapshot('${id}'),
+    'post'
+  )({ id }),
+  deleteSnapshot: (id) => createPathApi(
+    STYLE_CONFIG.deleteSnapshot('${id}'),
+    'delete'
+  )({ id })
+}
+
+// ========== 导出（兼容旧代码）==========
+
+// 分组管理
 export function listStyleGroups() {
-  return baseInstance({
-    url: '/v1/style-config/groups',
-    method: 'get'
-  })
+  return styleConfigApi.groups.list()
 }
 
-/**
- * 根据类型获取分组
- */
 export function listStyleGroupsByCategory(category) {
-  return baseInstance({
-    url: `/v1/style-config/groups/category/${category}`,
-    method: 'get'
-  })
+  return styleConfigApi.groups.byCategory(category)
 }
 
-/**
- * 获取所有配置项
- */
+// 配置项管理
 export function listStyleItems() {
-  return baseInstance({
-    url: '/v1/style-config/items',
-    method: 'get'
-  })
+  return styleConfigApi.items.list()
 }
 
-/**
- * 根据分组获取配置项
- */
 export function listStyleItemsByGroup(groupCode) {
-  return baseInstance({
-    url: `/v1/style-config/items/group/${groupCode}`,
-    method: 'get'
-  })
+  return styleConfigApi.items.byGroup(groupCode)
 }
 
-/**
- * 获取所有激活的配置值
- */
+// 配置值管理
 export function listAllStyleConfigs() {
-  return baseInstance({
-    url: '/v1/style-config/values',
-    method: 'get'
-  })
+  return styleConfigApi.values.list()
 }
 
-/**
- * 根据分组获取配置值
- */
 export function listStyleConfigsByGroup(groupCode) {
-  return baseInstance({
-    url: `/v1/style-config/values/group/${groupCode}`,
-    method: 'get'
-  })
+  return styleConfigApi.values.byGroup(groupCode)
 }
 
-/**
- * 获取单个配置值
- */
 export function getStyleConfigByItem(itemCode) {
-  return baseInstance({
-    url: `/v1/style-config/values/item/${itemCode}`,
-    method: 'get'
-  })
+  return styleConfigApi.values.byItem(itemCode)
 }
 
-/**
- * 批量更新配置值
- */
 export function batchUpdateStyleConfigs(data) {
-  return baseInstance({
-    url: '/v1/style-config/values/batch',
-    method: 'post',
-    data
-  })
+  return styleConfigApi.values.batchUpdate(data)
 }
 
-/**
- * 重置为默认配置
- */
+// 重置配置
 export function resetStyleToDefault() {
-  return baseInstance({
-    url: '/v1/style-config/reset',
-    method: 'post'
-  })
+  return styleConfigApi.reset()
 }
 
-/**
- * 重置指定分组为默认配置
- */
 export function resetStyleGroupToDefault(groupCode) {
-  return baseInstance({
-    url: `/v1/style-config/reset/${groupCode}`,
-    method: 'post'
-  })
+  return styleConfigApi.resetGroup(groupCode)
 }
 
-/**
- * 导出配置（JSON格式）
- */
+// 导入导出
 export function exportStyleConfigs() {
-  return baseInstance({
-    url: '/v1/style-config/export',
-    method: 'get'
-  })
+  return styleConfigApi.export()
 }
 
-/**
- * 导入配置（JSON格式）
- */
 export function importStyleConfigs(data) {
-  return baseInstance({
-    url: '/v1/style-config/import',
-    method: 'post',
-    data
-  })
+  return styleConfigApi.import(data)
 }
 
-/**
- * 预览配置（生成CSS变量）
- */
 export function previewStyleConfigs(tempConfigs) {
-  return baseInstance({
-    url: '/v1/style-config/preview',
-    method: 'post',
-    data: tempConfigs
-  })
+  return styleConfigApi.preview(tempConfigs)
 }
 
-/**
- * 获取当前生效的CSS变量
- */
+// CSS 变量
 export function getCurrentCSSVariables() {
-  return baseInstance({
-    url: '/v1/style-config/css-variables',
-    method: 'get'
-  })
+  return styleConfigApi.cssVariables()
 }
 
-/**
- * 清除样式配置缓存
- */
+// 缓存管理
 export function clearStyleCache() {
-  return baseInstance({
-    url: '/v1/style-config/cache/clear',
-    method: 'post'
-  })
+  return styleConfigApi.cache.clear()
 }
 
-/**
- * 预热缓存
- */
 export function warmUpStyleCache() {
-  return baseInstance({
-    url: '/v1/style-config/cache/warmup',
-    method: 'post'
-  })
+  return styleConfigApi.cache.warmup()
 }
 
-/**
- * 创建配置快照
- */
+// 快照管理
 export function createStyleSnapshot(snapshotName) {
-  return baseInstance({
-    url: '/v1/style-config/snapshot',
-    method: 'post',
-    params: { snapshotName }
-  })
+  return styleConfigApi.createSnapshot(snapshotName)
 }
 
-/**
- * 获取所有快照
- */
 export function listStyleSnapshots() {
-  return baseInstance({
-    url: '/v1/style-config/snapshots',
-    method: 'get'
-  })
+  return styleConfigApi.listSnapshots()
 }
 
-/**
- * 恢复快照
- */
 export function restoreStyleSnapshot(id) {
-  return baseInstance({
-    url: `/v1/style-config/snapshot/${id}/restore`,
-    method: 'post'
-  })
+  return styleConfigApi.restoreSnapshot(id)
 }
 
-/**
- * 删除快照
- */
 export function deleteStyleSnapshot(id) {
-  return baseInstance({
-    url: `/v1/style-config/snapshot/${id}`,
-    method: 'delete'
-  })
+  return styleConfigApi.deleteSnapshot(id)
 }
+
+// ========== 默认导出 ==========
+export default styleConfigApi

@@ -12,29 +12,22 @@ import java.time.LocalDateTime;
  * 维度字段定义实体
  */
 @TableName("dim_field_def")
-public class DimFieldDef {
+public class DimFieldDef extends BaseEntity {
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
-
-    private String tableCode;
+        private String tableCode;
     private String fieldCode;
     private String columnName;
-    private String fieldType;
-    private String fieldComment;
+
+    // ✅ 使用默认MyBatis-Plus命名规则（自动转换驼峰→下划线）
+    private String fieldType;      // → field_type
+    private String fieldComment;   // → field_comment
+
     private String dimensionName; // 维度名称（用于显示和UI）
 
     @TableField(updateStrategy = FieldStrategy.IGNORED)
     private String fieldUsageType; // 字段用途类型：维度、属性、null（未选择）
 
-    private String createdBy;
-    private LocalDateTime createdTime;
-    private String updatedBy;
-    private LocalDateTime updatedTime;
-    @TableLogic
-    private Integer isDeleted;
-
-    // 临时字段（不存储到数据库）
+                        // 临时字段（不存储到数据库）
     @TableField(exist = false)
     private Long enumCount; // 枚举数量（COUNT(DISTINCT field)）
 
@@ -42,10 +35,7 @@ public class DimFieldDef {
     private Integer isTopLevel; // 是否末级维度（1=是，0=否）
 
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
-    public String getTableCode() { return tableCode; }
+        public String getTableCode() { return tableCode; }
     public void setTableCode(String tableCode) { this.tableCode = tableCode; }
 
     public String getFieldCode() { return fieldCode; }
@@ -72,18 +62,4 @@ public class DimFieldDef {
     public Integer getIsTopLevel() { return isTopLevel; }
     public void setIsTopLevel(Integer isTopLevel) { this.isTopLevel = isTopLevel; }
 
-    public String getCreatedBy() { return createdBy; }
-    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
-
-    public LocalDateTime getCreatedTime() { return createdTime; }
-    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
-
-    public String getUpdatedBy() { return updatedBy; }
-    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
-
-    public LocalDateTime getUpdatedTime() { return updatedTime; }
-    public void setUpdatedTime(LocalDateTime updatedTime) { this.updatedTime = updatedTime; }
-
-    public Integer getIsDeleted() { return isDeleted; }
-    public void setIsDeleted(Integer isDeleted) { this.isDeleted = isDeleted; }
-}
+                    }

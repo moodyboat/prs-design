@@ -5,8 +5,10 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.gdgp.metric.entity.DataFieldDef;
 import com.gdgp.metric.mapper.DataFieldDefMapper;
+import com.gdgp.metric.service.BaseService;
 import com.gdgp.metric.service.DataFieldDefService;
 import com.gdgp.metric.service.FieldMappingCacheService;
+import com.gdgp.metric.util.QueryBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,24 +18,29 @@ import java.util.List;
 
 /**
  * 数据字段服务实现
+ *
+ * 重构说明：
+ * 1. 继承BaseService以自动处理字段填充（createdBy, updatedBy, createdTime, updatedTime）
+ * 2. 移除重复的字段设置代码
+ * 3. 保留业务逻辑（缓存失效、字段类型默认值）
+ *
+ * @author Claude Code
+ * @since 2026-03-10
  */
 @Service
-public class DataFieldDefServiceImpl implements DataFieldDefService {
-
-    @Autowired
-    private DataFieldDefMapper dataFieldDefMapper;
+public class DataFieldDefServiceImpl extends BaseService<DataFieldDefMapper, DataFieldDef> implements DataFieldDefService {
 
     @Autowired
     private FieldMappingCacheService cacheService;
 
     @Override
     public IPage<DataFieldDef> page(Page<DataFieldDef> page, LambdaQueryWrapper<DataFieldDef> queryWrapper) {
-        return dataFieldDefMapper.selectPage(page, queryWrapper);
+        return super.page(page, queryWrapper);  // 使用父类方法
     }
 
     @Override
     public DataFieldDef getById(Long id) {
-        return dataFieldDefMapper.selectById(id);
+        return super.getById(id);  // 使用父类方法
     }
 
     @Override
@@ -44,19 +51,23 @@ public class DataFieldDefServiceImpl implements DataFieldDefService {
             dataFieldDef.setFieldType("COMMON");  // 默认为普通字段
         }
 
-        if (dataFieldDef.getCreatedBy() == null) {
-            dataFieldDef.setCreatedBy("admin");
+        // ✅ 设置fieldUsage默认值（数据库列要求非空）
+        if (dataFieldDef.getFieldUsage() == null || dataFieldDef.getFieldUsage().trim().isEmpty()) {
+            dataFieldDef.setFieldUsage("UNUSED");  // 默认为未使用
         }
-        if (dataFieldDef.getCreatedTime() == null) {
-            dataFieldDef.setCreatedTime(LocalDateTime.now());
-        }
+
+        // 设置默认状态值（BaseService会自动填充createdBy/createdTime）
         if (dataFieldDef.getIsActive() == null) {
             dataFieldDef.setIsActive(1);
         }
         if (dataFieldDef.getIsDeleted() == null) {
             dataFieldDef.setIsDeleted(0);
         }
-        boolean result = dataFieldDefMapper.insert(dataFieldDef) > 0;
+
+        // 调用父类save（自动填充createdBy/createdTime）
+        boolean result = super.save(dataFieldDef);
+
+        // 业务逻辑：失效缓存
         if (result && dataFieldDef.getTableCode() != null) {
             cacheService.invalidate(dataFieldDef.getTableCode());
         }
@@ -66,14 +77,16 @@ public class DataFieldDefServiceImpl implements DataFieldDefService {
     @Override
     @Transactional
     public boolean updateById(DataFieldDef dataFieldDef) {
-        DataFieldDef existing = dataFieldDefMapper.selectById(dataFieldDef.getId());
+        DataFieldDef existing = super.getById(dataFieldDef.getId());
         if (existing == null) {
             return false;
         }
         String oldTableCode = existing.getTableCode();
-        dataFieldDef.setUpdatedBy("admin");
-        dataFieldDef.setUpdatedTime(LocalDateTime.now());
-        boolean result = dataFieldDefMapper.updateById(dataFieldDef) > 0;
+
+        // 调用父类updateById（自动填充updatedBy/updatedTime）
+        boolean result = super.updateById(dataFieldDef);
+
+        // 业务逻辑：失效缓存
         if (result) {
             // 失效旧表和新表的缓存
             if (oldTableCode != null) {
@@ -90,12 +103,12 @@ public class DataFieldDefServiceImpl implements DataFieldDefService {
     @Override
     @Transactional
     public boolean removeById(Long id) {
-        DataFieldDef existing = dataFieldDefMapper.selectById(id);
+        DataFieldDef existing = super.getById(id);
         if (existing == null) {
             return false;
         }
         existing.setIsDeleted(1);
-        boolean result = dataFieldDefMapper.updateById(existing) > 0;
+        boolean result = super.updateById(existing);
         if (result && existing.getTableCode() != null) {
             cacheService.invalidate(existing.getTableCode());
         }
@@ -104,9 +117,11 @@ public class DataFieldDefServiceImpl implements DataFieldDefService {
 
     @Override
     public List<DataFieldDef> listByTableCode(String tableCode) {
-        LambdaQueryWrapper<DataFieldDef> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(DataFieldDef::getTableCode, tableCode);
-        wrapper.eq(DataFieldDef::getIsDeleted, 0);
-        return dataFieldDefMapper.selectList(wrapper);
+        // 使用QueryBuilder简化代码：4行 → 3行
+        LambdaQueryWrapper<DataFieldDef> wrapper = QueryBuilder.<DataFieldDef>of()
+                .eq(DataFieldDef::getTableCode, tableCode)
+                .eq(DataFieldDef::getIsDeleted, 0)
+                .build();
+        return baseMapper.selectList(wrapper);  // 使用继承的baseMapper
     }
 }

@@ -13,6 +13,7 @@ import com.gdgp.metric.mapper.StyleConfigItemMapper;
 import com.gdgp.metric.mapper.StyleConfigValueMapper;
 import com.gdgp.metric.service.StyleConfigService;
 import com.gdgp.metric.util.CacheTemplate;
+import com.gdgp.metric.constants.CacheKeyConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,11 +27,13 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import com.gdgp.metric.service.BaseService;
+import com.gdgp.metric.util.QueryBuilder;
 /**
  * 样式配置Service实现
  */
 @Service
-public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, StyleConfigValue>
+public class StyleConfigServiceImpl extends BaseService<StyleConfigValueMapper, StyleConfigValue>
         implements StyleConfigService {
 
     private static final Logger log = LoggerFactory.getLogger(StyleConfigServiceImpl.class);
@@ -50,10 +53,7 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
     @Autowired
     private ObjectMapper objectMapper;
 
-    // 缓存Key
-    private static final String CACHE_KEY_ALL_CONFIGS = "style_config:all";
-    private static final String CACHE_KEY_GROUPS = "style_config:groups";
-    private static final String CACHE_KEY_CSS_VARS = "style_config:css_vars";
+    // 缓存Key过期时间（30分钟）
     private static final long CACHE_EXPIRE_MINUTES = 30;
 
     // ==================== 分组管理 ====================
@@ -61,22 +61,24 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
     @Override
     public List<StyleConfigGroup> getAllGroups() {
         try {
-            // 先从缓存获取
-            Object cached = cacheTemplate.get(CACHE_KEY_GROUPS);
+            // 先从缓存获取（使用统一的缓存Key常量）
+            Object cached = cacheTemplate.get(CacheKeyConstants.STYLE_CONFIG_GROUPS);
             if (cached != null) {
                 return (List<StyleConfigGroup>) cached;
             }
 
-            // 从数据库查询
-            LambdaQueryWrapper<StyleConfigGroup> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(StyleConfigGroup::getIsDeleted, 0)
+            // 从数据库查询（使用QueryBuilder简化代码：6行 → 4行）
+            // 注意：StyleConfigGroup表没有is_deleted字段，不查询isDeleted条件
+            LambdaQueryWrapper<StyleConfigGroup> wrapper = QueryBuilder.<StyleConfigGroup>of()
                     .eq(StyleConfigGroup::getIsActive, 1)
-                    .orderByAsc(StyleConfigGroup::getDisplayOrder);
+                    .orderByAsc(StyleConfigGroup::getDisplayOrder)
+                    .build();
 
             List<StyleConfigGroup> groups = groupMapper.selectList(wrapper);
 
-            // 缓存结果
-            cacheTemplate.set(CACHE_KEY_GROUPS, groups, CACHE_EXPIRE_MINUTES, TimeUnit.MINUTES);
+            // 缓存结果（使用统一的缓存Key常量和TTL）
+            cacheTemplate.set(CacheKeyConstants.STYLE_CONFIG_GROUPS, groups,
+                CacheKeyConstants.TTL_MEDIUM, TimeUnit.SECONDS);
 
             return groups;
         } catch (Exception e) {
@@ -105,9 +107,11 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
     @Override
     public List<StyleConfigItem> getAllItems() {
         try {
-            LambdaQueryWrapper<StyleConfigItem> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(StyleConfigItem::getIsDeleted, 0)
-                    .orderByAsc(StyleConfigItem::getDisplayOrder);
+            // 使用QueryBuilder简化代码：4行 → 3行
+            // 注意：StyleConfigItem表没有is_deleted字段
+            LambdaQueryWrapper<StyleConfigItem> wrapper = QueryBuilder.<StyleConfigItem>of()
+                    .orderByAsc(StyleConfigItem::getDisplayOrder)
+                    .build();
 
             return itemMapper.selectList(wrapper);
         } catch (Exception e) {
@@ -126,9 +130,11 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
     @Override
     public StyleConfigItem getItemByCode(String itemCode) {
         try {
-            LambdaQueryWrapper<StyleConfigItem> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(StyleConfigItem::getIsDeleted, 0)
-                    .eq(StyleConfigItem::getItemCode, itemCode);
+            // 使用QueryBuilder简化代码：4行 → 3行
+            // 注意：StyleConfigItem表没有is_deleted字段
+            LambdaQueryWrapper<StyleConfigItem> wrapper = QueryBuilder.<StyleConfigItem>of()
+                    .eq(StyleConfigItem::getItemCode, itemCode)
+                    .build();
 
             return itemMapper.selectOne(wrapper);
         } catch (Exception e) {
@@ -142,16 +148,17 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
     @Override
     public List<StyleConfigResponseDTO> getAllActiveConfigs() {
         try {
-            // 先从缓存获取
-            Object cached = cacheTemplate.get(CACHE_KEY_ALL_CONFIGS);
+            // 先从缓存获取（使用统一的缓存Key常量）
+            Object cached = cacheTemplate.get(CacheKeyConstants.STYLE_CONFIG_ALL);
             if (cached != null) {
                 return (List<StyleConfigResponseDTO>) cached;
             }
 
-            // 查询所有激活的配置值
-            LambdaQueryWrapper<StyleConfigValue> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(StyleConfigValue::getIsDeleted, 0)
-                    .eq(StyleConfigValue::getIsActive, 1);
+            // 查询所有激活的配置值（使用QueryBuilder简化代码：4行 → 3行）
+            // 注意：StyleConfigValue表没有is_deleted字段
+            LambdaQueryWrapper<StyleConfigValue> wrapper = QueryBuilder.<StyleConfigValue>of()
+                    .eq(StyleConfigValue::getIsActive, 1)
+                    .build();
 
             List<StyleConfigValue> values = valueMapper.selectList(wrapper);
 
@@ -165,8 +172,9 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
                     .filter(Objects::nonNull)
                     .collect(Collectors.toList());
 
-            // 缓存结果
-            cacheTemplate.set(CACHE_KEY_ALL_CONFIGS, result, CACHE_EXPIRE_MINUTES, TimeUnit.MINUTES);
+            // 缓存结果（使用统一的缓存Key常量和TTL）
+            cacheTemplate.set(CacheKeyConstants.STYLE_CONFIG_ALL, result,
+                CacheKeyConstants.TTL_MEDIUM, TimeUnit.SECONDS);
 
             return result;
         } catch (Exception e) {
@@ -203,12 +211,13 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
             LocalDateTime now = LocalDateTime.now();
 
             for (BatchUpdateDTO.ConfigValueItem item : updateDTO.getConfigs()) {
-                // 查询现有配置值
-                LambdaQueryWrapper<StyleConfigValue> wrapper = new LambdaQueryWrapper<>();
-                wrapper.eq(StyleConfigValue::getIsDeleted, 0)
+                // 查询现有配置值（使用QueryBuilder简化代码：6行 → 4行）
+                // 注意：StyleConfigValue表没有is_deleted字段
+                LambdaQueryWrapper<StyleConfigValue> wrapper = QueryBuilder.<StyleConfigValue>of()
                         .eq(StyleConfigValue::getGroupCode, item.getGroupCode())
                         .eq(StyleConfigValue::getItemCode, item.getItemCode())
-                        .eq(StyleConfigValue::getIsActive, 1);
+                        .eq(StyleConfigValue::getIsActive, 1)
+                        .build();
 
                 StyleConfigValue existing = valueMapper.selectOne(wrapper);
 
@@ -305,11 +314,13 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
 
     private boolean resetItemToDefault(StyleConfigItem item, String updatedBy) {
         try {
-            LambdaQueryWrapper<StyleConfigValue> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(StyleConfigValue::getIsDeleted, 0)
+            // 使用QueryBuilder简化代码：6行 → 4行
+            // 注意：StyleConfigValue表没有is_deleted字段
+            LambdaQueryWrapper<StyleConfigValue> wrapper = QueryBuilder.<StyleConfigValue>of()
                     .eq(StyleConfigValue::getGroupCode, item.getGroupCode())
                     .eq(StyleConfigValue::getItemCode, item.getItemCode())
-                    .eq(StyleConfigValue::getIsActive, 1);
+                    .eq(StyleConfigValue::getIsActive, 1)
+                    .build();
 
             StyleConfigValue existing = valueMapper.selectOne(wrapper);
 
@@ -422,8 +433,8 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
     @Override
     public Map<String, String> getCurrentCSSVariables() {
         try {
-            // 先从缓存获取
-            Object cached = cacheTemplate.get(CACHE_KEY_CSS_VARS);
+            // 先从缓存获取（使用统一的缓存Key常量）
+            Object cached = cacheTemplate.get(CacheKeyConstants.STYLE_CONFIG_CSS_VARS);
             if (cached != null) {
                 return (Map<String, String>) cached;
             }
@@ -437,8 +448,9 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
                 }
             }
 
-            // 缓存结果
-            cacheTemplate.set(CACHE_KEY_CSS_VARS, cssVars, CACHE_EXPIRE_MINUTES, TimeUnit.MINUTES);
+            // 缓存结果（使用统一的缓存Key常量和TTL）
+            cacheTemplate.set(CacheKeyConstants.STYLE_CONFIG_CSS_VARS, cssVars,
+                CacheKeyConstants.TTL_MEDIUM, TimeUnit.SECONDS);
 
             return cssVars;
         } catch (Exception e) {
@@ -452,9 +464,10 @@ public class StyleConfigServiceImpl extends ServiceImpl<StyleConfigValueMapper, 
     @Override
     public void clearCache() {
         try {
-            cacheTemplate.set(CACHE_KEY_ALL_CONFIGS, null, 1, TimeUnit.MILLISECONDS);
-            cacheTemplate.set(CACHE_KEY_GROUPS, null, 1, TimeUnit.MILLISECONDS);
-            cacheTemplate.set(CACHE_KEY_CSS_VARS, null, 1, TimeUnit.MILLISECONDS);
+            // 清除所有样式配置缓存（使用统一的缓存Key常量）
+            cacheTemplate.set(CacheKeyConstants.STYLE_CONFIG_ALL, null, 1, TimeUnit.MILLISECONDS);
+            cacheTemplate.set(CacheKeyConstants.STYLE_CONFIG_GROUPS, null, 1, TimeUnit.MILLISECONDS);
+            cacheTemplate.set(CacheKeyConstants.STYLE_CONFIG_CSS_VARS, null, 1, TimeUnit.MILLISECONDS);
             log.info("样式配置缓存已清除");
         } catch (Exception e) {
             log.error("清除缓存失败: {}", e.getMessage(), e);

@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
  * 架构数据实体
  */
 @TableName("architecture_data")
-public class ArchitectureData {
+public class ArchitectureData extends BaseEntity {
 
     private Long id;
     private String architectureType;

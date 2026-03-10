@@ -54,7 +54,7 @@ public class MetricLayerScriptController {
     /**
      * 层级脚本列表
      */
-    @PostMapping("/list")
+    @GetMapping("/list")
     public IPage<MetricLayerScript> list(
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,

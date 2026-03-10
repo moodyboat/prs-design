@@ -9,11 +9,12 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+import com.gdgp.metric.service.BaseService;
 /**
  * 层级脚本服务实现
  */
 @Service
-public class MetricLayerScriptServiceImpl extends ServiceImpl<MetricLayerScriptMapper, MetricLayerScript>
+public class MetricLayerScriptServiceImpl extends BaseService<MetricLayerScriptMapper, MetricLayerScript>
         implements MetricLayerScriptService {
 
     @Override

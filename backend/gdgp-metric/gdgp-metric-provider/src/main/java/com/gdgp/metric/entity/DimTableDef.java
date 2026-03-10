@@ -10,10 +10,7 @@ import java.time.LocalDateTime;
  * 维度表定义实体
  */
 @TableName("dim_table_def")
-public class DimTableDef {
-
-    @TableId(type = IdType.AUTO)
-    private Long id;
+public class DimTableDef extends BaseEntity {
 
     private String tableCode;
     private String tableName;
@@ -24,17 +21,7 @@ public class DimTableDef {
     // 数据源名称（非数据库字段，用于显示）
     private transient String sourceName;
 
-    private String createdBy;
-    private LocalDateTime createdTime;
-    private String updatedBy;
-    private LocalDateTime updatedTime;
-    @TableLogic
-    private Integer isDeleted;
-
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
     public String getTableCode() { return tableCode; }
     public void setTableCode(String tableCode) { this.tableCode = tableCode; }
 
@@ -52,19 +39,4 @@ public class DimTableDef {
 
     public String getSourceName() { return sourceName; }
     public void setSourceName(String sourceName) { this.sourceName = sourceName; }
-
-    public String getCreatedBy() { return createdBy; }
-    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
-
-    public LocalDateTime getCreatedTime() { return createdTime; }
-    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
-
-    public String getUpdatedBy() { return updatedBy; }
-    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
-
-    public LocalDateTime getUpdatedTime() { return updatedTime; }
-    public void setUpdatedTime(LocalDateTime updatedTime) { this.updatedTime = updatedTime; }
-
-    public Integer getIsDeleted() { return isDeleted; }
-    public void setIsDeleted(Integer isDeleted) { this.isDeleted = isDeleted; }
 }

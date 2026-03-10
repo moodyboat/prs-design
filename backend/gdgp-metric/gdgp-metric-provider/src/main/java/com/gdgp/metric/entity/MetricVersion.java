@@ -15,11 +15,7 @@ import java.time.LocalDateTime;
  */
 @TableName("metric_version")
 @ApiModel(description = "指标版本管理")
-public class MetricVersion {
-
-    @ApiModelProperty(value = "主键ID")
-    @TableId(type = IdType.AUTO)
-    private Long id;
+public class MetricVersion extends BaseEntity {
 
     @ApiModelProperty(value = "指标编码")
     private String metricCode;
@@ -87,19 +83,7 @@ public class MetricVersion {
     @ApiModelProperty(value = "是否当前版本（0-否, 1-是）")
     private Integer isCurrent;
 
-    @ApiModelProperty(value = "创建时间")
-    private LocalDateTime createdTime;
-
-    @ApiModelProperty(value = "更新时间")
-    private LocalDateTime updatedTime;
-
-    @ApiModelProperty(value = "逻辑删除（0-未删除, 1-已删除）")
-    private Integer isDeleted;
-
     // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
     public String getMetricCode() { return metricCode; }
     public void setMetricCode(String metricCode) { this.metricCode = metricCode; }
 
@@ -166,12 +150,4 @@ public class MetricVersion {
     public Integer getIsCurrent() { return isCurrent; }
     public void setIsCurrent(Integer isCurrent) { this.isCurrent = isCurrent; }
 
-    public LocalDateTime getCreatedTime() { return createdTime; }
-    public void setCreatedTime(LocalDateTime createdTime) { this.createdTime = createdTime; }
-
-    public LocalDateTime getUpdatedTime() { return updatedTime; }
-    public void setUpdatedTime(LocalDateTime updatedTime) { this.updatedTime = updatedTime; }
-
-    public Integer getIsDeleted() { return isDeleted; }
-    public void setIsDeleted(Integer isDeleted) { this.isDeleted = isDeleted; }
-}
+            }

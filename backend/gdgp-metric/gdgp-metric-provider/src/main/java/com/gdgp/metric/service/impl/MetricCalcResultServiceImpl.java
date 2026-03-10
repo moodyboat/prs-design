@@ -11,9 +11,9 @@ import com.gdgp.metric.util.DataSourceUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -29,11 +29,37 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.gdgp.metric.service.BaseService;
 @Service
-public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMapper, MetricCalcResult>
+public class MetricCalcResultServiceImpl extends BaseService<MetricCalcResultMapper, MetricCalcResult>
         implements MetricCalcResultService {
 
     private static final Logger log = LoggerFactory.getLogger(MetricCalcResultServiceImpl.class);
+
+    /**
+     * 非维度字段列表（硬编码常量，避免重复定义）
+     * 这些字段不属于维度数据，在构建 dimension_values JSON 时需要排除
+     */
+    private static final List<String> NON_DIMENSION_FIELDS = List.of(
+        "metric_value",       // 度量值
+        "metric_code",        // 指标编码
+        "metric_name",        // 指标名称
+        "metric_level",       // 指标层级
+        "metric_type",        // 指标类型
+        "formula_expression", // 公式表达式
+        "component_metric_ids", // 子指标ID列表
+        "etl_date",           // ETL日期
+        "dimension_hash",     // 维度哈希
+        "calc_time",          // 计算时间
+        "calc_batch_no",      // 计算批次号
+        "data_source",        // 数据源
+        "id",                 // 主键ID
+        "created_by",         // 审计字段
+        "created_time",       // 审计字段
+        "updated_by",         // 审计字段
+        "updated_time",       // 审计字段
+        "is_deleted"          // 逻辑删除标记
+    );
 
     @Autowired
     private MetricBaseInfoService metricService;
@@ -41,14 +67,17 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
     @Autowired
     private DataSourceConfigService dataSourceService;
 
-    @Lazy
     @Autowired
     private ScriptGenerationService scriptGenerationService;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
-    @Transactional
+    // 注意：此方法不使用 @Transactional 注解
+    // 原因：调用的 calculate() 方法使用手动事务管理
     public boolean batchCalculate(List<String> metricCodes) {
         boolean allSuccess = true;
         for (String metricCode : metricCodes) {
@@ -64,6 +93,7 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean calculate(String metricCode, String etlDate) {
         Connection conn = null;
         PreparedStatement stmt = null;
@@ -120,8 +150,8 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
                     dsConfig.getPort(),
                     dsConfig.getDatabaseName());
             conn = DataSourceUtil.getConnection(jdbcUrl, dsConfig.getUsername(), password);
-            conn.setAutoCommit(false);  // Disable autocommit for transaction control
-            log.info("✅ 数据库连接建立成功，autocommit=false");
+            // 注意：不使用setAutoCommit(false)，让Spring的@Transactional管理事务
+            log.info("✅ 数据库连接建立成功");
 
             // 7. 替换参数并执行SQL
             String dateStr = dataDate.toString();
@@ -204,25 +234,8 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
                     String columnName = metaData.getColumnName(i);
                     Object value = rs.getObject(i);
 
-                    // 跳过非维度字段（移除data_date检查，因为表中没有此列）
-                    if (!columnName.equalsIgnoreCase("metric_value") &&
-                        !columnName.equals("id") &&
-                        !columnName.equals("metric_code") &&
-                        !columnName.equals("metric_name") &&
-                        !columnName.equals("metric_level") &&
-                        !columnName.equals("metric_type") &&
-                        !columnName.equals("formula_expression") &&
-                        !columnName.equals("component_metric_ids") &&
-                        !columnName.equals("etl_date") &&
-                        !columnName.equals("dimension_hash") &&
-                        !columnName.equals("calc_time") &&
-                        !columnName.equals("calc_batch_no") &&
-                        !columnName.equals("data_source") &&
-                        !columnName.equals("created_by") &&
-                        !columnName.equals("created_time") &&
-                        !columnName.equals("updated_by") &&
-                        !columnName.equals("updated_time") &&
-                        !columnName.equals("is_deleted")) {
+                    // 跳过非维度字段（使用常量列表，避免重复硬编码）
+                    if (!NON_DIMENSION_FIELDS.contains(columnName.toLowerCase())) {
                         dimValues.put(columnName, value);
                     }
                 }
@@ -231,11 +244,12 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
                 // 获取度量值
                 BigDecimal metricValue = rs.getBigDecimal("metric_value");
                 if (metricValue == null && metaData.getColumnCount() > 0) {
-                    // 如果没有metric_value列，尝试获取最后一个数值列
+                    // 如果没有metric_value列，尝试获取最后一个非维度数值列
                     for (int i = metaData.getColumnCount(); i >= 1; i--) {
                         String columnName = metaData.getColumnName(i);
-                        // 移除data_date检查，因为表中没有此列
-                        if (!dimValues.containsKey(columnName)) {
+                        // 跳过维度字段（已经在dimValues中的字段）和非维度字段
+                        if (!dimValues.containsKey(columnName) &&
+                            !NON_DIMENSION_FIELDS.contains(columnName.toLowerCase())) {
                             metricValue = rs.getBigDecimal(i);
                             break;
                         }
@@ -246,32 +260,23 @@ public class MetricCalcResultServiceImpl extends ServiceImpl<MetricCalcResultMap
                 result.setCalcTime(LocalDateTime.now());
                 result.setCalcBatchNo("BATCH_" + System.currentTimeMillis());
                 result.setDataSource(dsConfig.getSourceCode());
-                result.setCreatedBy("system");
-                result.setCreatedTime(LocalDateTime.now());
-                result.setIsDeleted(0);
+                // ✅ 移除硬编码审计字段（数据已通过 INSERT 语句插入，包含这些字段）
+                // 注意：这些字段由 SQL INSERT 语句自动填充
 
                 // Data is already inserted by the INSERT statement above, no need to save again
                 // save(result);  // This would try to insert duplicate data
                 count++;
             }
 
-            // Commit the transaction
-            conn.commit();
-            log.info("✅ 事务提交成功");
+            // Spring @Transactional会自动提交事务
+            log.info("✅ 事务将由Spring自动提交");
 
             log.info("指标计算成功: {}, 日期: {}, 记录数: {}", metricCode, dataDate, count);
             return true;
 
         } catch (Exception e) {
-            // Rollback on error
-            if (conn != null) {
-                try {
-                    conn.rollback();
-                    System.err.println("⚠️  事务已回滚");
-                } catch (SQLException ex) {
-                    System.err.println("❌ 回滚失败: " + ex.getMessage());
-                }
-            }
+            // Spring @Transactional会自动回滚事务
+            log.error("❌ 指标计算失败: {}, 错误: {}", metricCode, e.getMessage(), e);
             throw new RuntimeException("指标计算失败: " + metricCode + ", 错误: " + e.getMessage(), e);
         } finally {
             // 释放资源

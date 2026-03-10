@@ -89,9 +89,7 @@ public class ScriptGenerationServiceImpl implements ScriptGenerationService {
                 script.setScriptType("AUTO");
                 script.setBatchCode(batchCode);
                 script.setIsActive(1);
-                script.setCreatedBy("system");
-                script.setCreatedTime(LocalDateTime.now());
-                script.setIsDeleted(0);
+                // ✅ 移除硬编码审计字段，BaseService 会自动填充
 
                 scriptService.save(script);
             } catch (Exception e) {
@@ -116,9 +114,7 @@ public class ScriptGenerationServiceImpl implements ScriptGenerationService {
         }
         layerScript.setGenerationBatch(batchCode);
         layerScript.setIsActive(1);
-        layerScript.setCreatedBy("system");
-        layerScript.setCreatedTime(LocalDateTime.now());
-        layerScript.setIsDeleted(0);
+        // ✅ 移除硬编码审计字段，BaseService 会自动填充
 
         layerScriptService.save(layerScript);
 

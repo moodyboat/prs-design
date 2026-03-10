@@ -1,0 +1,1 @@
+../../../backend/gdgp-metric/gdgp-metric-provider/src/main/resources/sql/schema/init-database.sql

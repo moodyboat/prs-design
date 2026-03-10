@@ -2,11 +2,11 @@ package com.gdgp.metric.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.gdgp.metric.converter.DimTableDefVoConverter;
 import com.gdgp.metric.dto.DimensionFieldDto;
-import com.gdgp.metric.entity.DataSourceConfig;
 import com.gdgp.metric.entity.DimTableDef;
 import com.gdgp.metric.service.DimTableDefService;
-import com.gdgp.metric.service.DataSourceConfigService;
+import com.gdgp.metric.vo.dimension.DimTableDefVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,10 +23,10 @@ public class DimTableDefController {
     private DimTableDefService dimTableDefService;
 
     @Autowired
-    private DataSourceConfigService dataSourceConfigService;
+    private DimTableDefVoConverter dimTableDefVoConverter;
 
     @GetMapping("/list")
-    public IPage<DimTableDef> list(
+    public IPage<DimTableDefVO> list(
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,
             @RequestParam(required = false) String tableCode,
@@ -34,19 +34,14 @@ public class DimTableDefController {
             @RequestParam(required = false) String tableComment,
             @RequestParam(required = false) String tableType) {
         Page<DimTableDef> page = new Page<>(current, size);
-        return dimTableDefService.queryPage(page, tableCode, tableName, tableComment, tableType);
+        IPage<DimTableDef> entityPage = dimTableDefService.queryPage(page, tableCode, tableName, tableComment, tableType);
+        return dimTableDefVoConverter.toVoPage(entityPage);
     }
 
     @GetMapping("/{id}")
-    public DimTableDef getById(@PathVariable Long id) {
+    public DimTableDefVO getById(@PathVariable Long id) {
         DimTableDef tableDef = dimTableDefService.getById(id);
-        if (tableDef != null && tableDef.getSourceId() != null) {
-            DataSourceConfig config = dataSourceConfigService.getById(tableDef.getSourceId());
-            if (config != null) {
-                tableDef.setSourceName(config.getSourceName());
-            }
-        }
-        return tableDef;
+        return dimTableDefVoConverter.toVo(tableDef);
     }
 
     @GetMapping("/preview/{id}")

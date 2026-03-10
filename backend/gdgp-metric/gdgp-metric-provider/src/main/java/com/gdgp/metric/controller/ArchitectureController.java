@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
@@ -17,12 +18,17 @@ import java.util.Map;
 /**
  * 架构扫描与可视化Controller
  *
+ * <p><b>开发环境专用</b> - 此Controller仅在spring.profiles.active=dev时启用</p>
+ *
  * 提供两类数据源API：
  * 1. /graph系列：直接从Neo4j图数据库查询（推荐使用）
- * 2. /data系列：从MySQL关系数据库查询扫描结果（兼容旧版）
+ * 2. /data系列：从MySQL关系数据库查询扫描结果（兼容旧版，已废弃）
+ *
+ * <p>⚠️ 警告：生产环境请确保spring.profiles.active不包含dev</p>
  */
 @RestController
 @RequestMapping("/v1/system/architecture")
+@Profile("dev")
 public class ArchitectureController {
 
     private static final Logger logger = LoggerFactory.getLogger(ArchitectureController.class);

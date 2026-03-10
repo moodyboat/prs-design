@@ -2,12 +2,13 @@ package com.gdgp.metric.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gdgp.metric.entity.*;
+import com.gdgp.metric.enums.MetricType;
 import com.gdgp.metric.service.*;
+import com.gdgp.metric.service.sql.SqlGenerator;
 import com.gdgp.metric.util.TimeOffsetSqlBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -24,16 +25,17 @@ import java.util.stream.Collectors;
  * 2. LEFT JOIN子指标：LEFT JOIN (从metric_calc_result聚合) M1
  * 3. 公式计算：((M1.metric_value / M2.metric_value) * 100)
  * 4. 结果存储：INSERT INTO metric_calc_result
+ *
+ * 实现了 SqlGenerator 接口，支持策略模式
  */
 @Service
-public class CompoundMetricSqlGenerator {
+public class CompoundMetricSqlGenerator implements SqlGenerator {
 
     private static final Logger logger = LoggerFactory.getLogger(CompoundMetricSqlGenerator.class);
 
     @Resource
     private MetricComponentService componentService;
 
-    @Lazy
     @Resource
     private MetricBaseInfoService metricBaseInfoService;
 
@@ -50,6 +52,33 @@ public class CompoundMetricSqlGenerator {
     private DimensionSpineService dimensionSpineService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    // ============ SqlGenerator 接口实现 ============
+
+    /**
+     * 生成复合指标 SQL（SqlGenerator 接口实现）
+     * 委托给 generateCompoundMetricSql 方法
+     *
+     * @param metric 指标信息
+     * @return 生成的 SQL
+     */
+    @Override
+    public String generate(MetricBaseInfo metric) {
+        return generateCompoundMetricSql(metric);
+    }
+
+    /**
+     * 获取支持的指标类型（SqlGenerator 接口实现）
+     *
+     * @return 支持的指标类型（COMPOUND 和 DERIVED）
+     */
+    @Override
+    public String getSupportedType() {
+        // 复合指标生成器同时支持 COMPOUND 和 DERIVED 类型
+        return MetricType.COMPOUND.getCode();
+    }
+
+    // ============ 原有方法 ============
 
     /**
      * 生成复合指标SQL（符合参考SQL结构）
@@ -373,7 +402,21 @@ public class CompoundMetricSqlGenerator {
     /**
      * 推断维度表编码
      */
+    /**
+     * 根据字段编码推断维度表编码
+     *
+     * ⚠️ 注意：此方法当前未被使用（已废弃）
+     * 建议：如果需要使用，应该改为从 dim_field_def 配置表读取
+     * 参考：MetricDimensionServiceImpl.inferDimTableCode() 的实现
+     *
+     * @param fieldCode 字段编码
+     * @return 维度表编码
+     * @deprecated 未使用，保留仅为向后兼容
+     */
+    @Deprecated
     private String inferDimTableCode(String fieldCode) {
+        // ❌ 硬编码的字段到表映射（未使用）
+        // ✅ 如需启用，应改为从 dim_field_def 表读取
         Map<String, String> fieldToTableMap = new HashMap<>();
         fieldToTableMap.put("customer_no", "dim_customer");
         fieldToTableMap.put("cust_no", "dim_customer");

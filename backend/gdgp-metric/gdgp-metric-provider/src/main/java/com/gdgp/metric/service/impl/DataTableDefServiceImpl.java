@@ -13,6 +13,7 @@ import com.gdgp.metric.mapper.DataSourceConfigMapper;
 import com.gdgp.metric.mapper.DataFieldDefMapper;
 import com.gdgp.metric.mapper.DimFieldDefMapper;
 import com.gdgp.metric.service.DataTableDefService;
+import com.gdgp.metric.service.DataFieldDefService;  // ✅ 新增
 import com.gdgp.metric.util.AesEncryptUtil;
 import com.gdgp.metric.util.DataSourceUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,8 +24,9 @@ import java.sql.*;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import com.gdgp.metric.service.BaseService;
 @Service
-public class DataTableDefServiceImpl extends ServiceImpl<DataTableDefMapper, DataTableDef>
+public class DataTableDefServiceImpl extends BaseService<DataTableDefMapper, DataTableDef>
         implements DataTableDefService {
 
     @Autowired
@@ -32,6 +34,9 @@ public class DataTableDefServiceImpl extends ServiceImpl<DataTableDefMapper, Dat
 
     @Autowired
     private DataFieldDefMapper dataFieldDefMapper;
+
+    @Autowired
+    private DataFieldDefService dataFieldDefService;  // ✅ 新增：使用 Service 以支持自动填充
 
     @Autowired
     private DimFieldDefMapper dimFieldDefMapper;
@@ -56,31 +61,20 @@ public class DataTableDefServiceImpl extends ServiceImpl<DataTableDefMapper, Dat
     @Override
     @Transactional
     public boolean save(DataTableDef dataTableDef) {
-        if (dataTableDef.getCreatedBy() == null) {
-            dataTableDef.setCreatedBy("admin");
-        }
-        if (dataTableDef.getCreatedTime() == null) {
-            dataTableDef.setCreatedTime(LocalDateTime.now());
-        }
+        // 移除硬编码，让BaseService自动填充createdBy/createdTime
         if (dataTableDef.getIsActive() == null) {
             dataTableDef.setIsActive(1);
         }
-        if (dataTableDef.getIsDeleted() == null) {
-            dataTableDef.setIsDeleted(0);
-        }
-        return baseMapper.insert(dataTableDef) > 0;
+        // 调用super.save()让BaseService自动填充字段
+        return super.save(dataTableDef);
     }
 
     @Override
     @Transactional
     public boolean updateById(DataTableDef dataTableDef) {
-        DataTableDef existing = baseMapper.selectById(dataTableDef.getId());
-        if (existing == null) {
-            return false;
-        }
-        dataTableDef.setUpdatedBy("admin");
-        dataTableDef.setUpdatedTime(LocalDateTime.now());
-        return baseMapper.updateById(dataTableDef) > 0;
+        // 移除硬编码，让BaseService自动填充updatedBy/updatedTime
+        // 调用super.updateById()让BaseService自动填充字段
+        return super.updateById(dataTableDef);
     }
 
     @Override
@@ -183,11 +177,9 @@ public class DataTableDefServiceImpl extends ServiceImpl<DataTableDefMapper, Dat
                         fieldDef.setDisplayOrder(0);
                         fieldDef.setIsEnable(1);
                         fieldDef.setIsActive(1);
-                        fieldDef.setCreatedBy("system");
-                        fieldDef.setCreatedTime(LocalDateTime.now());
-                        fieldDef.setIsDeleted(0);
+                        // ✅ 移除硬编码审计字段，Service 会自动填充
 
-                        dataFieldDefMapper.insert(fieldDef);
+                        dataFieldDefService.save(fieldDef);
                         createdCount++;
                     }
                 }

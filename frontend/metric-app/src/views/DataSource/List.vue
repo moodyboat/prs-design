@@ -29,8 +29,8 @@
         <el-table-column prop="username" label="用户名" min-width="110" />
         <el-table-column label="状态" width="90" align="center">
           <template #default="scope">
-            <el-tag :type="scope.row.isActive === 1 ? 'success' : 'info'">
-              {{ scope.row.isActive === 1 ? '激活' : '未激活' }}
+            <el-tag :type="scope.row.status === 'ACTIVE' ? 'success' : 'info'">
+              {{ scope.row.statusName || '未激活' }}
             </el-tag>
           </template>
         </el-table-column>

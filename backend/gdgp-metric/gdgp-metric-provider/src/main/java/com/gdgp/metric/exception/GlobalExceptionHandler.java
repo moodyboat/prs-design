@@ -3,22 +3,25 @@ package com.gdgp.metric.exception;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.validation.ConstraintViolation;
 import javax.validation.ConstraintViolationException;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
  * 全局异常处理器
- * 统一处理所有Controller抛出的异常，返回一致的错误格式
+ * <p>
+ * 统一处理所有异常，避免每个Controller都重复try-catch
+ *
+ * @author Claude Code
+ * @since 2026-03-10
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -26,133 +29,91 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     /**
-     * 处理参数验证异常（@Valid）
+     * 处理业务异常
+     */
+    @ExceptionHandler(BusinessException.class)
+    @ResponseStatus(HttpStatus.OK)
+    public com.gdgp.metric.common.Result<Void> handleBusinessException(
+            BusinessException e,
+            HttpServletRequest request) {
+
+        log.warn("业务异常: {} - URI: {}", e.getMessage(), request.getRequestURI());
+        return com.gdgp.metric.common.Result.error(e.getCode(), e.getMessage());
+    }
+
+    /**
+     * 处理参数校验异常（@Valid）
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidationException(
-            MethodArgumentNotValidException ex) {
-        log.warn("Validation failed: {}", ex.getMessage());
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public com.gdgp.metric.common.Result<Void> handleValidationException(
+            MethodArgumentNotValidException e,
+            HttpServletRequest request) {
 
-        Map<String, Object> error = new HashMap<>();
-        error.put("success", false);
-        error.put("errorType", "ValidationError");
-        error.put("message", "参数验证失败");
+        String message = e.getBindingResult().getAllErrors().stream()
+                .map(error -> {
+                    if (error instanceof FieldError) {
+                        FieldError fieldError = (FieldError) error;
+                        return fieldError.getField() + ": " + fieldError.getDefaultMessage();
+                    }
+                    return error.getDefaultMessage();
+                })
+                .collect(Collectors.joining(", "));
 
-        // 提取具体的字段错误
-        Map<String, String> fieldErrors = ex.getBindingResult()
-                .getFieldErrors()
-                .stream()
-                .collect(Collectors.toMap(
-                        FieldError::getField,
-                        fieldError -> fieldError.getDefaultMessage() != null
-                                ? fieldError.getDefaultMessage()
-                                : "Invalid value",
-                        (existing, replacement) -> existing + "; " + replacement
-                ));
-
-        error.put("fieldErrors", fieldErrors);
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+        log.warn("参数校验失败: {} - URI: {}", message, request.getRequestURI());
+        return com.gdgp.metric.common.Result.error(400, "参数校验失败: " + message);
     }
 
     /**
-     * 处理约束违规异常
+     * 处理约束违反异常（@Validated）
      */
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<Map<String, Object>> handleConstraintViolationException(
-            ConstraintViolationException ex) {
-        log.warn("Constraint violation: {}", ex.getMessage());
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public com.gdgp.metric.common.Result<Void> handleConstraintViolationException(
+            ConstraintViolationException e,
+            HttpServletRequest request) {
 
-        Map<String, Object> error = new HashMap<>();
-        error.put("success", false);
-        error.put("errorType", "ConstraintViolation");
-        error.put("message", "约束违规");
+        String message = e.getConstraintViolations().stream()
+                .map(ConstraintViolation::getMessage)
+                .collect(Collectors.joining(", "));
 
-        // 提取具体的约束错误
-        Map<String, String> violations = ex.getConstraintViolations()
-                .stream()
-                .collect(Collectors.toMap(
-                        violation -> violation.getPropertyPath().toString(),
-                        ConstraintViolation::getMessage,
-                        (existing, replacement) -> existing + "; " + replacement
-                ));
-
-        error.put("violations", violations);
-
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+        log.warn("约束违反: {} - URI: {}", message, request.getRequestURI());
+        return com.gdgp.metric.common.Result.error(400, "参数校验失败: " + message);
     }
 
     /**
-     * 处理参数类型不匹配异常
+     * 处理绑定异常
      */
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<Map<String, Object>> handleTypeMismatchException(
-            MethodArgumentTypeMismatchException ex) {
-        log.warn("Type mismatch for parameter '{}': {}", ex.getName(), ex.getMessage());
+    @ExceptionHandler(BindException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public com.gdgp.metric.common.Result<Void> handleBindException(
+            BindException e,
+            HttpServletRequest request) {
 
-        Map<String, Object> error = new HashMap<>();
-        error.put("success", false);
-        error.put("errorType", "TypeMismatch");
-        error.put("message", String.format("参数 '%s' 类型不匹配，期望类型: %s",
-                ex.getName(),
-                ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "未知"));
+        String message = e.getAllErrors().stream()
+                .map(error -> {
+                    if (error instanceof FieldError) {
+                        FieldError fieldError = (FieldError) error;
+                        return fieldError.getField() + ": " + fieldError.getDefaultMessage();
+                    }
+                    return error.getDefaultMessage();
+                })
+                .collect(Collectors.joining(", "));
 
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+        log.warn("参数绑定失败: {} - URI: {}", message, request.getRequestURI());
+        return com.gdgp.metric.common.Result.error(400, "参数绑定失败: " + message);
     }
 
     /**
-     * 处理非法参数异常
-     */
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException e) {
-        log.warn("Illegal argument: {}", e.getMessage());
-
-        Map<String, Object> error = new HashMap<>();
-        error.put("success", false);
-        error.put("message", e.getMessage());
-        error.put("errorType", "IllegalArgumentException");
-
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(error);
-    }
-
-    /**
-     * 处理运行时异常
-     */
-    @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String, Object>> handleRuntimeException(RuntimeException e) {
-        log.error("Runtime exception occurred: {}", e.getMessage(), e);
-
-        Map<String, Object> error = new HashMap<>();
-        error.put("success", false);
-        error.put("message", e.getMessage());
-        error.put("errorType", "RuntimeException");
-
-        // 开发环境下返回堆栈跟踪（生产环境应移除）
-        if (e.getStackTrace() != null && e.getStackTrace().length > 0) {
-            error.put("stackTrace", e.getStackTrace()[0].toString());
-        }
-
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(error);
-    }
-
-    /**
-     * 处理所有其他异常
+     * 处理所有未捕获的异常
      */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleException(Exception e) {
-        log.error("Unexpected error occurred: {}", e.getMessage(), e);
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public com.gdgp.metric.common.Result<Void> handleException(
+            Exception e,
+            HttpServletRequest request) {
 
-        Map<String, Object> error = new HashMap<>();
-        error.put("success", false);
-        error.put("message", "系统内部错误: " + e.getMessage());
-        error.put("errorType", e.getClass().getSimpleName());
-
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(error);
+        log.error("系统异常: {} - URI: {}", e.getMessage(), request.getRequestURI(), e);
+        return com.gdgp.metric.common.Result.error(500, "系统错误，请稍后重试");
     }
 }

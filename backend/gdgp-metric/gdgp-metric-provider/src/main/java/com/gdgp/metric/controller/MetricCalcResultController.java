@@ -16,7 +16,7 @@ public class MetricCalcResultController {
     @Autowired
     private MetricCalcResultService metricCalcResultService;
 
-    @PostMapping("/list")
+    @GetMapping("/list")
     public IPage<MetricCalcResult> list(
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,

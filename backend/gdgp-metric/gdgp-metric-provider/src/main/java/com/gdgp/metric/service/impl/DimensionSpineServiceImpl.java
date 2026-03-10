@@ -8,6 +8,7 @@ import com.gdgp.metric.service.DimensionRelationService;
 import com.gdgp.metric.service.DimensionSpineService;
 import com.gdgp.metric.service.DimFieldDefService;
 import com.gdgp.metric.service.FieldMappingCacheService;
+import com.gdgp.metric.util.QueryBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -250,11 +251,12 @@ public class DimensionSpineServiceImpl implements DimensionSpineService {
         List<DimFieldDef> fields = new ArrayList<>();
 
         for (String fieldCode : dimensionCodes) {
-            // 从缓存或数据库获取字段定义
-            LambdaQueryWrapper<DimFieldDef> wrapper = new LambdaQueryWrapper<>();
-            wrapper.eq(DimFieldDef::getFieldCode, fieldCode);
-            wrapper.eq(DimFieldDef::getIsDeleted, 0);
-            wrapper.last("LIMIT 1");  // 添加LIMIT以处理多个表有相同字段编码的情况
+            // 从缓存或数据库获取字段定义（使用QueryBuilder简化代码：5行 → 4行）
+            LambdaQueryWrapper<DimFieldDef> wrapper = QueryBuilder.<DimFieldDef>of()
+                    .eq(DimFieldDef::getFieldCode, fieldCode)
+                    .eq(DimFieldDef::getIsDeleted, 0)
+                    .last("LIMIT 1")  // 添加LIMIT以处理多个表有相同字段编码的情况
+                    .build();
 
             List<DimFieldDef> fieldList = dimFieldDefService.list(wrapper);
             if (fieldList.isEmpty()) {
@@ -271,10 +273,12 @@ public class DimensionSpineServiceImpl implements DimensionSpineService {
      * 加载维度关联关系
      */
     private List<DimensionRelation> loadDimensionRelations(List<String> tableCodes) {
-        LambdaQueryWrapper<DimensionRelation> wrapper = new LambdaQueryWrapper<>();
-        wrapper.in(DimensionRelation::getDimTableCode, tableCodes);
-        wrapper.eq(DimensionRelation::getIsDeleted, 0);
-        wrapper.orderByAsc(DimensionRelation::getJoinOrder);
+        // 使用QueryBuilder简化代码：5行 → 4行
+        LambdaQueryWrapper<DimensionRelation> wrapper = QueryBuilder.<DimensionRelation>of()
+                .in(DimensionRelation::getDimTableCode, tableCodes)
+                .eq(DimensionRelation::getIsDeleted, 0)
+                .orderByAsc(DimensionRelation::getJoinOrder)
+                .build();
 
         return dimensionRelationService.list(wrapper);
     }

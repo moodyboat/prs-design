@@ -114,10 +114,10 @@
           </template>
         </el-table-column>
         <el-table-column prop="metricUnit" label="单位" width="70" align="center" />
-        <el-table-column prop="isActive" label="状态" width="70" align="center">
+        <el-table-column prop="statusName" label="状态" width="70" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.isActive === 1 ? 'success' : 'danger'">
-              {{ row.isActive === 1 ? '启用' : '停用' }}
+            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'danger'">
+              {{ row.statusName || '未知' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -251,8 +251,9 @@ const handleQuery = async () => {
   loading.value = true
   try {
     const res = await listMetricBase(queryParams)
-    tableData.value = res.records || []
-    total.value = res.total || 0
+    // API返回结构: { code: 0, data: { records: [], total: 0 } }
+    tableData.value = res.data?.records || []
+    total.value = res.data?.total || 0
   } catch (error) {
     console.error('查询失败:', error)
     ElMessage.error('查询失败')

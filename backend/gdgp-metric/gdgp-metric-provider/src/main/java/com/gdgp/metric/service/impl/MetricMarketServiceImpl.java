@@ -14,6 +14,7 @@ import com.gdgp.metric.entity.MetricBaseInfo;
 import com.gdgp.metric.mapper.MetricCalcResultMapper;
 import com.gdgp.metric.service.MetricBaseInfoService;
 import com.gdgp.metric.service.MetricMarketService;
+import com.gdgp.metric.util.QueryBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,10 +47,12 @@ public class MetricMarketServiceImpl implements MetricMarketService {
             Integer size) {
 
         Page<MetricCalcResult> page = new Page<>(current, size);
-        LambdaQueryWrapper<MetricCalcResult> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(MetricCalcResult::getMetricCode, metricCode);
+        // 使用QueryBuilder简化代码：5行 → 4行
+        LambdaQueryWrapper<MetricCalcResult> wrapper = QueryBuilder.<MetricCalcResult>of()
+                .eq(MetricCalcResult::getMetricCode, metricCode)
+                .orderByDesc(MetricCalcResult::getCalcTime)
+                .build();
         // TODO: 根据dimensionFilters添加条件
-        wrapper.orderByDesc(MetricCalcResult::getCalcTime);
         return metricCalcResultMapper.selectPage(page, wrapper);
     }
 

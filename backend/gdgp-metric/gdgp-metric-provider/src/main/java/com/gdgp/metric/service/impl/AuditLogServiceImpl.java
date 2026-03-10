@@ -6,8 +6,9 @@ import com.gdgp.metric.mapper.AuditLogMapper;
 import com.gdgp.metric.service.AuditLogService;
 import org.springframework.stereotype.Service;
 
+import com.gdgp.metric.service.BaseService;
 @Service
-public class AuditLogServiceImpl extends ServiceImpl<AuditLogMapper, AuditLog>
+public class AuditLogServiceImpl extends BaseService<AuditLogMapper, AuditLog>
         implements AuditLogService {
 
     @Override

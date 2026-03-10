@@ -514,7 +514,7 @@ import {
   queryWideTable,
   getMetricDimensions,
   exportQueryResult,
-  getMetricTrend,
+  // ❌ 已删除：getMetricTrend（后端未实现，前端未使用）
   queryMarket,
   drillDown
 } from '@/api/metric-market'

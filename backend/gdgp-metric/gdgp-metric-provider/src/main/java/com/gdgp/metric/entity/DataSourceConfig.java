@@ -13,16 +13,13 @@ import java.time.LocalDateTime;
  * 数据源配置实体类
  */
 @TableName("data_source_config")
-public class DataSourceConfig {
+public class DataSourceConfig extends BaseEntity {
 
     // 密钥配置（与DataSourceConfigServiceImpl保持一致）
     private static final String ENCRYPTION_KEY = "12345678901234567890123456789012"; // 32字节
     private static final String ENCRYPTION_IV = "1234567890123456"; // 16字节
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
-
-    private String sourceName;
+        private String sourceName;
     private String sourceType;
     private String host;
     private Integer port;
@@ -44,18 +41,7 @@ public class DataSourceConfig {
 
     private Integer isActive;
 
-    private String createdBy;
-
-    private String updatedBy;
-
-    private LocalDateTime createdTime;
-
-    private LocalDateTime updatedTime;
-
-    @TableLogic
-    private Integer isDeleted;
-
-    public Long getId() {
+                        public Long getId() {
         return id;
     }
 

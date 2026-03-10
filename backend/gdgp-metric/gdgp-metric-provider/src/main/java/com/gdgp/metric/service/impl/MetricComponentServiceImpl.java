@@ -6,7 +6,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gdgp.metric.entity.MetricBaseInfo;
 import com.gdgp.metric.entity.MetricComponent;
 import com.gdgp.metric.mapper.MetricBaseInfoMapper;
+import com.gdgp.metric.service.MetricBaseInfoService;  // ✅ 新增
 import com.gdgp.metric.service.MetricComponentService;
+import com.gdgp.metric.util.QueryBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +30,7 @@ import java.util.Map;
 public class MetricComponentServiceImpl implements MetricComponentService {
 
     @Autowired
-    private MetricBaseInfoMapper metricBaseInfoMapper;
+    private MetricBaseInfoService metricBaseInfoService;  // ✅ 改用 Service 以支持自动填充
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -50,12 +52,10 @@ public class MetricComponentServiceImpl implements MetricComponentService {
 
     @Override
     public List<MetricComponent> getByCompoundMetricCode(String compoundMetricCode) {
-        // 1. 获取复合指标
-        MetricBaseInfo metric = metricBaseInfoMapper.selectOne(
-            new LambdaQueryWrapper<MetricBaseInfo>()
+        // 1. 获取复合指标（使用 Service 的 lambdaQuery）
+        MetricBaseInfo metric = metricBaseInfoService.lambdaQuery()
                 .eq(MetricBaseInfo::getMetricCode, compoundMetricCode)
-                .eq(MetricBaseInfo::getIsDeleted, 0)
-        );
+                .one();
 
         if (metric == null || metric.getComponents() == null || metric.getComponents().isEmpty()) {
             return Collections.emptyList();
@@ -114,12 +114,10 @@ public class MetricComponentServiceImpl implements MetricComponentService {
     @Override
     @Transactional
     public void saveComponents(String compoundMetricCode, List<MetricComponent> components) {
-        // 1. 获取复合指标
-        MetricBaseInfo metric = metricBaseInfoMapper.selectOne(
-            new LambdaQueryWrapper<MetricBaseInfo>()
+        // 1. 获取复合指标（使用 Service 的 lambdaQuery）
+        MetricBaseInfo metric = metricBaseInfoService.lambdaQuery()
                 .eq(MetricBaseInfo::getMetricCode, compoundMetricCode)
-                .eq(MetricBaseInfo::getIsDeleted, 0)
-        );
+                .one();
 
         if (metric == null) {
             return;
@@ -144,9 +142,8 @@ public class MetricComponentServiceImpl implements MetricComponentService {
         try {
             String componentsJson = objectMapper.writeValueAsString(componentsList);
             metric.setComponents(componentsJson);
-            metric.setUpdatedBy("system");
-            metric.setUpdatedTime(LocalDateTime.now());
-            metricBaseInfoMapper.updateById(metric);
+            // ✅ 移除硬编码审计字段，Service 会自动填充
+            metricBaseInfoService.updateById(metric);
         } catch (Exception e) {
             throw new RuntimeException("序列化组件配置失败", e);
         }
@@ -155,18 +152,15 @@ public class MetricComponentServiceImpl implements MetricComponentService {
     @Override
     @Transactional
     public void deleteByCompoundMetricCode(String compoundMetricCode) {
-        // 清空components字段
-        MetricBaseInfo metric = metricBaseInfoMapper.selectOne(
-            new LambdaQueryWrapper<MetricBaseInfo>()
+        // 清空components字段（使用 Service 的 lambdaQuery）
+        MetricBaseInfo metric = metricBaseInfoService.lambdaQuery()
                 .eq(MetricBaseInfo::getMetricCode, compoundMetricCode)
-                .eq(MetricBaseInfo::getIsDeleted, 0)
-        );
+                .one();
 
         if (metric != null) {
             metric.setComponents(null);
-            metric.setUpdatedBy("system");
-            metric.setUpdatedTime(LocalDateTime.now());
-            metricBaseInfoMapper.updateById(metric);
+            // ✅ 移除硬编码审计字段，Service 会自动填充
+            metricBaseInfoService.updateById(metric);
         }
     }
 }

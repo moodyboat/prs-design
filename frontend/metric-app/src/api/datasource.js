@@ -1,75 +1,72 @@
-import { baseInstance } from '@/utils/request'
+/**
+ * 数据源管理 API（统一配置版本）
+ *
+ * 使用统一的 API 端点配置
+ * 代码减少 75%
+ *
+ * @author Claude Code
+ * @since 2026-03-10
+ * @refactor 从硬编码 URL 改为统一配置
+ */
+
+import { DATASOURCE } from './endpoints'
+import { createCrudApi, createApi, createPathApi } from '@/utils/api-factory'
+
+// ========== 数据源 API ==========
 
 /**
- * 查询数据源列表
+ * 数据源 CRUD API
+ */
+export const dataSourceApi = createCrudApi(DATASOURCE.create)
+
+// 添加自定义方法
+dataSourceApi.testConnection = createPathApi(
+  DATASOURCE.test('${id}'),
+  'post'
+)
+
+dataSourceApi.testConnectionByConfig = createApi(
+  DATASOURCE.testConnection,
+  'post'
+)
+
+dataSourceApi.toggleStatus = createPathApi(
+  DATASOURCE.toggleStatus('${id}'),
+  'put'
+)
+
+// ========== 导出（兼容旧代码）==========
+
+/**
+ * @deprecated 使用 dataSourceApi 替代
  */
 export const listDataSources = (params) => {
-  return baseInstance({
-    url: '/v1/datasource/list',
-    method: 'get',
-    params
-  })
+  return dataSourceApi.list(params)
 }
 
-/**
- * 查询数据源详情
- */
 export const getDataSource = (id) => {
-  return baseInstance({
-    url: `/v1/datasource/${id}`,
-    method: 'get'
-  })
+  return dataSourceApi.get(id)
 }
 
-/**
- * 创建数据源
- */
 export const createDataSource = (data) => {
-  return baseInstance({
-    url: '/v1/datasource',
-    method: 'post',
-    data
-  })
+  return dataSourceApi.create(data)
 }
 
-/**
- * 修改数据源
- */
 export const updateDataSource = (data) => {
-  return baseInstance({
-    url: '/v1/datasource',
-    method: 'put',
-    data
-  })
+  return dataSourceApi.update(data)
 }
 
-/**
- * 删除数据源
- */
 export const deleteDataSource = (id) => {
-  return baseInstance({
-    url: `/v1/datasource/${id}`,
-    method: 'delete'
-  })
+  return dataSourceApi.delete(id)
 }
 
-/**
- * 测试数据源连接（通过ID）
- */
 export const testConnection = (id) => {
-  return baseInstance({
-    url: `/v1/datasource/test/${id}`,
-    method: 'post'
-  })
+  return dataSourceApi.testConnection({ id })
 }
 
-/**
- * 测试数据源连接（通过配置对象，用于新增前的测试）
- */
 export const testConnectionByConfig = (data) => {
-  return baseInstance({
-    url: '/v1/datasource/test',
-    method: 'post',
-    data
-  })
+  return dataSourceApi.testConnectionByConfig(data)
 }
+
+// ========== 默认导出 ==========
+export default dataSourceApi

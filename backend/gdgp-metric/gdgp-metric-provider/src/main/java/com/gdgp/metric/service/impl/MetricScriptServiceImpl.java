@@ -10,7 +10,6 @@ import com.gdgp.metric.util.AesEncryptUtil;
 import com.gdgp.metric.util.DataSourceUtil;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,8 +24,9 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.gdgp.metric.service.BaseService;
 @Service
-public class MetricScriptServiceImpl extends ServiceImpl<MetricScriptMapper, MetricScript>
+public class MetricScriptServiceImpl extends BaseService<MetricScriptMapper, MetricScript>
         implements MetricScriptService {
 
     @Autowired
@@ -44,7 +44,6 @@ public class MetricScriptServiceImpl extends ServiceImpl<MetricScriptMapper, Met
     @Autowired
     private DistributedLockService lockService;
 
-    @Lazy
     @Autowired
     private ScriptGenerationService scriptGenerationService;
 

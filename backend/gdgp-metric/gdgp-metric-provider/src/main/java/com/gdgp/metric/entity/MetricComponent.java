@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
  * 注意：此类仅用于数据传输，不映射数据库表
  * 实际数据存储在 metric_base_info.components JSON字段中
  */
-public class MetricComponent {
+public class MetricComponent extends BaseEntity {
 
     private Long id;
     private String compoundMetricCode;
@@ -16,9 +16,7 @@ public class MetricComponent {
     private String timeShiftType;
     private String currencyConversion;
     private Integer displayOrder;
-    private LocalDateTime createdTime;
-    private LocalDateTime updatedTime;
-    private Integer isDeleted;
+    // ✅ isDeleted 字段由 BaseEntity 提供，无需重复定义
 
     // Getters and Setters
     public Long getId() {

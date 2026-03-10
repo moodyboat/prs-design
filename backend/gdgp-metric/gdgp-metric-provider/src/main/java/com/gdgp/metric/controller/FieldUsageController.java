@@ -43,7 +43,7 @@ public class FieldUsageController {
             return false;
         }
         existing.setFieldUsage(fieldDef.getFieldUsage());
-        existing.setUpdatedBy("admin");
+        // ✅ 移除硬编码审计字段，BaseService 会自动填充
         return dataFieldDefService.updateById(existing);
     }
 

@@ -2,6 +2,7 @@ package com.gdgp.metric.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 
 import java.time.LocalDateTime;
@@ -10,10 +11,24 @@ import java.time.LocalDateTime;
  * 数据类型配置实体类
  */
 @TableName("data_type_config")
-public class DataTypeConfig {
+public class DataTypeConfig extends BaseEntity {
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
+    // 覆盖 BaseEntity 的审计字段，标记为不存在于数据库
+    @TableField(exist = false)
+    private String createdBy;
+
+    @TableField(exist = false)
+    private LocalDateTime createdTime;
+
+    @TableField(exist = false)
+    private String updatedBy;
+
+    @TableField(exist = false)
+    private LocalDateTime updatedTime;
+
+    @TableField(exist = false)
+    private Integer isDeleted;
+
 
     private String typeCode;
     private String typeName;
@@ -21,9 +36,6 @@ public class DataTypeConfig {
     private String description;
     private Integer displayOrder;
     private Integer isActive;
-    private LocalDateTime createdTime;
-    private LocalDateTime updatedTime;
-
     // Getters and Setters
     public Long getId() {
         return id;
@@ -79,14 +91,6 @@ public class DataTypeConfig {
 
     public void setIsActive(Integer isActive) {
         this.isActive = isActive;
-    }
-
-    public LocalDateTime getCreatedTime() {
-        return createdTime;
-    }
-
-    public void setCreatedTime(LocalDateTime createdTime) {
-        this.createdTime = createdTime;
     }
 
     public LocalDateTime getUpdatedTime() {

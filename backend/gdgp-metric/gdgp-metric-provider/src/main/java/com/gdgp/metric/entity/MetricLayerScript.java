@@ -11,10 +11,7 @@ import java.time.LocalDateTime;
  * - executionOrder 字段新增：存储执行顺序
  */
 @TableName("metric_layer_script")
-public class MetricLayerScript {
-
-    @TableId(type = IdType.AUTO)
-    private Long id;
+public class MetricLayerScript extends BaseEntity {
 
     private String layerCode;
     private Integer layerLevel;
@@ -30,13 +27,6 @@ public class MetricLayerScript {
 
     private String generationBatch;
     private Integer isActive;
-    private String createdBy;
-    private LocalDateTime createdTime;
-    private String updatedBy;
-    private LocalDateTime updatedTime;
-    @TableLogic
-    private Integer isDeleted;
-
     // Getters and Setters
     public Long getId() {
         return id;
@@ -100,46 +90,6 @@ public class MetricLayerScript {
 
     public void setIsActive(Integer isActive) {
         this.isActive = isActive;
-    }
-
-    public String getCreatedBy() {
-        return createdBy;
-    }
-
-    public void setCreatedBy(String createdBy) {
-        this.createdBy = createdBy;
-    }
-
-    public LocalDateTime getCreatedTime() {
-        return createdTime;
-    }
-
-    public void setCreatedTime(LocalDateTime createdTime) {
-        this.createdTime = createdTime;
-    }
-
-    public String getUpdatedBy() {
-        return updatedBy;
-    }
-
-    public void setUpdatedBy(String updatedBy) {
-        this.updatedBy = updatedBy;
-    }
-
-    public LocalDateTime getUpdatedTime() {
-        return updatedTime;
-    }
-
-    public void setUpdatedTime(LocalDateTime updatedTime) {
-        this.updatedTime = updatedTime;
-    }
-
-    public Integer getIsDeleted() {
-        return isDeleted;
-    }
-
-    public void setIsDeleted(Integer isDeleted) {
-        this.isDeleted = isDeleted;
     }
 
     public String getExecutionOrder() {

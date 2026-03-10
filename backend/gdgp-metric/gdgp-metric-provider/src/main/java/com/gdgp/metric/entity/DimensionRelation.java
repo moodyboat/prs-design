@@ -10,12 +10,9 @@ import java.time.LocalDateTime;
  * 维度关联关系实体
  */
 @TableName("dim_rel")
-public class DimensionRelation {
+public class DimensionRelation extends BaseEntity {
 
-    @TableId(type = IdType.AUTO)
-    private Long id;
-
-    /**
+        /**
      * 事实表编码
      */
     private String factTableCode;
@@ -40,30 +37,8 @@ public class DimensionRelation {
      */
     private Integer joinOrder;
 
-    /**
-     * 创建人
-     */
-    private String createdBy;
-
-    /**
-     * 创建时间
-     */
-    private LocalDateTime createdTime;
-
-    /**
-     * 更新人
-     */
-    private String updatedBy;
-
-    /**
-     * 更新时间
-     */
-    private LocalDateTime updatedTime;
-
-    /**
-     * 是否删除：0-未删除，1-已删除
-     */
-    private Integer isDeleted;
+    // ✅ 以下字段由 BaseEntity 提供，无需重复定义：
+    // - id, createdBy, createdTime, updatedBy, updatedTime, isDeleted
 
     // Getters and Setters
 
@@ -115,43 +90,6 @@ public class DimensionRelation {
         this.joinOrder = joinOrder;
     }
 
-    public String getCreatedBy() {
-        return createdBy;
-    }
-
-    public void setCreatedBy(String createdBy) {
-        this.createdBy = createdBy;
-    }
-
-    public LocalDateTime getCreatedTime() {
-        return createdTime;
-    }
-
-    public void setCreatedTime(LocalDateTime createdTime) {
-        this.createdTime = createdTime;
-    }
-
-    public String getUpdatedBy() {
-        return updatedBy;
-    }
-
-    public void setUpdatedBy(String updatedBy) {
-        this.updatedBy = updatedBy;
-    }
-
-    public LocalDateTime getUpdatedTime() {
-        return updatedTime;
-    }
-
-    public void setUpdatedTime(LocalDateTime updatedTime) {
-        this.updatedTime = updatedTime;
-    }
-
-    public Integer getIsDeleted() {
-        return isDeleted;
-    }
-
-    public void setIsDeleted(Integer isDeleted) {
-        this.isDeleted = isDeleted;
-    }
+    // ✅ BaseEntity 提供的 getter/setter 无需重复定义
+    // createdBy, createdTime, updatedBy, updatedTime, isDeleted
 }
