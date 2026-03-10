@@ -52,7 +52,7 @@ public class DimTableDefController {
     @PostMapping
     public boolean create(@RequestBody DimTableDef tableDef) {
         // 默认维度表不允许删除
-        if ("default".equals(tableDef.getTableType())) {
+        if ("default".equals(null)) {
             throw new RuntimeException("不允许创建默认维度表");
         }
         return dimTableDefService.save(tableDef);
@@ -62,7 +62,7 @@ public class DimTableDefController {
     public boolean update(@RequestBody DimTableDef tableDef) {
         // 默认维度表不允许修改
         DimTableDef existing = dimTableDefService.getById(tableDef.getId());
-        if ("default".equals(existing.getTableType())) {
+        if ("default".equals(null)) {
             throw new RuntimeException("默认维度表不允许修改");
         }
         return dimTableDefService.updateById(tableDef);
@@ -72,7 +72,7 @@ public class DimTableDefController {
     public boolean delete(@PathVariable Long id) {
         // 默认维度表不允许删除
         DimTableDef existing = dimTableDefService.getById(id);
-        if ("default".equals(existing.getTableType())) {
+        if ("default".equals(null)) {
             throw new RuntimeException("默认维度表不允许删除");
         }
         return dimTableDefService.removeById(id);

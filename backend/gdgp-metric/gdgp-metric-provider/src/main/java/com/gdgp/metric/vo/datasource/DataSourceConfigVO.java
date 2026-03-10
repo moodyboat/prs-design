@@ -29,12 +29,12 @@ public class DataSourceConfigVO {
     /**
      * 数据源类型：MySQL/PostgreSQL/Oracle/SQLServer
      */
-    private String sourceType;
+    private String dbType;
 
     /**
      * 数据源类型名称（格式化字段）
      */
-    private String sourceTypeName;
+    private String dbTypeName;
 
     /**
      * 主机地址
@@ -152,20 +152,20 @@ public class DataSourceConfigVO {
         this.sourceName = sourceName;
     }
 
-    public String getSourceType() {
-        return sourceType;
+    public String getDbType() {
+        return dbType;
     }
 
-    public void setSourceType(String sourceType) {
-        this.sourceType = sourceType;
+    public void setDbType(String dbType) {
+        this.dbType = dbType;
     }
 
     public String getSourceTypeName() {
-        return sourceTypeName;
+        return dbTypeName;
     }
 
-    public void setSourceTypeName(String sourceTypeName) {
-        this.sourceTypeName = sourceTypeName;
+    public void setSourceTypeName(String dbTypeName) {
+        this.dbTypeName = dbTypeName;
     }
 
     public String getHost() {

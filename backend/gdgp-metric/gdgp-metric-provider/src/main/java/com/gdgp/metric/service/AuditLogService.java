@@ -11,6 +11,6 @@ public interface AuditLogService extends IService<AuditLog> {
     /**
      * 记录审计日志
      */
-    void recordLog(String operationType, String resourceType,
+    void recordLog(String operationType, String redbType,
                  String permissionCode, String result);
 }

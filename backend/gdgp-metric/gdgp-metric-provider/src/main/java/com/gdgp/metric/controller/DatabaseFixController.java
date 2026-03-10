@@ -102,6 +102,70 @@ public class DatabaseFixController {
     }
 
     /**
+     * 修复 fact_subject_balance 表的 BALANCE_DT 字段类型
+     * 从 VARCHAR(10) 修改为 DATE
+     *
+     * POST /v1/admin/db-fix/fix-balance-dt
+     */
+    @PostMapping("/fix-balance-dt")
+    public Map<String, Object> fixBalanceDtFieldType() {
+        try {
+            // 检查当前字段类型
+            List<Map<String, Object>> columns = jdbcTemplate.queryForList(
+                "SHOW COLUMNS FROM fact_subject_balance WHERE Field = 'BALANCE_DT'"
+            );
+
+            if (columns.isEmpty()) {
+                return Map.of(
+                    "success", false,
+                    "message", "BALANCE_DT 字段不存在",
+                    "timestamp", System.currentTimeMillis()
+                );
+            }
+
+            String currentType = (String) columns.get(0).get("Type");
+            System.out.println("[DEBUG] Current BALANCE_DT type: " + currentType);
+
+            // 检查是否已经是 DATE 类型
+            if (currentType.equalsIgnoreCase("date")) {
+                return Map.of(
+                    "success", true,
+                    "message", "BALANCE_DT 字段已经是 DATE 类型，无需修改",
+                    "currentType", currentType,
+                    "timestamp", System.currentTimeMillis()
+                );
+            }
+
+            // 执行类型修改
+            String alterSql = "ALTER TABLE fact_subject_balance MODIFY COLUMN BALANCE_DT DATE COMMENT '余额日期'";
+            jdbcTemplate.execute(alterSql);
+
+            // 验证修改结果
+            List<Map<String, Object>> newColumns = jdbcTemplate.queryForList(
+                "SHOW COLUMNS FROM fact_subject_balance WHERE Field = 'BALANCE_DT'"
+            );
+            String newType = (String) newColumns.get(0).get("Type");
+
+            return Map.of(
+                "success", true,
+                "message", "BALANCE_DT 字段类型已成功修改",
+                "previousType", currentType,
+                "newType", newType,
+                "timestamp", System.currentTimeMillis()
+            );
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return Map.of(
+                "success", false,
+                "message", "修改失败: " + e.getMessage(),
+                "error", e.getClass().getSimpleName(),
+                "timestamp", System.currentTimeMillis()
+            );
+        }
+    }
+
+    /**
      * 检查表结构
      *
      * GET /v1/admin/db-fix/check-table?table=metric_calc_result

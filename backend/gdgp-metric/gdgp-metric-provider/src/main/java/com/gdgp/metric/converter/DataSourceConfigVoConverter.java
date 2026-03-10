@@ -21,7 +21,7 @@ import java.util.List;
  * <p>
  * 职责：
  * - Entity → VO 转换
- * - 格式化字段（sourceTypeName, statusName等）
+ * - 格式化字段（dbTypeName, statusName等）
  * - 扩展字段（connectionStatus, tableCount等）
  * - 连接测试
  *
@@ -104,7 +104,7 @@ public class DataSourceConfigVoConverter {
      */
     private void enrichVo(DataSourceConfigVO vo, DataSourceConfig entity) {
         // 格式化数据源类型名称
-        vo.setSourceTypeName(formatDataSourceType(vo.getSourceType()));
+        vo.setSourceTypeName(formatDataSourceType(vo.getDbType()));
 
         // 格式化状态名称
         vo.setStatusName(formatStatusFromCode(vo.getStatus()));
@@ -124,7 +124,7 @@ public class DataSourceConfigVoConverter {
             try {
                 com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.gdgp.metric.entity.DimTableDef> wrapper =
                     new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
-                wrapper.eq(com.gdgp.metric.entity.DimTableDef::getSourceId, entity.getId());
+                wrapper.eq(com.gdgp.metric.entity.DimTableDef::getDataSourceId, entity.getId());
                 long dimTableCount = dimTableDefService.count(wrapper);
                 vo.setDimensionTableCount((int) dimTableCount);
             } catch (Exception e) {
@@ -141,7 +141,7 @@ public class DataSourceConfigVoConverter {
             try {
                 com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.gdgp.metric.entity.DataTableDef> wrapper =
                     new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
-                wrapper.eq(com.gdgp.metric.entity.DataTableDef::getSourceId, entity.getId());
+                wrapper.eq(com.gdgp.metric.entity.DataTableDef::getDataSourceId, entity.getId());
                 long factTableCount = dataTableDefService.count(wrapper);
                 vo.setFactTableCount((int) factTableCount);
             } catch (Exception e) {
@@ -165,12 +165,12 @@ public class DataSourceConfigVoConverter {
     /**
      * 格式化数据源类型
      */
-    private String formatDataSourceType(String sourceType) {
-        if (!org.springframework.util.StringUtils.hasText(sourceType)) {
+    private String formatDataSourceType(String dbType) {
+        if (!org.springframework.util.StringUtils.hasText(dbType)) {
             return "未知类型";
         }
 
-        switch (sourceType.toUpperCase()) {
+        switch (dbType.toUpperCase()) {
             case "MYSQL":
                 return "MySQL";
             case "POSTGRESQL":
@@ -180,7 +180,7 @@ public class DataSourceConfigVoConverter {
             case "SQLSERVER":
                 return "SQL Server";
             default:
-                return sourceType;
+                return dbType;
         }
     }
 
@@ -216,7 +216,7 @@ public class DataSourceConfigVoConverter {
      * 构建JDBC URL
      */
     private String buildJdbcUrl(DataSourceConfig config) {
-        if ("MySQL".equalsIgnoreCase(config.getSourceType())) {
+        if ("MySQL".equalsIgnoreCase(config.getDbType())) {
             return String.format("jdbc:mysql://%s:%d/%s?useSSL=false&serverTimezone=Asia/Shanghai",
                     config.getHost(),
                     config.getPort(),

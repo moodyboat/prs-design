@@ -26,12 +26,13 @@
     </properties>
 
     <dependencies>
-        <!-- gdgp-metric-api -->
+        <!-- gdgp-metric-api - 已注释，该模块不存在
         <dependency>
             <groupId>com.gdgp</groupId>
             <artifactId>gdgp-metric-api</artifactId>
             <version>${project.version}</version>
         </dependency>
+        -->
 
         <!-- Spring Boot Starter -->
         <dependency>

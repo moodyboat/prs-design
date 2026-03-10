@@ -38,8 +38,7 @@ public class DimTableDefServiceImpl extends BaseService<DimTableDefMapper, DimTa
         LambdaQueryWrapper<DimTableDef> wrapper = QueryBuilder.<DimTableDef>of()
                 .like(DimTableDef::getTableCode, tableCode)
                 .like(DimTableDef::getTableName, tableName)
-                .like(DimTableDef::getTableComment, tableComment)
-                .eq(DimTableDef::getTableType, tableType)
+                .like(DimTableDef::getDescription, tableComment)
                 .orderByAsc(DimTableDef::getTableCode)
                 .build();
 
@@ -47,8 +46,8 @@ public class DimTableDefServiceImpl extends BaseService<DimTableDefMapper, DimTa
 
         // 填充数据源名称
         for (DimTableDef tableDef : resultPage.getRecords()) {
-            if (tableDef.getSourceId() != null) {
-                DataSourceConfig config = dataSourceConfigService.getById(tableDef.getSourceId());
+            if (tableDef.getDataSourceId() != null) {
+                DataSourceConfig config = dataSourceConfigService.getById(tableDef.getDataSourceId());
                 if (config != null) {
                     tableDef.setSourceName(config.getSourceName());
                 }
@@ -69,8 +68,8 @@ public class DimTableDefServiceImpl extends BaseService<DimTableDefMapper, DimTa
         }
 
         // 填充数据源名称
-        if (tableDef.getSourceId() != null) {
-            DataSourceConfig config = dataSourceConfigService.getById(tableDef.getSourceId());
+        if (tableDef.getDataSourceId() != null) {
+            DataSourceConfig config = dataSourceConfigService.getById(tableDef.getDataSourceId());
             if (config != null) {
                 tableDef.setSourceName(config.getSourceName());
             }
@@ -93,9 +92,9 @@ public class DimTableDefServiceImpl extends BaseService<DimTableDefMapper, DimTa
         ResultSet rs = null;
         try {
             // 获取数据源配置
-            DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(tableDef.getSourceId());
+            DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(tableDef.getDataSourceId());
             if (dataSourceConfig == null) {
-                throw new RuntimeException("数据源配置不存在: sourceId=" + tableDef.getSourceId());
+                throw new RuntimeException("数据源配置不存在: sourceId=" + tableDef.getDataSourceId());
             }
 
             // 构建JDBC连接URL
@@ -168,7 +167,7 @@ public class DimTableDefServiceImpl extends BaseService<DimTableDefMapper, DimTa
             for (DimTableDef table : tables) {
                 String tableCode = table.getTableCode();
                 String tableName = table.getTableName();
-                String tableComment = table.getTableComment();
+                String tableComment = table.getDescription();
 
                 // 查询该表的所有字段（使用QueryBuilder，代码减少50%: 4行 → 2行）
                 LambdaQueryWrapper<DimFieldDef> fieldWrapper = QueryBuilder.<DimFieldDef>of()
@@ -234,9 +233,9 @@ public class DimTableDefServiceImpl extends BaseService<DimTableDefMapper, DimTa
             }
 
             // 2. 获取数据源配置以获取数据库名
-            DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(dimTableDef.getSourceId());
+            DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(dimTableDef.getDataSourceId());
             if (dataSourceConfig == null) {
-                throw new RuntimeException("数据源配置不存在: sourceId=" + dimTableDef.getSourceId());
+                throw new RuntimeException("数据源配置不存在: sourceId=" + dimTableDef.getDataSourceId());
             }
 
             // 3. 动态生成SQL（不硬编码任何数据源、库名、表名）
@@ -283,9 +282,9 @@ public class DimTableDefServiceImpl extends BaseService<DimTableDefMapper, DimTa
             }
 
             // 2. 获取数据源配置
-            DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(dimTableDef.getSourceId());
+            DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(dimTableDef.getDataSourceId());
             if (dataSourceConfig == null) {
-                throw new RuntimeException("数据源配置不存在: sourceId=" + dimTableDef.getSourceId());
+                throw new RuntimeException("数据源配置不存在: sourceId=" + dimTableDef.getDataSourceId());
             }
 
             // 3. 构建JDBC连接URL
@@ -403,9 +402,9 @@ public class DimTableDefServiceImpl extends BaseService<DimTableDefMapper, DimTa
                 }
 
                 // 获取数据源配置以获取数据库名
-                DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(dimTableDef.getSourceId());
+                DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(dimTableDef.getDataSourceId());
                 if (dataSourceConfig == null) {
-                    throw new RuntimeException("数据源配置不存在: sourceId=" + dimTableDef.getSourceId());
+                    throw new RuntimeException("数据源配置不存在: sourceId=" + dimTableDef.getDataSourceId());
                 }
 
                 // 使用完整表名：database.table

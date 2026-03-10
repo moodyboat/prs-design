@@ -259,7 +259,7 @@ public class MetricCalcResultServiceImpl extends BaseService<MetricCalcResultMap
 
                 result.setCalcTime(LocalDateTime.now());
                 result.setCalcBatchNo("BATCH_" + System.currentTimeMillis());
-                result.setDataSource(dsConfig.getSourceCode());
+                result.setDataSource(dsConfig.getSourceName());
                 // ✅ 移除硬编码审计字段（数据已通过 INSERT 语句插入，包含这些字段）
                 // 注意：这些字段由 SQL INSERT 语句自动填充
 

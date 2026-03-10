@@ -210,7 +210,7 @@ public class MetricScriptServiceImpl extends BaseService<MetricScriptMapper, Met
 
                     result.setCalcTime(LocalDateTime.now());
                     result.setCalcBatchNo("BATCH_" + System.currentTimeMillis());
-                    result.setDataSource(dsConfig.getSourceCode());
+                    result.setDataSource(dsConfig.getSourceName());
                     result.setCreatedBy(executedBy);
                     result.setCreatedTime(LocalDateTime.now());
                     result.setIsDeleted(0);

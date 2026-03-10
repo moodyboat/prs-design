@@ -105,16 +105,16 @@ public class DimTableDefVoConverter {
         vo.setStatusName(formatStatusFromCode(vo.getStatus()));
 
         // 关联查询：数据源名称
-        if (entity.getSourceId() != null && dataSourceConfigService != null) {
+        if (entity.getDataSourceId() != null && dataSourceConfigService != null) {
             try {
                 com.gdgp.metric.entity.DataSourceConfig dataSource =
-                    dataSourceConfigService.getById(entity.getSourceId());
+                    dataSourceConfigService.getById(entity.getDataSourceId());
                 if (dataSource != null) {
                     vo.setSourceName(dataSource.getSourceName());
                 }
             } catch (Exception e) {
                 log.warn("[DimTableDefVoConverter] 查询数据源名称失败: sourceId={}",
-                    entity.getSourceId(), e);
+                    entity.getDataSourceId(), e);
             }
         }
 

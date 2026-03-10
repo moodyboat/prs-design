@@ -117,14 +117,14 @@ public class DataSourceConfigServiceImpl extends BaseService<DataSourceConfigMap
      * 构建JDBC URL
      */
     private String buildJdbcUrl(DataSourceConfig config) {
-        if ("MySQL".equalsIgnoreCase(config.getSourceType())) {
+        if ("MySQL".equalsIgnoreCase(config.getDbType())) {
             return String.format("jdbc:mysql://%s:%d/%s?useSSL=false&serverTimezone=Asia/Shanghai",
                     config.getHost(),
                     config.getPort(),
                     config.getDatabaseName()
             );
         }
-        throw new RuntimeException("不支持的数据源类型: " + config.getSourceType());
+        throw new RuntimeException("不支持的数据源类型: " + config.getDbType());
     }
 
     @Override
@@ -136,7 +136,7 @@ public class DataSourceConfigServiceImpl extends BaseService<DataSourceConfigMap
                     encryptionConfig.getKey(),
                     encryptionConfig.getIv()
             );
-            config.setPasswordEncrypted(encryptedPassword);
+            config.setPassword(encryptedPassword);
         }
         return save(config);
     }
@@ -156,10 +156,10 @@ public class DataSourceConfigServiceImpl extends BaseService<DataSourceConfigMap
                     encryptionConfig.getKey(),
                     encryptionConfig.getIv()
             );
-            config.setPasswordEncrypted(encryptedPassword);
+            config.setPassword(encryptedPassword);
         } else {
             // 用户没有修改密码，保持原来的加密密码
-            config.setPasswordEncrypted(oldConfig.getPasswordEncrypted());
+            config.setPassword(oldConfig.getPassword());
         }
         return updateById(config);
     }
@@ -169,7 +169,7 @@ public class DataSourceConfigServiceImpl extends BaseService<DataSourceConfigMap
         // 级联检查1: 检查事实表是否使用该数据源
         long factTableCount = dataTableDefService.count(
                 new LambdaQueryWrapper<DataTableDef>()
-                        .eq(DataTableDef::getSourceId, id)
+                        .eq(DataTableDef::getDataSourceId, id)
         );
 
         if (factTableCount > 0) {

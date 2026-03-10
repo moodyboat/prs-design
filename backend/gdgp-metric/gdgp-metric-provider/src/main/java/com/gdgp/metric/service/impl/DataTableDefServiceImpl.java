@@ -56,8 +56,8 @@ public class DataTableDefServiceImpl extends BaseService<DataTableDefMapper, Dat
 
         // 填充数据源名称
         for (DataTableDef tableDef : resultPage.getRecords()) {
-            if (tableDef.getSourceId() != null) {
-                DataSourceConfig config = dataSourceConfigMapper.selectById(tableDef.getSourceId());
+            if (tableDef.getDataSourceId() != null) {
+                DataSourceConfig config = dataSourceConfigMapper.selectById(tableDef.getDataSourceId());
                 if (config != null) {
                     tableDef.setSourceName(config.getSourceName());
                 }
@@ -125,7 +125,7 @@ public class DataTableDefServiceImpl extends BaseService<DataTableDefMapper, Dat
             }
 
             // 2. 获取数据源配置
-            DataSourceConfig dataSourceConfig = dataSourceConfigMapper.selectById(tableDef.getSourceId());
+            DataSourceConfig dataSourceConfig = dataSourceConfigMapper.selectById(tableDef.getDataSourceId());
             if (dataSourceConfig == null) {
                 throw new RuntimeException("数据源配置不存在");
             }
@@ -249,14 +249,14 @@ public class DataTableDefServiceImpl extends BaseService<DataTableDefMapper, Dat
      * 构建JDBC URL
      */
     private String buildJdbcUrl(DataSourceConfig dataSourceConfig) {
-        if ("MySQL".equalsIgnoreCase(dataSourceConfig.getSourceType())) {
+        if ("MySQL".equalsIgnoreCase(dataSourceConfig.getDbType())) {
             return String.format("jdbc:mysql://%s:%d/%s?useSSL=false&serverTimezone=Asia/Shanghai",
                 dataSourceConfig.getHost(),
                 dataSourceConfig.getPort(),
                 dataSourceConfig.getDatabaseName()
             );
         }
-        throw new RuntimeException("不支持的数据源类型: " + dataSourceConfig.getSourceType());
+        throw new RuntimeException("不支持的数据源类型: " + dataSourceConfig.getDbType());
     }
 
     /**
@@ -472,8 +472,8 @@ public class DataTableDefServiceImpl extends BaseService<DataTableDefMapper, Dat
         }
 
         // 填充数据源名称
-        if (tableDef.getSourceId() != null) {
-            DataSourceConfig config = dataSourceConfigMapper.selectById(tableDef.getSourceId());
+        if (tableDef.getDataSourceId() != null) {
+            DataSourceConfig config = dataSourceConfigMapper.selectById(tableDef.getDataSourceId());
             if (config != null) {
                 tableDef.setSourceName(config.getSourceName());
             }
@@ -491,9 +491,9 @@ public class DataTableDefServiceImpl extends BaseService<DataTableDefMapper, Dat
         ResultSet rs = null;
         try {
             // 获取数据源配置
-            DataSourceConfig dataSourceConfig = dataSourceConfigMapper.selectById(tableDef.getSourceId());
+            DataSourceConfig dataSourceConfig = dataSourceConfigMapper.selectById(tableDef.getDataSourceId());
             if (dataSourceConfig == null) {
-                throw new RuntimeException("数据源配置不存在: sourceId=" + tableDef.getSourceId());
+                throw new RuntimeException("数据源配置不存在: sourceId=" + tableDef.getDataSourceId());
             }
 
             // 构建JDBC连接URL
@@ -590,7 +590,7 @@ public class DataTableDefServiceImpl extends BaseService<DataTableDefMapper, Dat
             }
 
             // 3. 获取数据源配置
-            DataSourceConfig dataSourceConfig = dataSourceConfigMapper.selectById(tableDef.getSourceId());
+            DataSourceConfig dataSourceConfig = dataSourceConfigMapper.selectById(tableDef.getDataSourceId());
             if (dataSourceConfig == null) {
                 throw new RuntimeException("数据源配置不存在");
             }

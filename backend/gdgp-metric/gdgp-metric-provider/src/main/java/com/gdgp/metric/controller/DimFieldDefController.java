@@ -106,7 +106,7 @@ public class DimFieldDefController {
         }
 
         // 2. 获取数据源配置
-        DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(dimTableDef.getSourceId());
+        DataSourceConfig dataSourceConfig = dataSourceConfigService.getById(dimTableDef.getDataSourceId());
         if (dataSourceConfig == null) {
             return;
         }
@@ -386,7 +386,7 @@ public class DimFieldDefController {
                 throw new RuntimeException("维度表不存在: " + tableCode);
             }
 
-            Long sourceId = dimTableDef.getSourceId();
+            Long sourceId = dimTableDef.getDataSourceId();
             String actualTableName = dimTableDef.getTableName(); // 使用实际表名，而不是tableCode
 
             // 2. 获取数据源配置

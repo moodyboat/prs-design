@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 public class AuditLog extends BaseEntity {
 
     private String operationType;
-    private String resourceType;
+    private String redbType;
     private String permissionCode;
     private String operationResult;
     private String errorMessage;
@@ -15,8 +15,8 @@ public class AuditLog extends BaseEntity {
     // Getters and Setters
     public String getOperationType() { return operationType; }
     public void setOperationType(String operationType) { this.operationType = operationType; }
-    public String getResourceType() { return resourceType; }
-    public void setResourceType(String resourceType) { this.resourceType = resourceType; }
+    public String getRedbType() { return redbType; }
+    public void setRedbType(String redbType) { this.redbType = redbType; }
     public String getPermissionCode() { return permissionCode; }
     public void setPermissionCode(String permissionCode) { this.permissionCode = permissionCode; }
     public String getOperationResult() { return operationResult; }

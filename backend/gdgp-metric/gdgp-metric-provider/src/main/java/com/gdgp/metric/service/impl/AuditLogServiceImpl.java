@@ -12,11 +12,11 @@ public class AuditLogServiceImpl extends BaseService<AuditLogMapper, AuditLog>
         implements AuditLogService {
 
     @Override
-    public void recordLog(String operationType, String resourceType,
+    public void recordLog(String operationType, String redbType,
                       String permissionCode, String result) {
         AuditLog log = new AuditLog();
         log.setOperationType(operationType);
-        log.setResourceType(resourceType);
+        log.setRedbType(redbType);
         log.setPermissionCode(permissionCode);
         log.setOperationResult(result);
         save(log);
