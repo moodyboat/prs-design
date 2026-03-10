@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/v1/fact/table")
@@ -35,6 +37,7 @@ public class DataTableDefController {
         Page<DataTableDef> page = new Page<>(current, size);
 
         // 使用QueryBuilder构建查询（代码减少50%: 9行 → 5行）
+        // @TableLogic注解会自动过滤is_deleted=1的记录，无需手动添加
         LambdaQueryWrapper<DataTableDef> wrapper = QueryBuilder.<DataTableDef>of()
                 .like(DataTableDef::getTableCode, tableCode)
                 .like(DataTableDef::getTableName, tableName)
@@ -47,8 +50,24 @@ public class DataTableDefController {
      * 同步表结构
      */
     @PostMapping("/sync-schema/{tableCode}")
-    public boolean syncSchema(@PathVariable String tableCode) {
+    public Map<String, Object> syncSchema(@PathVariable String tableCode) {
         return dataTableDefService.syncSchema(tableCode);
+    }
+
+    /**
+     * 预览事实表
+     */
+    @GetMapping("/preview/{id}")
+    public Map<String, Object> preview(@PathVariable Long id) {
+        return dataTableDefService.previewFactTable(id);
+    }
+
+    /**
+     * 数据质量检核
+     */
+    @PostMapping("/quality-check/{tableCode}")
+    public Map<String, Object> qualityCheck(@PathVariable String tableCode) {
+        return dataTableDefService.qualityCheck(tableCode);
     }
 
     @GetMapping("/{id}")

@@ -61,6 +61,7 @@ public class DimFieldDefController {
     @GetMapping("/list")
     public IPage<DimFieldDef> list(
             @RequestParam(required = false) String tableCode,
+            @RequestParam(required = false) String fieldUsageType,
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size) {
         Page<DimFieldDef> page = new Page<>(current, size);
@@ -68,6 +69,7 @@ public class DimFieldDefController {
         // 使用QueryBuilder构建查询（代码减少50%: 5行 → 3行）
         LambdaQueryWrapper<DimFieldDef> queryWrapper = QueryBuilder.<DimFieldDef>of()
                 .eq(DimFieldDef::getTableCode, tableCode)
+                .eq(DimFieldDef::getFieldUsageType, fieldUsageType)
                 .build();
 
         // 查询基础数据

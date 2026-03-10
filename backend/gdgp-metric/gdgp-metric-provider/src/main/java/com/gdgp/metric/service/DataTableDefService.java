@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.gdgp.metric.entity.DataTableDef;
 
+import java.util.Map;
+
 public interface DataTableDefService extends IService<DataTableDef> {
 
     /**
@@ -31,5 +33,15 @@ public interface DataTableDefService extends IService<DataTableDef> {
     /**
      * 同步表结构
      */
-    boolean syncSchema(String tableCode);
+    Map<String, Object> syncSchema(String tableCode);
+
+    /**
+     * 预览事实表
+     */
+    Map<String, Object> previewFactTable(Long id);
+
+    /**
+     * 数据质量检核
+     */
+    Map<String, Object> qualityCheck(String tableCode);
 }

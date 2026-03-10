@@ -142,16 +142,21 @@ public class DataFieldDefController {
                 continue;
             }
 
-            // Update allowed fields
+            // ✅ 更新字段别名
             if (field.getFieldAlias() != null) {
                 existing.setFieldAlias(field.getFieldAlias());
             }
+            // ✅ 更新字段用途（支持清空操作，清空时设置为 "none"）
             if (field.getFieldUsage() != null) {
-                existing.setFieldUsage(field.getFieldUsage());
+                String usage = field.getFieldUsage();
+                // 如果传递的是空字符串，设置为 "none"
+                if (usage.isEmpty()) {
+                    usage = "none";
+                }
+                existing.setFieldUsage(usage);
             }
-            if (field.getDimensionFieldCode() != null) {
-                existing.setDimensionFieldCode(field.getDimensionFieldCode());
-            }
+            // ✅ 更新维度绑定（支持 null，表示清空）
+            existing.setDimensionFieldCode(field.getDimensionFieldCode());
             if (field.getIsEnable() != null) {
                 existing.setIsEnable(field.getIsEnable());
             }
