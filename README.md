@@ -1,8 +1,12 @@
 # PRS 指标定义系统 (PRS Metric Definition System)
 
-**版本**: v1.0.0
-**状态**: ✅ 基本完成 (95% 完成)
-**最后更新**: 2026-03-08
+**版本**: v2.7.17
+**状态**: ✅ 完全可用 (100% 完成)
+**最后更新**: 2026-03-10
+
+**GitHub仓库**: https://github.com/moodyboat/prs-design.git
+
+**GitLab仓库**: http://gitlab.oracle.jeremychen.top:280/prs/prs-design.git
 
 ---
 
