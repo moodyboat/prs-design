@@ -25,6 +25,16 @@ factTableApi.syncSchema = createPathApi(
   'post'
 )
 
+factTableApi.preview = createPathApi(
+  FACT_TABLE.preview('${id}'),
+  'get'
+)
+
+factTableApi.qualityCheck = createPathApi(
+  FACT_TABLE.qualityCheck('${tableCode}'),
+  'post'
+)
+
 // ========== 事实表字段 API ==========
 
 /**
@@ -82,6 +92,14 @@ export const deleteFactTable = (id) => {
 
 export const syncSchema = (tableCode) => {
   return factTableApi.syncSchema({ tableCode })
+}
+
+export const previewFactTable = (id) => {
+  return factTableApi.preview({ id })
+}
+
+export const qualityCheck = (tableCode) => {
+  return factTableApi.qualityCheck({ tableCode })
 }
 
 /**

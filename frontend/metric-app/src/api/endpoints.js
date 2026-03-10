@@ -88,7 +88,11 @@ export const FACT_TABLE = {
   // 删除
   delete: (id) => `${API_VERSION}/fact/table/${id}`,
   // 同步表结构
-  syncSchema: (tableCode) => `${API_VERSION}/fact/table/sync-schema/${tableCode}`
+  syncSchema: (tableCode) => `${API_VERSION}/fact/table/sync-schema/${tableCode}`,
+  // 预览
+  preview: (id) => `${API_VERSION}/fact/table/preview/${id}`,
+  // 数据质量检核
+  qualityCheck: (tableCode) => `${API_VERSION}/fact/table/quality-check/${tableCode}`
 }
 
 export const DATA_FIELD = {

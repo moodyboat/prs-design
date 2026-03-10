@@ -1,40 +1,80 @@
 <template>
   <div class="fact-field-list">
-    <el-card class="header-card">
-      <div class="header">
-        <el-button @click="handleBack" :icon="ArrowLeft">返回</el-button>
-        <div class="title">
-          <h2>{{ tableName }} - 字段配置</h2>
-          <p>表编码: {{ tableCode }}</p>
+    <el-card>
+      <template #header>
+        <div class="card-header">
+          <span>事实表字段管理 - {{ tableName || tableCode }}</span>
+          <div>
+            <el-button @click="handleBack">
+              <el-icon><ArrowLeft /></el-icon>
+              返回
+            </el-button>
+            <el-button type="primary" @click="handleSyncMetadata" :loading="syncing">
+              <el-icon><Refresh /></el-icon>
+              同步元数据
+            </el-button>
+            <el-button type="warning" @click="handleDataQualityCheck" :loading="checking">
+              <el-icon><DocumentChecked /></el-icon>
+              数据质量检核
+            </el-button>
+            <el-button type="success" @click="handleSave" :loading="saving">
+              <el-icon><Check /></el-icon>
+              保存
+            </el-button>
+          </div>
         </div>
-      </div>
-    </el-card>
+      </template>
 
-    <el-card class="table-card">
-      <div class="table-header">
-        <el-button type="primary" @click="handleAdd">新增字段</el-button>
-        <el-button type="success" @click="handleBatchImport">批量导入</el-button>
-      </div>
+      <!-- 字段配置说明 -->
+      <el-alert
+        type="info"
+        :closable="false"
+        style="margin-bottom: 15px"
+      >
+        <template #title>
+          <strong>📝 字段配置说明</strong>
+        </template>
+        <div style="margin-top: 8px; font-size: 13px; line-height: 1.6">
+          <div>• <strong>维度</strong>：作为分析维度使用，可绑定维度字段</div>
+          <div>• <strong>度量</strong>：作为度量字段使用，用于聚合计算</div>
+        </div>
+      </el-alert>
 
-      <el-table :data="tableData" border stripe v-loading="loading" @selection-change="handleSelectionChange">
-        <el-table-column type="selection" width="55" />
-        <el-table-column prop="fieldCode" label="字段编码" width="180" />
-        <el-table-column prop="columnName" label="列名" width="180" />
-        <el-table-column prop="fieldAlias" label="字段别名" width="150">
-          <template #default="{ row }">
-            <el-input v-model="row.fieldAlias" placeholder="输入别名" @blur="handleAliasChange(row)" />
+      <el-table :data="tableData" v-loading="loading" border
+                style="width: 100%">
+        <el-table-column label="序号" min-width="70" align="center">
+          <template #default="{ $index }">
+            {{ $index + 1 }}
           </template>
         </el-table-column>
-        <el-table-column prop="dataType" label="数据类型" width="120" />
-        <el-table-column label="字段用途" width="130">
+        <el-table-column prop="fieldCode" label="字段编码" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="columnName" label="列名" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="fieldAlias" label="字段别名" min-width="150">
           <template #default="{ row }">
-            <el-select v-model="row.fieldUsage" @change="handleFieldUsageChange(row)" placeholder="选择用途">
+            <el-input
+              v-model="row.fieldAlias"
+              placeholder="输入别名"
+              size="small"
+              clearable
+            />
+          </template>
+        </el-table-column>
+        <el-table-column prop="fieldType" label="字段类型" min-width="120" show-overflow-tooltip />
+        <el-table-column label="字段用途" min-width="120" align="center">
+          <template #default="{ row }">
+            <el-select
+              v-model="row.fieldUsage"
+              size="small"
+              placeholder="请选择"
+              clearable
+              @change="handleFieldUsageChange(row)"
+            >
               <el-option label="维度" value="dimension" />
               <el-option label="度量" value="measure" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="绑定维度" width="200">
+        <el-table-column label="绑定维度" min-width="200">
           <template #default="{ row }">
             <el-select
               v-model="row.dimensionFieldCode"
@@ -42,78 +82,148 @@
               filterable
               clearable
               placeholder="选择维度"
-              @change="handleDimensionChange(row)"
+              size="small"
             >
               <el-option
                 v-for="dim in dimensionOptions"
                 :key="dim.fieldCode"
-                :label="`${dim.fieldAlias} (${dim.fieldCode})`"
+                :label="`${dim.dimensionName} (${dim.fieldCode})`"
                 :value="dim.fieldCode"
               />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column prop="fieldComment" label="说明" min-width="200" show-overflow-tooltip />
-        <el-table-column label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.isEnable === 1 ? 'success' : 'info'">
-              {{ row.isEnable === 1 ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
-          <template #default="{ row }">
-            <div class="operation-buttons">
-              <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
-            </div>
-          </template>
-        </el-table-column>
       </el-table>
 
-      <!-- 批量操作栏 -->
-      <div v-if="showBatchActions" class="batch-actions">
-        <span class="selected-count">已选择 {{ selectedRows.length }} 项</span>
-        <el-button type="primary" @click="handleBatchSetDimension">批量设置维度</el-button>
-        <el-button type="success" @click="handleBatchSave">批量保存</el-button>
-        <el-button @click="handleClearSelection">取消选择</el-button>
+      <div class="pagination">
+        <el-pagination
+          v-model:current-page="pagination.current"
+          v-model:page-size="pagination.size"
+          :total="pagination.total"
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @size-change="handleSizeChange"
+          @current-change="handleCurrentChange"
+        />
       </div>
-
-      <el-pagination
-        v-model:current-page="pagination.current"
-        v-model:page-size="pagination.size"
-        :total="pagination.total"
-        :page-sizes="[10, 20, 50, 100]"
-        layout="total, sizes, prev, pager, next, jumper"
-        @size-change="handleSizeChange"
-        @current-change="handleCurrentChange"
-        class="pagination"
-      />
     </el-card>
 
-    <!-- 新增/编辑对话框 -->
-    <FactFieldForm
-      v-if="formVisible"
-      :visible="formVisible"
-      :table-code="tableCode"
-      :form-data="formData"
-      @close="formVisible = false"
-      @refresh="loadTableData"
-    />
+    <!-- 数据质量检核对话框 -->
+    <el-dialog
+      v-model="qualityCheckDialogVisible"
+      title="数据质量检核结果"
+      width="80%"
+      :close-on-click-modal="false"
+    >
+      <div v-loading="checking">
+        <!-- 检核汇总 -->
+        <el-alert
+          :type="qualityCheckSummary.hasIssue ? 'warning' : 'success'"
+          :closable="false"
+          style="margin-bottom: 20px"
+        >
+          <template #title>
+            <strong>{{ qualityCheckSummary.hasIssue ? '⚠️ 发现数据质量问题' : '✅ 数据质量检核通过' }}</strong>
+          </template>
+          <div style="margin-top: 10px">
+            <div>检核字段数：{{ qualityCheckSummary.totalFields }}</div>
+            <div>问题字段数：{{ qualityCheckSummary.issueFields }}</div>
+          </div>
+        </el-alert>
+
+        <!-- 字段检核结果列表 -->
+        <el-table :data="qualityCheckResults" border max-height="400">
+          <el-table-column prop="fieldCode" label="字段编码" width="150" fixed />
+          <el-table-column prop="fieldAlias" label="字段别名" width="150" />
+          <el-table-column prop="dimensionName" label="绑定维度" width="120" />
+          <el-table-column label="检核状态" width="120" align="center">
+            <template #default="{ row }">
+              <el-tag v-if="row.status === 'pass'" type="success">通过</el-tag>
+              <el-tag v-else-if="row.status === 'warning'" type="warning">警告</el-tag>
+              <el-tag v-else type="danger">失败</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="nullCount" label="空值数" width="100" align="center" />
+          <el-table-column prop="totalCount" label="总记录数" width="100" align="center" />
+          <el-table-column prop="dimensionValueCount" label="维度表枚举数" width="120" align="center" />
+          <el-table-column prop="factValueCount" label="事实表枚举数" width="120" align="center" />
+          <el-table-column prop="outOfRangeCount" label="超范围数量" width="110" align="center" />
+          <el-table-column prop="outOfRangeRatio" label="超范围比例" width="110" align="center" />
+          <el-table-column label="超出范围值" width="150" align="center">
+            <template #default="{ row }">
+              <el-button
+                v-if="row.outOfRangeValues && row.outOfRangeValues.length > 0"
+                type="warning"
+                size="small"
+                                link
+                @click="handleShowOutOfRangeValues(row)"
+              >
+                查看{{ row.outOfRangeValues.length }}个
+              </el-button>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="message" label="说明" show-overflow-tooltip />
+        </el-table>
+      </div>
+
+      <template #footer>
+        <el-button @click="qualityCheckDialogVisible = false">关闭</el-button>
+        <el-button type="primary" @click="handleExportCheckReport">导出报告</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 超范围值详情对话框 -->
+    <el-dialog
+      v-model="outOfRangeDialogVisible"
+      :title="`超范围值详情 - ${currentOutOfRangeField?.fieldAlias || ''} (${currentOutOfRangeField?.fieldCode || ''})`"
+      width="600px"
+    >
+      <div v-if="currentOutOfRangeField">
+        <el-alert
+          :type="currentOutOfRangeField.outOfRangeValues?.length > 0 ? 'warning' : 'success'"
+          :closable="false"
+          style="margin-bottom: 20px"
+        >
+          <template #title>
+            <strong>{{ currentOutOfRangeField.outOfRangeValues?.length || 0 }} 个超出范围的值</strong>
+          </template>
+          <div style="margin-top: 10px">
+            <div>绑定维度：{{ currentOutOfRangeField.dimensionName || '-' }}</div>
+            <div>超范围比例：{{ currentOutOfRangeField.outOfRangeRatio || '-' }}</div>
+          </div>
+        </el-alert>
+
+        <el-table :data="paginatedOutOfRangeValues" border max-height="400">
+          <el-table-column label="序号" type="index" width="80" align="center" />
+          <el-table-column prop="value" label="超出范围的值" min-width="200" />
+        </el-table>
+
+        <el-pagination
+          v-if="currentOutOfRangeField.outOfRangeValues?.length > 10"
+          v-model:current-page="outOfRangePagination.current"
+          v-model:page-size="outOfRangePagination.size"
+          :total="currentOutOfRangeField.outOfRangeValues?.length || 0"
+          :page-sizes="[10, 20, 50]"
+          layout="total, sizes, prev, pager, next"
+          style="margin-top: 20px; justify-content: flex-end"
+        />
+      </div>
+
+      <template #footer>
+        <el-button @click="outOfRangeDialogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, watch, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft } from '@element-plus/icons-vue'
+import { ArrowLeft, Check, Refresh, DocumentChecked } from '@element-plus/icons-vue'
 import { useRouter, useRoute } from 'vue-router'
-import { listFactFields, deleteFactField, batchUpdateFields } from '@/api/factTable'
+import { listFactFields, batchUpdateFields, syncSchema, deleteFactField, qualityCheck } from '@/api/factTable'
 import { listDimensionFields } from '@/api/dimension'
-import FactFieldForm from './components/FactFieldForm.vue'
-import { useConfigStore } from '@/stores/config'
-
-const configStore = useConfigStore()
 
 const router = useRouter()
 const route = useRoute()
@@ -124,12 +234,32 @@ const tableName = ref(route.query.tableName || '未知表')
 // 表格数据
 const tableData = ref([])
 const loading = ref(false)
+const saving = ref(false)
+const syncing = ref(false)
+const checking = ref(false)
+
+// 数据质量检核
+const qualityCheckDialogVisible = ref(false)
+const qualityCheckResults = ref([])
+const qualityCheckSummary = ref({
+  totalFields: 0,
+  issueFields: 0,
+  hasIssue: false
+})
+
+// 超范围值详情
+const outOfRangeDialogVisible = ref(false)
+const currentOutOfRangeField = ref(null)
+const outOfRangePagination = reactive({
+  current: 1,
+  size: 10
+})
+
+// 分页后的超范围值
+const paginatedOutOfRangeValues = ref([])
 
 // 维度选项
 const dimensionOptions = ref([])
-
-// 选中的行（批量操作）
-const selectedRows = ref([])
 
 // 分页
 const pagination = reactive({
@@ -138,12 +268,34 @@ const pagination = reactive({
   total: 0
 })
 
-// 表单
-const formVisible = ref(false)
-const formData = ref(null)
+// 返回
+const handleBack = () => {
+  router.back()
+}
 
-// 计算属性：是否显示批量操作栏
-const showBatchActions = computed(() => selectedRows.value.length > 0)
+// 同步元数据
+const handleSyncMetadata = async () => {
+  syncing.value = true
+  try {
+    const res = await syncSchema(tableCode.value)
+    const createdCount = res.inserted || res.created || 0
+    const updatedCount = res.updated || 0
+    const totalCount = res.total || createdCount + updatedCount
+
+    if (createdCount > 0 || updatedCount > 0) {
+      ElMessage.success(`同步成功！新增 ${createdCount} 个字段，更新 ${updatedCount} 个字段`)
+      // 同步成功后重新加载数据
+      await loadTableData()
+    } else {
+      ElMessage.info('表结构未变化，无需同步')
+    }
+  } catch (error) {
+    console.error('同步元数据失败:', error)
+    ElMessage.error('同步失败：' + (error.message || '未知错误'))
+  } finally {
+    syncing.value = false
+  }
+}
 
 // 加载数据
 const loadTableData = async () => {
@@ -155,7 +307,11 @@ const loadTableData = async () => {
       tableCode: tableCode.value
     }
     const res = await listFactFields(params)
-    tableData.value = res.records || []
+    // ✅ 将 fieldUsage 为 "none" 的字段转换为空字符串（显示为未选择）
+    tableData.value = (res.records || []).map(row => ({
+      ...row,
+      fieldUsage: row.fieldUsage === 'none' ? '' : row.fieldUsage
+    }))
     pagination.total = res.total || 0
   } catch (error) {
     console.error('加载数据失败:', error)
@@ -165,188 +321,123 @@ const loadTableData = async () => {
   }
 }
 
-// 返回
-const handleBack = () => {
-  router.back()
-}
-
-// 新增
-const handleAdd = () => {
-  console.log('[FieldList] handleAdd 被调用')
-  formData.value = null
-  formVisible.value = true
-  console.log('[FieldList] formVisible 已设置为:', formVisible.value)
-}
-
-// 批量导入
-const handleBatchImport = () => {
-  ElMessage.info('批量导入功能开发中...')
-}
-
-// 编辑
-const handleEdit = (row) => {
-  formData.value = { ...row }
-  formVisible.value = true
-}
-
 // 加载维度选项
 const loadDimensionOptions = async () => {
   try {
-    const res = await listDimensionFields({ current: 1, size: 100 })
-    dimensionOptions.value = res.records || []
-    console.log('[FieldList] 维度选项加载成功:', dimensionOptions.value.length)
-  } catch (error) {
-    console.error('[FieldList] 加载维度选项失败:', error)
-    ElMessage.warning('加载维度选项失败，维度绑定功能可能无法使用')
-  }
-}
-
-// 选择变化
-const handleSelectionChange = (selection) => {
-  selectedRows.value = selection
-}
-
-// 清除选择
-const handleClearSelection = () => {
-  selectedRows.value = []
-}
-
-// 批量设置维度
-const handleBatchSetDimension = () => {
-  if (selectedRows.value.length === 0) return
-
-  // 检查是否都是维度类型
-  const nonDimensions = selectedRows.value.filter(row => row.fieldUsage !== 'dimension')
-  if (nonDimensions.length > 0) {
-    ElMessage.warning(`只能为维度字段绑定维度，已排除 ${nonDimensions.length} 个非维度字段`)
-    // 过滤出只有维度类型的行
-    selectedRows.value = selectedRows.value.filter(row => row.fieldUsage === 'dimension')
-  }
-
-  if (selectedRows.value.length === 0) {
-    ElMessage.warning('没有可绑定的维度字段')
-    return
-  }
-
-  // 弹出对话框选择维度
-  ElMessageBox.prompt('请选择要绑定的维度字段编码', '批量设置维度', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    inputPattern: /^[A-Z_]+$/,
-    inputErrorMessage: '请输入有效的维度字段编码（大写字母和下划线）'
-  }).then(({ value: dimensionFieldCode }) => {
-    // 批量设置维度
-    selectedRows.value.forEach(row => {
-      row.dimensionFieldCode = dimensionFieldCode
+    // ✅ 只查询 field_usage_type = '维度' 的字段
+    const res = await listDimensionFields({
+      current: 1,
+      size: 1000,
+      fieldUsageType: '维度'  // 只查询维度类型的字段
     })
-    ElMessage.success(`已为 ${selectedRows.value.length} 个字段设置维度绑定`)
-  }).catch(() => {
-    // 取消
-  })
+    dimensionOptions.value = res.records || []
+  } catch (error) {
+    console.error('加载维度选项失败:', error)
+    ElMessage.warning('加载维度选项失败')
+  }
 }
 
-// 批量保存
-const handleBatchSave = async () => {
-  if (selectedRows.value.length === 0) return
+// 字段用途变更
+const handleFieldUsageChange = (row) => {
+  if (row.fieldUsage !== 'dimension') {
+    row.dimensionFieldCode = null
+  }
+}
 
+// 保存配置
+const handleSave = async () => {
+  saving.value = true
   try {
-    const fieldsToUpdate = selectedRows.value.map(row => ({
+    // 批量更新所有字段
+    const fieldsToUpdate = tableData.value.map(row => ({
       id: row.id,
       fieldAlias: row.fieldAlias,
-      fieldUsage: row.fieldUsage,
+      // ✅ 处理字段用途：undefined 或 null 转换为空字符串
+      fieldUsage: row.fieldUsage || '',
       dimensionFieldCode: row.dimensionFieldCode
     }))
 
     const res = await batchUpdateFields(fieldsToUpdate)
     if (res === true || res === 'true') {
-      ElMessage.success(`成功保存 ${selectedRows.value.length} 个字段`)
-      handleClearSelection()
+      ElMessage.success(`成功保存 ${tableData.value.length} 个字段`)
       loadTableData()
-    } else {
-      ElMessage.error('批量保存失败')
-    }
-  } catch (error) {
-    console.error('[FieldList] 批量保存失败:', error)
-    ElMessage.error('批量保存失败：' + (error.message || '未知错误'))
-  }
-}
-
-// 别名变更
-const handleAliasChange = async (row) => {
-  try {
-    const res = await batchUpdateFields([{
-      id: row.id,
-      fieldAlias: row.fieldAlias
-    }])
-    if (res === true || res === 'true') {
-      ElMessage.success('别名已更新')
-    }
-  } catch (error) {
-    console.error('[FieldList] 更新别名失败:', error)
-    // 静默失败，不打扰用户
-  }
-}
-
-// 维度绑定变更
-const handleDimensionChange = async (row) => {
-  try {
-    const res = await batchUpdateFields([{
-      id: row.id,
-      dimensionFieldCode: row.dimensionFieldCode
-    }])
-    if (res === true || res === 'true') {
-      ElMessage.success('维度绑定已更新')
-    }
-  } catch (error) {
-    console.error('[FieldList] 更新维度绑定失败:', error)
-    ElMessage.error('维度绑定更新失败')
-  }
-}
-
-// 字段用途变更
-const handleFieldUsageChange = async (row) => {
-  try {
-    const res = await saveFieldUsage({
-      id: row.id,
-      fieldUsage: row.fieldUsage
-    })
-    if (res === true || res === 'true') {
-      ElMessage.success('保存成功')
     } else {
       ElMessage.error('保存失败')
     }
   } catch (error) {
     console.error('保存失败:', error)
-    ElMessage.error('保存失败')
+    ElMessage.error('保存失败：' + (error.message || '未知错误'))
+  } finally {
+    saving.value = false
   }
 }
 
-// 删除
-const handleDelete = async (row) => {
+// 数据质量检核
+const handleDataQualityCheck = async () => {
+  checking.value = true
   try {
-    await ElMessageBox.confirm('确定要删除该字段吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    })
-    const res = await deleteFactField(row.id)
-    if (res === true || res === 'true') {
-      ElMessage.success('删除成功')
-      loadTableData()
+    const res = await qualityCheck(tableCode.value)
+
+    // 处理检核结果
+    if (res && res.results) {
+      qualityCheckResults.value = res.results || []
+      qualityCheckSummary.value = {
+        totalFields: res.summary?.totalFields || 0,
+        issueFields: res.summary?.issueFields || 0,
+        hasIssue: res.summary?.hasIssue || false
+      }
+      qualityCheckDialogVisible.value = true
     } else {
-      ElMessage.error('删除失败')
+      ElMessage.error('数据质量检核失败')
     }
   } catch (error) {
-    if (error !== 'cancel') {
-      console.error('删除失败:', error)
-      ElMessage.error('删除失败')
-    }
+    console.error('数据质量检核失败:', error)
+    ElMessage.error('数据质量检核失败：' + (error.message || '未知错误'))
+  } finally {
+    checking.value = false
   }
 }
+
+// 导出检核报告
+const handleExportCheckReport = () => {
+  // TODO: 实现导出功能
+  ElMessage.info('导出功能开发中')
+}
+
+// 显示超范围值详情
+const handleShowOutOfRangeValues = (row) => {
+  currentOutOfRangeField.value = row
+  outOfRangePagination.current = 1
+  outOfRangePagination.size = 10
+  updatePaginatedOutOfRangeValues()
+  outOfRangeDialogVisible.value = true
+}
+
+// 更新分页后的超范围值列表
+const updatePaginatedOutOfRangeValues = () => {
+  if (!currentOutOfRangeField.value?.outOfRangeValues) {
+    paginatedOutOfRangeValues.value = []
+    return
+  }
+
+  const start = (outOfRangePagination.current - 1) * outOfRangePagination.size
+  const end = start + outOfRangePagination.size
+  const values = currentOutOfRangeField.value.outOfRangeValues
+
+  paginatedOutOfRangeValues.value = values
+    .slice(start, end)
+    .map(value => ({ value }))
+}
+
+// 监听分页变化
+watch([() => outOfRangePagination.current, () => outOfRangePagination.size], () => {
+  updatePaginatedOutOfRangeValues()
+})
 
 // 分页
 const handleSizeChange = (size) => {
   pagination.size = size
+  pagination.current = 1
   loadTableData()
 }
 
@@ -355,80 +446,34 @@ const handleCurrentChange = (current) => {
   loadTableData()
 }
 
-onMounted(() => {
-  console.log('[FieldList] 组件已挂载')
-  loadTableData()
-  loadDimensionOptions()
-})
+onMounted(async () => {
+  // 先加载维度选项
+  await loadDimensionOptions()
 
-// 监控formVisible变化
-watch(formVisible, (newVal, oldVal) => {
-  console.log('[FieldList] formVisible 变化:', { old: oldVal, new: newVal })
-})
+  // 加载字段数据
+  await loadTableData()
 
-// 监控formData变化
-watch(formData, (newVal) => {
-  console.log('[FieldList] formData 变化:', newVal)
+  // ✅ 只在字段列表为空时，提示用户同步元数据
+  if (tableData.value.length === 0) {
+    ElMessage.info('该表尚未同步元数据，请点击"同步元数据"按钮')
+  }
 })
 </script>
 
-<style lang="scss" scoped>
+<style scoped lang="scss">
 .fact-field-list {
   padding: 20px;
+}
 
-  .header-card {
-    margin-bottom: 20px;
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
 
-    .header {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-
-      .title {
-        flex: 1;
-
-        h2 {
-          margin: 0 0 8px 0;
-          font-size: 20px;
-          font-weight: 600;
-        }
-
-        p {
-          margin: 0;
-          color: #666;
-          font-size: 14px;
-        }
-      }
-    }
-  }
-
-  .table-card {
-    .table-header {
-      margin-bottom: 16px;
-    }
-
-    .batch-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 12px 16px;
-      margin-bottom: 16px;
-      background-color: #f0f9ff;
-      border: 1px solid #d1e5ff;
-      border-radius: 4px;
-
-      .selected-count {
-        font-weight: 500;
-        color: #409eff;
-        margin-right: auto;
-      }
-    }
-
-    .pagination {
-      margin-top: 16px;
-      display: flex;
-      justify-content: flex-end;
-    }
-  }
+.pagination {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
 }
 </style>
